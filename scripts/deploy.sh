@@ -23,6 +23,13 @@ if [[ ${1:-} == --check || ${1:-} == --ready ]]; then
     cd /opt/heyagent
     test -w .
     for tool in ss flock curl; do command -v "$tool" >/dev/null; done
+    version=$(curl --version | head -n 1 | cut -d " " -f 2)
+    major=${version%%.*}
+    minor=${version#*.}
+    if ! { test "$major" -gt 7 || { test "$major" -eq 7 && test "${minor%%.*}" -ge 84; }; }; then
+      echo "curl 7.84 or later is required" >&2
+      exit 1
+    fi
     docker info >/dev/null
     docker compose up --help | grep -q -- --wait-timeout
     test ! -e pending' </dev/null
