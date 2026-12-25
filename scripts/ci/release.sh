@@ -9,7 +9,9 @@ kustomize build deploy | ruby -ryaml -e '
   pod = objects.find { |o| o["kind"] == "Deployment" }.dig("spec","template")
   abort unless service["type"] == "ClusterIP" && !service["externalIPs"]
   abort unless service["selector"] == pod.dig("metadata","labels")
+  abort unless service["ports"] == [{"name"=>"http","port"=>8080,"targetPort"=>"http"}]
   spec = pod.fetch("spec")
+  abort unless spec.dig("securityContext","runAsNonRoot") == true
   abort if spec["hostNetwork"] || spec["automountServiceAccountToken"] != false
   abort unless spec.fetch("containers").length == 1
   app = spec["containers"].first

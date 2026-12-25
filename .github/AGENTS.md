@@ -19,7 +19,7 @@ M1 workflows (`docs/plans/heyagent.md#milestones`):
   `.mise.toml` through `jdx/mise-action`. Document checks run through `scripts/ci/docs.sh`.
 - `.github/workflows/release.yml` uses `workflow_dispatch` on `main` only.
   `scripts/check-release.sh` checks a `vX.Y.Z` tag and live `main` against
-  `GITHUB_SHA` before both publishing and deploying.
+  `GITHUB_SHA` before publishing.
   `scripts/publish.sh` pushes `haradwaith/heyagent:<tag>` for `linux/arm64`.
   Keep repository variable `M1_RELEASE_ENABLED` unset until the conditions in
   `docs/plans/heyagent/ci-cd.md#permissions` hold.
