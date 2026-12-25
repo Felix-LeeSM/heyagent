@@ -23,11 +23,10 @@ styles may only pass CSS custom properties; files listed in
 shrink),
 `scripts/ci/go.sh` (golangci-lint fmt and run with `.golangci.yml`, then
 `go test -race ./...`), `scripts/ci/web.sh` (`web/` check, lint, test, build), and
-`scripts/ci/release.sh` (actionlint, Compose validation, embedded web tests and rollout tests).
+`scripts/ci/release.sh` (actionlint, Kustomize validation, embedded web tests and tag checks).
 
 `scripts/image.sh` builds the ARM64 image. `scripts/check-release.sh`,
-`scripts/publish.sh`, `scripts/deploy.sh` and `scripts/rollout.sh` implement
-`docs/plans/heyagent/ci-cd.md#rollout`.
+and `scripts/publish.sh` implement `docs/plans/heyagent/ci-cd.md#permissions`.
 
 - Run scripts from the repository root; they use repository-relative paths.
 - Tools come from the repository-root `.mise.toml`; scripts do not install them.

@@ -10,7 +10,7 @@
 
 # Plan
 
-* [heyagent CI/CD 계획](plans/heyagent/ci-cd.md) - M1 정적 웹과 Go 서버의 검증, ARM64 이미지 발행, 수동 배포와 복귀 조건 및 M2~M4 확장 순서.
+* [heyagent CI/CD 계획](plans/heyagent/ci-cd.md) - 공개 저장소의 ARM64 이미지 검증과 발행, 비공개 운영 저장소의 K3s 배포 경계.
 
 * [heyagent POC 계획](plans/heyagent.md) - 비동기 AI 펜팔 웹앱 heyagent의 확정 결정 요약과 하위 계획 문서(목표·범위·UI, 캐릭터·세계선·기억, 아키텍처·배달·예산, 마일스톤, 운영·장애 대응·완료 조건) 목차.
 * [heyagent 목표·범위·확정 결정](plans/heyagent/goals-and-scope.md) - 비동기 펜팔 POC가 검증하는 문제, 포함·제외 범위, 화면·입력·표현 노트·프라이버시 영역별 확정 결정 표.

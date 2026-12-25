@@ -7,10 +7,6 @@ on:
         description: Existing vX.Y.Z tag at the current main commit
         required: true
         type: string
-      deploy:
-        description: Deploy the published image to heyagent.makana.cc
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -31,13 +27,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - if: inputs.deploy
-        env:
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: scripts/deploy.sh --ready
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5
       - run: scripts/ci/all.sh
       - run: scripts/image.sh "$GITHUB_SHA"
@@ -51,26 +40,3 @@ jobs:
           TAG: ${{ inputs.tag }}
           DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
         run: scripts/publish.sh "$TAG" "$GITHUB_SHA"
-
-  deploy:
-    needs: publish
-    if: inputs.deploy && github.ref == 'refs/heads/main' && vars.M1_RELEASE_ENABLED == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    environment: production
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          persist-credentials: false
-      - name: Check live tag and main before promotion
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-        run: scripts/check-release.sh "$TAG"
-      - env:
-          DIGEST: ${{ needs.publish.outputs.digest }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: scripts/deploy.sh "$DIGEST" "$GITHUB_SHA"

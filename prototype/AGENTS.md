@@ -23,4 +23,4 @@ are development routes only.
   `prototype/`.
 - When a UI decision becomes final, keep the behavior contract updated in
   `docs/plans/heyagent.md` alongside the production components in `web/src/`.
-- Follow `docs/plans/heyagent/ops-and-dod.md#open-questions` before deploying Caddy.
+- Follow `docs/plans/heyagent/ops-and-dod.md#open-questions` before production routing.

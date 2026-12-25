@@ -2,13 +2,21 @@
 set -euo pipefail
 
 actionlint .github/workflows/*.yml
-export APP_IMAGE
-APP_IMAGE="haradwaith/heyagent@sha256:$(printf '%064d' 0)"
-docker compose --env-file /dev/null -f compose.yaml config --format json |
-  jq -e '([.services | to_entries[] | .key as $name | .value.ports[]? |
-    [$name, .published, .target, .protocol]] | sort) ==
-    [["caddy","443",443,"tcp"],["caddy","80",80,"tcp"]] and
-    all(.services[]; .network_mode != "host" and .privileged != true)' >/dev/null
+kustomize build deploy | ruby -ryaml -e '
+  objects = STDIN.read.split(/^---$/).reject { |s| s.strip.empty? }.map { |s| YAML.safe_load(s) }
+  abort unless objects.map { |o| o.fetch("kind") }.sort == %w[Deployment Service]
+  service = objects.find { |o| o["kind"] == "Service" }.fetch("spec")
+  pod = objects.find { |o| o["kind"] == "Deployment" }.dig("spec","template")
+  abort unless service["type"] == "ClusterIP" && !service["externalIPs"]
+  abort unless service["selector"] == pod.dig("metadata","labels")
+  spec = pod.fetch("spec")
+  abort if spec["hostNetwork"] || spec["automountServiceAccountToken"] != false
+  abort unless spec.fetch("containers").length == 1
+  app = spec["containers"].first
+  abort unless app["ports"] == [{"containerPort"=>8080,"name"=>"http"}]
+  abort unless app.dig("readinessProbe","httpGet","path") == "/healthz"
+  abort unless app.dig("securityContext","allowPrivilegeEscalation") == false
+'
 go test -race -tags release ./web ./cmd/heyagent
 golangci-lint run --build-tags release ./web ./cmd/heyagent
 python3 tests/release_test.py

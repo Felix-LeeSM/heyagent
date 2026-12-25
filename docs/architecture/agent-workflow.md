@@ -89,7 +89,7 @@ Path to label mapping:
 - auth, sessions, authorization, privacy rules -> `area:security` +
   `risk:medium` or higher
 - `Dockerfile`, `scripts/check-release.sh`, `scripts/image.sh`, `scripts/publish.sh`,
-  `scripts/deploy.sh`, `scripts/rollout.sh`, `compose*.yaml`, `Caddyfile` -> `area:deploy` + `risk:medium` or
+  `deploy/*` -> `area:deploy` + `risk:medium` or
   higher
 - `web/*` -> `area:web`; `docs/*` -> `area:docs`
 

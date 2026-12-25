@@ -17,6 +17,8 @@ okf_version: "0.3"
 * [internal Guide](internal/AGENTS.md) - Go package map under internal/, the pure core and impure shell split, and Go testing rules for heyagent.
 * [web Guide](web/AGENTS.md) - SvelteKit static frontend for heyagent, covering build output, Biome, svelte-check, and Vitest gates, UI rules, the pure domain layer, and web testing specifics.
 
+* [deploy Guide](deploy/AGENTS.md) - Generic Kustomize resources for the Hey Agent application.
+
 # Subdirectories
 
 * [docs](docs/index.md) - Plans, architecture decisions, runbooks, and work notes.
