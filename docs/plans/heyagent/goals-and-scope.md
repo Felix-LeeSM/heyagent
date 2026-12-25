@@ -1,8 +1,8 @@
 ---
 type: Plan
-title: letterway 목표·범위·확정 결정
+title: heyagent 목표·범위·확정 결정
 description: 비동기 펜팔 POC가 검증하는 문제, 포함·제외 범위, 화면·입력·표현 노트·프라이버시 영역별 확정 결정 표.
-tags: [plan, letterway, scope, decisions]
+tags: [plan, heyagent, scope, decisions]
 status: draft
 ---
 
@@ -10,7 +10,7 @@ status: draft
 
 ## 푸는 문제와 검증 목표
 
-즉각적인 답장을 주고받는 AI 챗봇은 몇 번 대화하면 비슷한 상담사 말투로 수렴하고, 사용자가 말을 걸지 않는 동안에는 시간이 멈춘 것처럼 느껴진다. `letterway`은 실시간 채팅을 배제하고 반나절~며칠 간격의 편지 형식을 택해 아래 세 가지를 검증한다.
+즉각적인 답장을 주고받는 AI 챗봇은 몇 번 대화하면 비슷한 상담사 말투로 수렴하고, 사용자가 말을 걸지 않는 동안에는 시간이 멈춘 것처럼 느껴진다. `heyagent`은 실시간 채팅을 배제하고 반나절~며칠 간격의 편지 형식을 택해 아래 세 가지를 검증한다.
 
 1. **시간이 흐르는 상대**: 연락이 없던 주간에도 캐릭터의 일상이 진행되고, 한 달 전에 건넨 추천이나 안부가 다음 답장의 작은 변화로 돌아오는지 확인한다.
 2. **구별되는 16명의 목소리**: 같은 언어권 캐릭터 8명의 이름을 가려도 문장 길이·어미·유머·관심사만으로 누가 쓴 답장인지 구별되는지 확인한다.
@@ -20,7 +20,7 @@ status: draft
 
 ### 포함
 
-- **인증·접근 제어**: 운영자 전용 1회용 초대 코드 발급, WebAuthn Passkey(`RPID = letterway.makana.cc`) 등록·로그인, 다중 기기용 1회용 복구 코드, `HttpOnly` 세션 쿠키, Admin 권한 분리.
+- **인증·접근 제어**: 운영자 전용 1회용 초대 코드 발급, WebAuthn Passkey(`RPID = heyagent.makana.cc`) 등록·로그인, 다중 기기용 1회용 복구 코드, `HttpOnly` 세션 쿠키, Admin 권한 분리.
 - **16인 캐릭터 풀 (`JP 8 : EN 8`)**: 언어별 8명(성비 4:4, 도시·시차·답장 템포·성향 태그 분산) 정적 YAML 시트, 대표 예시 편지 각 3통(총 48통), 기존 시안 6인을 포함해 16인 전원 에이전트 `image-generator`(Nano Banana)로 새로 제작한 평범한 일상·저해상도 프로필 아바타 16장 및 캐릭터별 정적 일상 스냅샷 32장(`photo_catalog`, OCI 버킷 동기화).
 - **공용 세계선 + 관계 기억**: 코드 가드레일(불변 설정 경계·현지 계절·사건 밀도 주사위·고정 위상 분산)과 **주 2회 백그라운드 월드 틱 LLM**(예산 원장 경유, 14일 무접속 휴면 시 자동 일시정지)으로 16인의 공용 일상 에피소드·진행 중 목표·`펜팔 찾기` 한 줄 근황을 갱신하고, 소규모 공개 작품·행사 카탈로그 추천·관람(`persona_events`)을 다중 사용자 간 공용 반영하며, `(user_id, persona_id)` 관계 기억(`facts`, `open_loops`, `shared_moments`, `tone_stage`)을 격리 유지한다.
 - **비동기 답장·배달·사진 첨부 파이프라인**: 사용자 편지 사진 첨부(0~2장, 브라우저 리사이즈·서버 EXIF 제거·OCI Object Storage 저장·답장 LLM 멀티모달 비전 입력), 예산 원장 사전 예약을 거치는 유료 Gemini Flex 단일 호출 워커(`~10,000토큰` 컨텍스트 통투입), 현지 수면·근무 시간·거리를 반영한 `scheduled_write_at`/`actual_written_at`/`deliver_at` 스케줄러, 은닉 백그라운드 재시도.
@@ -30,7 +30,7 @@ status: draft
 
 - 공개 회원가입, 외부 OAuth 로그인, 결제·구독, 모바일/웹 푸시 알림, 실시간 채팅·타이핑 표시.
 - 날씨·뉴스·행사·문화 정보 외부 API 자동 크롤링, 외부 인생 시뮬레이션 API 연동, 코드 경계 없이 직업·거주지 등 초기 전기를 임의로 뒤집는 무제약 자유 일기 생성.
-- 런타임 서버가 캐릭터 답장마다 실시간으로 호출하는 [동적 생성형 이미지 첨부](../letterway-world.md#images)(캐릭터가 보내는 사진은 POC에서 에이전트가 `image-generator`/Nano Banana로 사전 생성해 OCI 버킷에 올린 `photo_catalog`만 사용).
+- 런타임 서버가 캐릭터 답장마다 실시간으로 호출하는 [동적 생성형 이미지 첨부](../heyagent-world.md#images)(캐릭터가 보내는 사진은 POC에서 에이전트가 `image-generator`/Nano Banana로 사전 생성해 OCI 버킷에 올린 `photo_catalog`만 사용).
 - 캐릭터가 먼저 보내는 선제 편지(실험 플래그 포함) 및 Postgres FTS 기반 오래된 과거 편지 전문 검색(POC는 최근 5~8회 왕복 전문 + 누적 `relationship_memory`로 충분하며, 장기 대화가 20통 이상 누적된 뒤 후속 확장).
 - 캐릭터 간 친분이나 사적인 사건 교차(같은 도시에 살아도 서로 모르는 독립 인물로 유지).
 
@@ -38,7 +38,7 @@ status: draft
 
 | 영역 | 확정 결정 |
 | --- | --- |
-| 브랜드 · 도메인 | 서비스명과 워드마크는 `letterway`로 통일한다(UI 시안의 `slowmail` 교체). 프로덕션 도메인은 `https://letterway.makana.cc`, WebAuthn `RPID`는 `letterway.makana.cc`(로컬 개발은 `localhost`)로 고정한다. |
+| 브랜드 · 도메인 | 서비스명과 워드마크는 `heyagent`로 통일한다(UI 시안의 `slowmail` 교체). 프로덕션 도메인은 `https://heyagent.makana.cc`, WebAuthn `RPID`는 `heyagent.makana.cc`(로컬 개발은 `localhost`)로 고정한다. |
 | 저장소 · 백엔드 | 백엔드는 Go(`go 1.26`, `net/http`, `pgx/v5`, `go-webauthn/webauthn`) 단일 바이너리로 확정하며 기존 `.mise.toml`·`.golangci.yml`(`pure-core`)·`cmd/doclint`·`scripts/ci/*`를 그대로 사용한다. |
 | 인증 · 초대 · 복구 | 비밀번호와 OAuth를 두지 않는다. 운영자만 1회용 초대 코드와 계정 복구용 1회용 복구 코드를 발급한다. 초대·복구 링크는 `#code=…`에만 코드를 담는다. 페이지는 외부 요청 전에 fragment를 지우고 메모리에만 보관한다. 코드가 경로·쿼리·로그에 들어가지 않도록 한다. `POST /api/auth/codes/preview` JSON 본문으로 비소모 검증하고 인증 페이지와 응답에 `Cache-Control: no-store`와 `Referrer-Policy: no-referrer`를 적용한다. 새 Passkey 등록이 완료될 때 원자적으로 소비(`used_at IS NULL AND expires_at > now()`)한다. 세션은 랜덤 32바이트 토큰(DB에는 SHA-256 해시만 저장)과 `HttpOnly; Secure; SameSite=Lax` 쿠키(30일)를 쓴다. |
 | 화면 · 내비게이션 | 고유 화면 11개(우편함[로그인 후 기본], 펜팔 찾기, 편지함[상대별 스레드], 상대 프로필, 표현 노트 보관함, 내 프로필, 내 프로필 수정, 알림, 랜딩, 로그인, Admin)와 `ModalDialog.svelte` 바텀시트 3종(표현 노트 상세, 편지 쓰기, 펜팔 찾기 성향 필터)으로 구성한다. 하단 내비게이션은 고정 평면 4탭 바(`우편함 / 펜팔 찾기 / 표현 노트 / 내 프로필`)를 쓴다. |

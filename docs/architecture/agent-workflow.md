@@ -1,14 +1,14 @@
 ---
 type: Architecture
 title: Agent Workflow
-description: GitHub issue/PR workflow, label rules, the subagent review gate, OKF v0.3 document format, the path#anchor reference rule, and document size limits for letterway.
+description: GitHub issue/PR workflow, label rules, the subagent review gate, OKF v0.3 document format, the path#anchor reference rule, and document size limits for heyagent.
 tags: [architecture, workflow, okf, review-gate]
 status: draft
 ---
 
 # Agent Workflow
 
-letterway uses directory-local `AGENTS.md` files, OKF v0.3 metadata and indexes, and
+heyagent uses directory-local `AGENTS.md` files, OKF v0.3 metadata and indexes, and
 temporary work notes instead of a project-wide memory tree. The workflow is
 adapted from Flick (`Felix-LeeSM/flick-drop`, `docs/architecture/agent-workflow.md`).
 
@@ -18,14 +18,14 @@ adapted from Flick (`Felix-LeeSM/flick-drop`, `docs/architecture/agent-workflow.
 2. Read the nearest `AGENTS.md` for files being changed.
 3. Use root `index.md` to locate plans, architecture docs, and work notes.
 4. Read matching `docs/work/active/*.md` when one exists.
-5. Read the `docs/plans/letterway.md` sections for the affected surface.
+5. Read the `docs/plans/heyagent.md` sections for the affected surface.
 
 ## Default Work Path
 
 ```text
 user request
   -> inspect current repository and GitHub state
-  -> find or create the milestone (M1-M4 in docs/plans/letterway.md)
+  -> find or create the milestone (M1-M4 in docs/plans/heyagent.md)
   -> find or create the issue
   -> define acceptance criteria
   -> create a linked worktree from origin/main
@@ -43,7 +43,7 @@ PR per work unit; if a unit has no issue, create one so the PR can say
 
 ## Milestones
 
-GitHub milestones mirror `docs/plans/letterway.md#milestones`.
+GitHub milestones mirror `docs/plans/heyagent.md#milestones`.
 
 ## Issues
 
@@ -98,7 +98,7 @@ Path to label mapping:
 Run `git worktree list` before starting work. From any checkout, run
 `scripts/worktree.sh chore/44-review-gate` with the actual issue branch.
 The helper validates an open milestone issue, fetches main and creates a
-sibling directory under `letterway-worktrees/`. Use a separate linked
+sibling directory under `heyagent-worktrees/`. Use a separate linked
 worktree for each issue, including docs and CI work. Run checks in that
 directory. Never stash, reset or copy another worktree's changes into a PR.
 Push only the topic branch and open a PR against main.
@@ -117,7 +117,7 @@ if any work remains. Never force removal.
    The implementing agent cannot approve its own changes. On findings,
    record `review:changes-requested`, fix, verify and request a fresh review.
 3. A maintainer records the independent verdict in a new PR comment. Its
-   first three nonempty lines must be `## letterway Subagent Review`,
+   first three nonempty lines must be `## heyagent Subagent Review`,
    `Decision: approve` and `Head: <full current PR SHA>`. Include findings,
    test evidence and residual risk. A later trusted review supersedes it.
 4. Mark ready after approval. Remove all review labels, then set only
@@ -152,7 +152,7 @@ conclusions into `docs/plans/` or `docs/architecture/` and delete the note.
 
 ## OKF v0.3 Format <a id="okf-format"></a>
 
-letterway follows the Open Knowledge Format v0.3 specification
+heyagent follows the Open Knowledge Format v0.3 specification
 (<https://github.com/open-knowledge-format/open-knowledge-format/blob/main/SPEC.md>).
 `scripts/ci/docs.sh` runs `go run ./cmd/doclint` over every git-tracked file and
 fails CI on any rule below.
@@ -199,7 +199,7 @@ exists fails CI.
   bare `#kebab-id` form.
 - Line numbers, numbered section references, and quoted heading titles after a
   path fail the check; link milestone sections as
-  `docs/plans/letterway.md#milestones`.
+  `docs/plans/heyagent.md#milestones`.
 
 ## Document Size Limits <a id="document-size-limits"></a>
 

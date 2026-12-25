@@ -1,7 +1,7 @@
 ---
 type: Architecture
 title: Testing Principles
-description: Contract-only test failures, assertion order, test doubles, determinism, expected values, readability, and the lint rules that enforce them in letterway.
+description: Contract-only test failures, assertion order, test doubles, determinism, expected values, readability, and the lint rules that enforce them in heyagent.
 tags: [architecture, testing]
 status: stable
 ---
@@ -58,7 +58,7 @@ through the public API, as `cmd/doclint/main_test.go#TestRelPath` does.
 ## Test Doubles <a id="test-doubles"></a>
 
 - Use real collaborators inside the codebase and real Postgres through
-  `LETTERWAY_TEST_DSN`.
+  `HEYAGENT_TEST_DSN`.
 - Replace Gemini and OCI Object Storage with a local
   `net/http/httptest` server that keeps state and records requests.
 - Build fixtures from synthetic data only.

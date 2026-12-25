@@ -1,11 +1,11 @@
 ---
 type: Agent Guide
-title: letterway Agent Guide
-description: Root guide for letterway project shape, directory principles, required reading, hard privacy and cost rules, and development standards.
+title: heyagent Agent Guide
+description: Root guide for heyagent project shape, directory principles, required reading, hard privacy and cost rules, and development standards.
 tags: [agent-guide, root]
 ---
 
-# letterway Agent Guide
+# heyagent Agent Guide
 
 Read this file first, then read the nearest `AGENTS.md` for the directory you
 will change. Browse every governed document from the repository-root
@@ -13,13 +13,13 @@ will change. Browse every governed document from the repository-root
 
 ## Project Shape
 
-letterway is an invite-only Japanese and English AI pen pal app for about
-five people at `letterway.makana.cc`. The POC contract starts at
-`docs/plans/letterway.md#goals`. The planned Go binary (`cmd/letterway`)
+heyagent is an invite-only Japanese and English AI pen pal app for about
+five people at `heyagent.makana.cc`. The POC contract starts at
+`docs/plans/heyagent.md#goals`. The planned Go binary (`cmd/heyagent`)
 serves the HTTP API and static SvelteKit build and runs reply, delivery and
 world workers. Postgres owns persistent state. Caddy handles TLS and Alloy
 forwards metrics and logs. OCI Object Storage in `ap-osaka-1` holds
-`letterway-photos` for character images and private letter attachments.
+`heyagent-photos` for character images and private letter attachments.
 
 ## Directory Structure Principles <a id="directory-structure-principles"></a>
 
@@ -37,7 +37,7 @@ forwards metrics and logs. OCI Object Storage in `ap-osaka-1` holds
 
 ## Product Principles
 
-- letterway uses one-time invitations, Passkeys and asynchronous letters.
+- heyagent uses one-time invitations, Passkeys and asynchronous letters.
 - Keep private letters, photos, notes and memories scoped to the owner and
   character. Only allowlisted public work IDs can cross relationship boundaries.
 - Admin APIs and screens exclude private content. The operator can read the
@@ -48,7 +48,7 @@ forwards metrics and logs. OCI Object Storage in `ap-osaka-1` holds
 
 ## Required Reading
 
-- Any behavior, schema, or API change: `docs/plans/letterway.md`.
+- Any behavior, schema, or API change: `docs/plans/heyagent.md`.
 - Agent workflow, issue/PR rules, OKF format, `path#anchor` references, or
   this guide: `docs/architecture/agent-workflow.md`.
 - CI, workflows, or templates under `.github/`: `.github/AGENTS.md`.
@@ -63,7 +63,7 @@ editing.
 
 - Never log names, handles, invitation or recovery codes, credentials,
   letter text, notes, private memories, profile prose, object keys or images.
-  Follow `docs/plans/letterway/goals-and-scope.md#privacy-boundaries`.
+  Follow `docs/plans/heyagent/goals-and-scope.md#privacy-boundaries`.
 - Use paid Gemini Flex only. Reserve budget before every reply and world call.
 - Never commit API keys, S3 keys, SSH keys, `.env` files, database dumps, or
   backups. Production values live in the repository’s GitHub `production` Environment.
@@ -89,7 +89,7 @@ editing.
   clock, randomness, storage, network, or DOM and passes values in.
   `web/AGENTS.md#pure-core` and `internal/AGENTS.md#pure-core` name the
   directories and the lint rules that hold this split.
-- Update `docs/plans/letterway.md` (or its successor architecture doc) in the
+- Update `docs/plans/heyagent.md` (or its successor architecture doc) in the
   same PR as a behavior change.
 - Every `AGENTS.md` statement must be explicit and self-contained: name the
   exact file, symbol, env var, command, or value with its path. No "as

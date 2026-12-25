@@ -24,7 +24,7 @@ Closes #44
 ## Review Notes
 Independent review""")
         self.comments = [dict(author_association="OWNER", id=1, updated_at="01",
-                              body="## letterway Subagent Review\n\nDecision: approve\nHead: " + self.sha)]
+                              body="## heyagent Subagent Review\n\nDecision: approve\nHead: " + self.sha)]
         self.events = [dict(event="labeled", label={"name": "review:approved"}, created_at="02")]
         self.files = [dict(filename="scripts/ci/review_gate.py")]
         self.reviews = []

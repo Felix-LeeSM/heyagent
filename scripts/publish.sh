@@ -7,7 +7,7 @@ revision=${2:?expected git revision}
 export DOCKER_CONFIG
 DOCKER_CONFIG=$(mktemp -d)
 trap 'rm -rf "$DOCKER_CONFIG"' EXIT
-image=haradwaith/letterway
+image=haradwaith/heyagent
 printf '%s' "${DOCKERHUB_TOKEN:?}" | docker login -u haradwaith --password-stdin
 unset DOCKERHUB_TOKEN
 docker tag "$image:sha-$revision" "$image:$tag"

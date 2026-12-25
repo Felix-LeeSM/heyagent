@@ -1,7 +1,7 @@
 ---
 type: Agent Guide
 title: web Guide
-description: SvelteKit static frontend for letterway, covering build output, Biome, svelte-check, and Vitest gates, UI rules, the pure domain layer, and web testing specifics.
+description: SvelteKit static frontend for heyagent, covering build output, Biome, svelte-check, and Vitest gates, UI rules, the pure domain layer, and web testing specifics.
 tags: [agent-guide, web]
 ---
 
@@ -9,10 +9,10 @@ tags: [agent-guide, web]
 
 `web/` is the SvelteKit frontend. `@sveltejs/adapter-static` writes the site to
 `web/build/` (fallback page `200.html`, set in `web/vite.config.ts`), and the Go
-binary built with `go build -tags release ./cmd/letterway` embeds and serves that output (`docs/plans/letterway.md#goals`).
+binary built with `go build -tags release ./cmd/heyagent` embeds and serves that output (`docs/plans/heyagent.md#goals`).
 There is no separate frontend server in production. In development,
 `mise run web` serves on port 5173 and proxies `/api` to the Go server that
-`mise run api` starts on `LETTERWAY_ADDR` (default `:8080`), set in
+`mise run api` starts on `HEYAGENT_ADDR` (default `:8080`), set in
 `web/vite.config.ts` `server.proxy`.
 
 - Tool versions: Node and pnpm are pinned in the repository-root `.mise.toml`

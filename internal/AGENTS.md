@@ -1,14 +1,14 @@
 ---
 type: Agent Guide
 title: internal Guide
-description: Go package map under internal/, the pure core and impure shell split, and Go testing rules for letterway.
+description: Go package map under internal/, the pure core and impure shell split, and Go testing rules for heyagent.
 tags: [agent-guide, go]
 ---
 
 # `internal/` Guide
 
-`internal/` holds the Go implementation that `cmd/letterway` wires together. Create
-a package when a milestone in `docs/plans/letterway.md#milestones`
+`internal/` holds the Go implementation that `cmd/heyagent` wires together. Create
+a package when a milestone in `docs/plans/heyagent.md#milestones`
 needs it; this guide fixes package boundaries ahead of the code. Tables,
 columns, and internal structure stay undecided until that milestone.
 
@@ -17,14 +17,14 @@ columns, and internal structure stay undecided until that milestone.
 Pure core packages decide; shell packages load inputs, call the core, and
 persist or send the result.
 
-Use `docs/plans/letterway/architecture.md#package-map` for the package map.
+Use `docs/plans/heyagent/architecture.md#package-map` for the package map.
 Core packages are `internal/auth`, `internal/persona`, `internal/world`,
 `internal/memory`, `internal/letters`, `internal/budget`, `internal/photos`
 and `internal/notify`. Keep external calls in `internal/genai/gemini`
 and `internal/photos/objectstore`, and database access in `internal/db`
 and `internal/<core>/store`.
 
-`cmd/letterway` reads configuration, the clock, and the random source and passes
+`cmd/heyagent` reads configuration, the clock, and the random source and passes
 them down.
 
 ## Pure Core <a id="pure-core"></a>
@@ -45,7 +45,7 @@ them down.
 specifics.
 
 - Test core packages with table-driven input/output tests and no doubles.
-- Test `store` packages against real Postgres through `LETTERWAY_TEST_DSN`, each
+- Test `store` packages against real Postgres through `HEYAGENT_TEST_DSN`, each
   test in its own transaction or schema.
 - Test `gemini` and `objectstore` against a local `net/http/httptest`
   server that records requests; `scripts/ci/test-isolation.sh` rejects real

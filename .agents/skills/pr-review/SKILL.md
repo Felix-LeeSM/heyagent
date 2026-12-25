@@ -1,9 +1,9 @@
 ---
 name: pr-review
-description: Use when reviewing a letterway pull request, especially as a spawned reviewer subagent. Produces a structured, read-only review against letterway's issue, milestone, label, privacy, cost, directory, plan, and verification rules.
+description: Use when reviewing a heyagent pull request, especially as a spawned reviewer subagent. Produces a structured, read-only review against heyagent's issue, milestone, label, privacy, cost, directory, plan, and verification rules.
 ---
 
-# letterway PR Review
+# heyagent PR Review
 
 Use this skill for PR review. The reviewer is read-only unless the user
 explicitly asks for fixes.
@@ -23,7 +23,7 @@ Read first:
 1. `AGENTS.md`
 2. nearest `AGENTS.md` files for changed paths
 3. `docs/architecture/agent-workflow.md`
-4. `docs/plans/letterway.md` sections for the affected surface
+4. `docs/plans/heyagent.md` sections for the affected surface
 
 ## Review Checks
 
@@ -40,7 +40,7 @@ Check these in order:
 6. Cost: reserve budget before every paid Gemini Flex call, including world ticks.
 7. Data safety: fence worker writes by lease generation and publish replies,
    notes and memory updates atomically at delivery.
-8. Plan and docs: `docs/plans/letterway.md` or the owning doc changes with
+8. Plan and docs: `docs/plans/heyagent.md` or the owning doc changes with
    behavior.
 9. Tests: local and GitHub checks match the risk and affected areas; new rules
    have a test that fails without the change. Against
@@ -53,7 +53,7 @@ Check these in order:
 Return a concise review with this shape:
 
 ```text
-## letterway Subagent Review
+## heyagent Subagent Review
 
 Decision: approve | changes-requested
 Head: <exact PR head SHA reviewed>

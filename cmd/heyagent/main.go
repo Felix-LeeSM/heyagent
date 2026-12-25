@@ -11,7 +11,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Felix-LeeSM/letterway/web"
+	"github.com/Felix-LeeSM/heyagent/web"
 )
 
 var revision = "dev"
@@ -32,7 +32,7 @@ func main() {
 		return
 	}
 
-	addr := os.Getenv("LETTERWAY_ADDR")
+	addr := os.Getenv("HEYAGENT_ADDR")
 	if addr == "" {
 		addr = ":8080"
 	}
@@ -67,7 +67,7 @@ func routes() http.Handler {
 	mux := http.NewServeMux()
 	web.Register(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("X-Letterway-Revision", revision)
+		w.Header().Set("X-Heyagent-Revision", revision)
 		w.Header().Set("Cache-Control", "no-store")
 		_, _ = w.Write([]byte("ok"))
 	})

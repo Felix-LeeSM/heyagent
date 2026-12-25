@@ -67,7 +67,7 @@ var (
 		{regexp.MustCompile(`[\w./-]+\.` + refExt + `(?::\d+\b|#L\d+)`), "줄 번호 참조 대신 `path#anchor`를 쓴다"},
 		{regexp.MustCompile(`(?i)\b(?:sections?|lines?)\s+\d`), "section/line 번호 참조 대신 `path#anchor`를 쓴다"},
 		{regexp.MustCompile(`§\s*\d|섹션\s*\d|(?:^|[^\w.])\d+(?:\.\d+)*\s*(?:절|섹션)|(?:^|[^\w.])\d+\.\d+의|\d+\s*번째\s*줄`), "절 번호 참조 대신 `path#anchor`를 쓴다"},
-		{regexp.MustCompile(`\bM\d-\d+\b`), "마일스톤 항목은 docs/plans/letterway/milestones.md의 mN anchor로 링크한다"},
+		{regexp.MustCompile(`\bM\d-\d+\b`), "마일스톤 항목은 docs/plans/heyagent/milestones.md의 mN anchor로 링크한다"},
 	}
 )
 

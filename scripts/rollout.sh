@@ -22,7 +22,7 @@ fi
 compose() {
   local dir=$1
   shift
-  docker compose -p letterway --env-file "$dir/.env" -f "$dir/compose.yaml" "$@"
+  docker compose -p heyagent --env-file "$dir/.env" -f "$dir/compose.yaml" "$@"
 }
 
 healthy() {
@@ -30,11 +30,11 @@ healthy() {
   expected=$(cat "$1/revision") || return 1
   [[ $expected =~ ^[a-f0-9]{40}$ ]] || return 1
   for _ in {1..15}; do
-    if health=$(curl -fsS --max-time 4 -w '%{http_code}:%header{x-letterway-revision}' \
-         -o /dev/null https://letterway.makana.cc/healthz) &&
+    if health=$(curl -fsS --max-time 4 -w '%{http_code}:%header{x-heyagent-revision}' \
+         -o /dev/null https://heyagent.makana.cc/healthz) &&
        [[ $health == "200:$expected" ]] &&
-       page=$(curl -fsS --max-time 4 -w '\n%{http_code}' https://letterway.makana.cc/) &&
-       [[ $page == *Letterway*$'\n200' ]]; then
+       page=$(curl -fsS --max-time 4 -w '\n%{http_code}' https://heyagent.makana.cc/) &&
+       [[ $page == *"Hey Agent"*$'\n200' ]]; then
       return 0
     fi
     sleep 2

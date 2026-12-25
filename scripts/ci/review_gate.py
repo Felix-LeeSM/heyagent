@@ -71,12 +71,12 @@ def validate(pr, sha, files, comments, events, reviews):
             decisions[review["user"]["id"]] = review["state"]
     require("CHANGES_REQUESTED" not in decisions.values(), "outstanding change request")
     trusted = [c for c in comments if c["author_association"] in ("OWNER", "MEMBER", "COLLABORATOR")
-               and (c.get("body") or "").strip().startswith("## letterway Subagent Review")]
+               and (c.get("body") or "").strip().startswith("## heyagent Subagent Review")]
     if not trusted:
         return errors + ["missing independent review"]
     last = max(trusted, key=lambda c: c["id"])
     lines = [line.strip() for line in last["body"].strip().splitlines() if line.strip()]
-    require(lines[:3] == ["## letterway Subagent Review", "Decision: approve", "Head: " + sha]
+    require(lines[:3] == ["## heyagent Subagent Review", "Decision: approve", "Head: " + sha]
             and not any(x.startswith(("Decision:", "Head:")) for x in lines[3:]),
             "latest trusted review must approve this exact head")
     times = [e["created_at"] for e in events if e["event"] == "labeled"
