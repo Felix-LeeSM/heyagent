@@ -23,6 +23,7 @@ M1 workflows (`docs/plans/heyagent.md#milestones`):
   `scripts/publish.sh` pushes `haradwaith/heyagent:<tag>` for `linux/arm64`.
   Keep repository variable `M1_RELEASE_ENABLED` unset until the conditions in
   `docs/plans/heyagent/ci-cd.md#permissions` hold.
+- `.github/workflows/preflight.yml` runs `scripts/deploy.sh --check` on main without publishing. A release with `deploy=true` must pass `scripts/deploy.sh --ready` before publication.
 - `deploy=true` runs `scripts/deploy.sh` with `production` secrets
   `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and variable `DEPLOY_USER`.
   `scripts/rollout.sh` checks HTTPS and restores the previous release on failure.
