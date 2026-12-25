@@ -14,7 +14,7 @@ status: draft
 
 개발용 화면 `/prototype/penpal/world`에는 같은 달력을 쓰는 일본어 펜팔 4명(`하루카·아오이·나츠·린`)과 영어 펜팔 2명(`Sam·Mia`)이 구현되어 있다. 7일·30일·365일씩 시간을 진행하고 한 명의 답장을 기다리면서 다른 사람에게 편지를 쓸 수 있다. 이 디렉터리는 로컬 Git 제외 경로(`.git/info/exclude`)에 있으므로 저장소 전환([M1](letterway/milestones.md#m1)) 전에 보존한다.
 
-- 현재 시안은 정적 배열(`photo`·`cooking`)에서 해마다 목표 하나를 고르는 순수 규칙 프로토타입이며, 편지를 보낼 때만 SSH 터널(`127.0.0.1:18125`)로 연결된 `gpu-win`의 Qwen3.5-9B(`qwen35-9b`)에 한 번 요청한다.
+- 현재 시안은 정적 배열(`photo`·`cooking`)에서 해마다 목표 하나를 고르는 순수 규칙 프로토타입이며, 편지를 보낼 때만 로컬 추론 서버의 Qwen3.5-9B(`qwen35-9b`)에 한 번 요청한다.
 - 정식 구현에서는 순수 정적 배열의 대본 고갈 한계를 넘기 위해 **주기적 하이브리드 월드 틱(코드 씨앗 + 주 2회 백그라운드 LLM + 14일 무접속 휴면 정지)**으로 확장한다. [M0](letterway/milestones.md#m0)에서 UI 시안 기준 대표 6인(`haruka`, `ren`, `kenji`, `sam`, `claire`, `noah`)으로 연속 월드 틱과 단일 호출 답장 JSON을 먼저 검증한 뒤, [M3](letterway/milestones.md#m3) 오픈 전에 이 시안의 고유 인물(`aoi`, `natsu`, `rin`)을 포함한 **[16인(`JP 8 : EN 8`) 풀](letterway/persona-and-memory.md#persona-roster)**로 확장한다.
 
 ## 한 사건이 편지에 이르기까지 <a id="layers"></a>
