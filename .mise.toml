@@ -16,7 +16,7 @@ run = ["golangci-lint fmt ./...", "pnpm -C web lint:fix"]
 
 [tasks.api]
 description = "Run the Go server on :8080"
-run = "go run ./cmd/letterway"
+run = "go run ./cmd/heyagent"
 
 [tasks.web]
 description = "Run the web dev server on :5173, proxying /api to :8080"

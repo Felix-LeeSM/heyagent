@@ -1,4 +1,4 @@
-module github.com/Felix-LeeSM/letterway
+module github.com/Felix-LeeSM/heyagent
 
 go 1.26.0
 

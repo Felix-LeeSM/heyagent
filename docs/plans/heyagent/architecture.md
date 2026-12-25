@@ -1,8 +1,8 @@
 ---
 type: Plan
-title: letterway 아키텍처·배달·예산 파이프라인
+title: heyagent 아키텍처·배달·예산 파이프라인
 description: Go 단일 바이너리 런타임과 패키지 경계, 저장할 데이터와 불변식, 작성·배달 시각 공식과 은닉 재시도 파이프라인, Gemini Flex 예산 원장·사진 프록시.
-tags: [plan, letterway, architecture, delivery, budget]
+tags: [plan, heyagent, architecture, delivery, budget]
 status: draft
 ---
 
@@ -10,19 +10,19 @@ status: draft
 
 ```text
 브라우저 (SvelteKit 정적 SPA, web/build)
-   │  같은 오리진 https://letterway.makana.cc/api/*
+   │  같은 오리진 https://heyagent.makana.cc/api/*
    ▼
 caddy :80/:443 (유일한 포트 공개 컨테이너)
    ▼
-app :8080 (Go 단일 바이너리 cmd/letterway)
+app :8080 (Go 단일 바이너리 cmd/heyagent)
    ├─ HTTP API (인증·우편함·펜팔 풀·편지·표현 노트·프로필·알림·Admin·사진 프록시)
    ├─ reply worker × 2 (만기 작업 점유 → 관람 정산 → 예산 예약 → Gemini Flex → 예약 배달 저장)
    ├─ world tick worker (주 2회 캐릭터별 코드 씨앗 → 예산 예약 → Gemini Flex 공용 일상·한 줄 근황 갱신, 14일 무접속 휴면)
    ├─ delivery scheduler (deliver_at 도래 작업 원자적 공개·기억 반영·알림 생성)
    └─ /metrics (컨테이너 내부 전용)
-postgres :5432 (포트 비공개, 볼륨 letterway-pg)
+postgres :5432 (포트 비공개, 볼륨 heyagent-pg)
 alloy ── push ──► Flick Loki / vmsingle
-OCI Object Storage (ap-osaka-1): letterway-photos(캐릭터 정적 사진·사용자 첨부 사진)
+OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용자 첨부 사진)
 ```
 
 ## Go 패키지 경계 (`pure-core` / `shell`) <a id="package-map"></a>
@@ -43,8 +43,8 @@ OCI Object Storage (ap-osaka-1): letterway-photos(캐릭터 정적 사진·사�
 | `internal/genai/gemini` | 답장 생성(멀티모달 비전 포함)과 월드 틱이 공유하는 예산 예약 확인 후 Gemini Flex HTTP 클라이언트 | shell |
 | `internal/letters/worker` | 답장 작업 점유(lease) 루프, 지수 백오프 재시도, 배달 공개 스케줄러 | shell |
 | `internal/world/worker` | 주 2회 캐릭터 공용 월드 틱 점유·실행·휴면 순차 복귀 루프(사용자 테이블 접근 의존성 없음) | shell |
-| `internal/photos/objectstore` | OCI Object Storage(`letterway-photos`) S3 호환 읽기·쓰기·삭제 대기열 클라이언트 | shell |
-| `internal/auth/webauthn` | `go-webauthn/webauthn` 어댑터(`RPID = letterway.makana.cc`) | shell |
+| `internal/photos/objectstore` | OCI Object Storage(`heyagent-photos`) S3 호환 읽기·쓰기·삭제 대기열 클라이언트 | shell |
+| `internal/auth/webauthn` | `go-webauthn/webauthn` 어댑터(`RPID = heyagent.makana.cc`) | shell |
 | `internal/httpapi` | 라우팅, JSON 디코딩·인코딩, 세션·CSRF(`Origin`) 미들웨어, 안전한 오류 매핑 | shell |
 | `internal/db` | `pgxpool` 연결 관리 및 `pg_advisory_lock` 기반 내장 SQL 마이그레이션 러너 | shell |
 
@@ -53,7 +53,7 @@ OCI Object Storage (ap-osaka-1): letterway-photos(캐릭터 정적 사진·사�
 구체적 칼럼 타입과 인덱스는 M1 마이그레이션 SQL에서 확정하며, 아래 엔티티 경계와 불변식을 반드시 지킨다.
 
 - **계정·인증**: `users`(`is_admin` 포함), `user_profiles`(표시 이름, 핸들, 도시, 소개, 관심사 배열, 일본어·영어 숙련도 `1..3`), `passkey_credentials`, `invite_codes`·`recovery_codes`(원문 미저장·SHA-256 해시만 저장, `expires_at`, `used_at`, `used_by`), `sessions`(SHA-256 토큰 해시, `expires_at`, `authenticated_at`), `user_favourites`(`user_id`, `persona_id`).
-- **캐릭터·공용 세계선**: 캐릭터 시트와 공개 카탈로그(`work_catalog`), 사진 카탈로그(`photo_catalog`)는 버전이 찍힌 정적 YAML/시드 데이터로 로드하며 정적 이미지는 배포 시 `scripts/sync-persona-photos.sh`로 `letterway-photos` 버킷에 멱등 동기화한다. 런타임 DB에는 `persona_world_state`(`persona_id` PK, `local_date`, `current_status`, `active_goal_note`, `daily_anchors` JSONB, `status`: `ok`·`retrying`·`error`·`paused`, `pending_catchup` BOOLEAN DEFAULT `false`, `attempt_count`, `next_tick_at`, `next_attempt_at?`, `lease_until?`, `lease_generation` 단조 증가 정수, `last_error_code?`, `version` 단조 증가 정수), `persona_episodes`(`persona_id`, `seq`, `occurred_on`, `density_kind`, `summary`, `photo_tag?`), `persona_schedules`(예약된 관람·일정, `scheduled_at`, `status`: `scheduled`·`completed`·`missed`), `persona_events`(`persona_id`, `event_id`, `schedule_id?` UNIQUE, `occurred_at`, `kind`, `work_id`, `reaction_id`, `prompted_by_recommendation`)를 저장한다.
+- **캐릭터·공용 세계선**: 캐릭터 시트와 공개 카탈로그(`work_catalog`), 사진 카탈로그(`photo_catalog`)는 버전이 찍힌 정적 YAML/시드 데이터로 로드하며 정적 이미지는 배포 시 `scripts/sync-persona-photos.sh`로 `heyagent-photos` 버킷에 멱등 동기화한다. 런타임 DB에는 `persona_world_state`(`persona_id` PK, `local_date`, `current_status`, `active_goal_note`, `daily_anchors` JSONB, `status`: `ok`·`retrying`·`error`·`paused`, `pending_catchup` BOOLEAN DEFAULT `false`, `attempt_count`, `next_tick_at`, `next_attempt_at?`, `lease_until?`, `lease_generation` 단조 증가 정수, `last_error_code?`, `version` 단조 증가 정수), `persona_episodes`(`persona_id`, `seq`, `occurred_on`, `density_kind`, `summary`, `photo_tag?`), `persona_schedules`(예약된 관람·일정, `scheduled_at`, `status`: `scheduled`·`completed`·`missed`), `persona_events`(`persona_id`, `event_id`, `schedule_id?` UNIQUE, `occurred_at`, `kind`, `work_id`, `reaction_id`, `prompted_by_recommendation`)를 저장한다.
 - **스레드·편지·첨부 사진·표현 노트**: `threads`(UNIQUE(`user_id`, `persona_id`), 마지막 활동·미열람 집계), `letters`(`thread_id`, `seq` 단조 증가 순번, `sender`: `user`·`persona`, `paragraphs` 2차원 문단·문장 JSONB와 원문, `sent_at`, `scheduled_write_at?`, `actual_written_at?`, `deliver_at`, `delivered_at?`, `read_at?`, `reply_job_id?`), `letter_photos`(`id` UUID PK, `letter_id`, `catalog_photo_id?`, `source`: `user_upload`·`persona_catalog`, `object_key`, `thumb_object_key?`, `width`, `height`, `created_at`), `object_deletions`(`object_key` PK, `retry_count`, `next_attempt_at`, `created_at`, `upload_id`, `expires_at` — 업로드 전 등록하는 삭제 대기열), `letter_notes`(`letter_id`, `kind`: `correction`·`nuance`, `paragraph_index`, `sentence_index`, `original_text`, `suggestion`, `alt_suggestion?`, `tone_label?`, `explanation`, `visible_at`), `saved_notes`(`user_id`, `letter_note_id` UNIQUE).
 - **관계 기억**: `relationship_facts`(PK(`user_id`, `persona_id`, `fact_key`), `value`, `status`: `active`·`archived`, `source_letter_seq`, `source_letter_id`, `last_referenced_at`), `relationship_open_loops`, `relationship_shared_moments`(`cooldown_until_reply_seq` 포함), `relationship_state`(`tone_stage`, `delivered_reply_count`, `first_letter_at`, `sent_photo_ids`).
 - **작업 큐·LLM 호출 감사 원장·알림**: `reply_jobs`(`thread_id`, `status`: `queued`·`generating`·`scheduled`·`budget_hold`·`failed_hold`·`delivered`·`abandoned`, `input_letter_ids`, `scheduled_write_at`, `actual_written_at?`, `deliver_at`, `attempt_count`, `lease_until?`, `lease_generation` 단조 증가 정수, `next_attempt_at`, `draft_payload?`, `last_error_code?`), `ai_budget_ledger`(`call_id` PK, `purpose`: `reply`·`world_tick`, `trigger_reason`: `user_letter_reply`·`user_letter_reply_retry`·`world_tick_regular`·`world_tick_catchup`·`world_tick_manual`, `trigger_meta` JSONB[예: `input_letter_count`, `photo_count`, `density_kind`, `gap_days`], `persona_id?`, `involved_user_id?`[유저 관여 시 `users.id` FK, 공용 틱은 `NULL`], `ref_id`[작업 ID 또는 월드 틱 ID], `attempt_no`, `model`, `tier`, `reserved_micros`, `settled_micros?`, `input_tokens?`, `output_tokens?`, `thinking_tokens?`, `status`: `reserved`·`settled`·`released`·`failed`, `error_code?`, `started_at`, `finished_at?`, `latency_ms?`), `app_settings`(월 예산 한도, 허용 모델, `ai_calls_paused`, `world_scheduler_state`: `awaiting_first_login`·`active`·`paused_idle`, `last_user_active_at`), `notifications`.
@@ -64,7 +64,7 @@ OCI Object Storage (ap-osaka-1): letterway-photos(캐릭터 정적 사진·사�
 2. **배달 전 비가시성**: 캐릭터 답장(`sender = 'persona'`), 답장에 연결된 두 표현 노트(`correction`·`nuance`), 캐릭터 첨부 사진(`source = 'persona_catalog'`), `memory_patch` 변경분은 `reply_jobs`가 `delivered`로 전이되기 전까지 일반 사용자 조회 API와 후속 프롬프트에 노출되지 않는다.
 3. **공용 세계선 격리**: 공용 테이블에 사용자·편지·답장 작업 ID를 두지 않는다. 월드 워커는 사용자 테이블을 조회하지 않는다. 관람 정산·예약·틱 저장은 캐릭터 행을 `FOR UPDATE`로 잠그고 변경 시 `version`을 증가시킨다. 틱 저장 시 세대와 입력 버전을 재검사한다. 버전만 바뀌면 기존 결과를 버리고 재시도 한도 안에서 새 입력으로 재생성한다. 사건은 `(persona_id, work_id, kind)`와 `schedule_id`별로 유일하고 미완료 관람 일정은 캐릭터·작품당 하나다.
 4. **출처 순번 단조 갱신**: `relationship_facts` 갱신 시 새 `source_letter_seq >= 기존 source_letter_seq`이고 해당 편지가 같은 `(user_id, persona_id)`의 `sender = 'user'` 편지일 때만 덮어쓴다.
-5. **Day 0과 휴면**: 누락된 `initial_world_state`를 멱등 시딩한다. [최초 로그인·휴면·복귀 규칙](../letterway-world.md#advance)을 적용하고 활동 시각과 스케줄러 상태, 캐릭터 16행을 한 트랜잭션에서 갱신한다. 수동 정지는 유지한다. 마이그레이션은 `pg_advisory_lock` 아래 순방향으로 적용한다.
+5. **Day 0과 휴면**: 누락된 `initial_world_state`를 멱등 시딩한다. [최초 로그인·휴면·복귀 규칙](../heyagent-world.md#advance)을 적용하고 활동 시각과 스케줄러 상태, 캐릭터 16행을 한 트랜잭션에서 갱신한다. 수동 정지는 유지한다. 마이그레이션은 `pg_advisory_lock` 아래 순방향으로 적용한다.
 
 ## 작성·배달 시각 공식과 작업 상태 전이 <a id="delivery-pipeline"></a>
 
@@ -117,7 +117,7 @@ OCI Object Storage (ap-osaka-1): letterway-photos(캐릭터 정적 사진·사�
   - **가용 예산 재평가**: `settled`·`released` 커밋, 월초, 한도·모델 변경, 호출 정지 해제 직후 및 매분 누락 보완 검사에서 멈춘 월드와 `budget_hold`를 오래된 순으로 재평가한다. 정지 중에는 깨우지 않는다. 미열람 묶음은 최초 호출과 동일하게 12K 선별을 다시 실행해 선택된 사진 수로 계산한다. 이미 읽은 묶음은 확정 ID와 사진 수를 그대로 쓴다. 입력 자체가 한도를 넘으면 `failed_hold`로 분리한다. 예약 가능한 작업은 가용액 안에서 `queued`로 전환한다. 실제 호출 직전에 같은 잠금으로 한도를 다시 검사한다. `failed_hold`는 자동 재개하지 않는다.
   - 월드 입력은 시스템 지침·스키마까지 합산해 4,000토큰을 강제한다. 선택적 과거 에피소드와 오래된 사건부터 제거한다. 필수 정보만으로 초과하면 호출·예약 없이 `E_CONTEXT_OVERFLOW`로 기록하고 다음 슬롯으로 이월한다. 답장과 월드 모두 출력·사고 한도를 요청에도 적용하고 상한을 보장하지 못하는 모델은 허용하지 않는다.
 - **OCI Object Storage 사진 파이프라인 및 인증·권한 프록시 (`GET /api/photos/{id}?size=thumb|full`)** <a id="photo-proxy"></a>:
-  - 모든 캐릭터 정적 이미지(`letterway-photos/personas/...`)와 사용자 첨부 사진(`letterway-photos/users/...`)은 `ap-osaka-1` OCI 버킷에 불변 객체 키로 저장한다. 버킷 공개 URL이나 Presigned URL을 발급하지 않고 반드시 백엔드 엔드포인트가 권한을 검사해 바이트를 중계한다.
+  - 모든 캐릭터 정적 이미지(`heyagent-photos/personas/...`)와 사용자 첨부 사진(`heyagent-photos/users/...`)은 `ap-osaka-1` OCI 버킷에 불변 객체 키로 저장한다. 버킷 공개 URL이나 Presigned URL을 발급하지 않고 반드시 백엔드 엔드포인트가 권한을 검사해 바이트를 중계한다.
   - **사용자 사진**: 브라우저가 방향 보정 후 긴 변 1,000px 이하 JPEG(q0.8)를 전송한다. 서버는 크기·비율 검증과 재인코딩으로 EXIF/GPS를 제거하고 원본과 긴 변 400px 이하 썸네일을 만든다. PUT 전에 각 불변 키를 `object_deletions`에 별도 커밋한다. 업로드 유효시간은 15분이며 PUT 제한시간은 잔여 시간 이내다. 편지 저장 시 해당 행 전부를 잠가 만료 전임을 검사하고 편지·첨부 생성과 삭제 대기 해제를 한 트랜잭션으로 처리한다. 만료·누락 시 커밋을 거부한다. 워커는 만료되고 참조 없는 키만 삭제하고 실패 시 지수 백오프한다. 지연 PUT은 매일 24시간 이상 된 사용자 객체와 활성 업로드·첨부 양쪽을 대조해 재수거한다. DB 상태 불명 시 삭제하지 않는다.
   - **식별자**: 첨부마다 새 `letter_photos.id`를 발급한다. 정적 사진만 `catalog_photo_id`로 카탈로그를 참조한다. `sent_photo_ids`에는 카탈로그 ID를 기록한다. 프록시 경로는 `/api/photos/{id}`의 첨부 UUID와 `/api/avatars/{persona_id}`를 분리한다. 인가 후에만 조건부 요청을 처리한다.
   - **3종 열람 권한 규칙**: ① 캐릭터 프로필 아바타는 로그인 세션(및 랜딩 미리보기 허용 목록) 확인, ② 캐릭터 첨부 정적 일상 사진(`persona_catalog`)은 요청 사용자가 해당 사진이 첨부돼 배달 완료(`delivered_at IS NOT NULL`)된 편지를 보유했는지 확인, ③ 사용자 첨부 사진(`user_upload`)은 해당 스레드 소유자(`user_id`) 본인인지 확인(Admin 포함 타 사용자 열람 차단).

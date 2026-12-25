@@ -1,21 +1,21 @@
 ---
 type: Plan
-title: letterway 월드 엔진
+title: heyagent 월드 엔진
 description: 캐릭터가 현실의 사건을 접하고 선택한 결과가 일상과 편지에 남는 과정, 로컬 실험 범위와 검증 기준.
-tags: [plan, letterway, simulation]
+tags: [plan, heyagent, simulation]
 status: draft
 ---
 
-# letterway 월드 엔진
+# heyagent 월드 엔진
 
-[캐릭터·세계선·기억 설계](letterway/persona-and-memory.md#shared-world)의 시뮬레이션 상세 문서다. 사용자가 한동안 편지를 쓰지 않아도 캐릭터의 삶은 이어지며, 사용자는 그 캐릭터가 들려주기로 한 일부만 답장으로 접한다. **제약과 시간·사건 밀도는 코드가 잡고, 실제 생활 에피소드의 디테일과 한 줄 근황은 주 2회 백그라운드 월드 LLM이 생성**해 대본 고갈과 설정 붕괴를 함께 막는다.
+[캐릭터·세계선·기억 설계](heyagent/persona-and-memory.md#shared-world)의 시뮬레이션 상세 문서다. 사용자가 한동안 편지를 쓰지 않아도 캐릭터의 삶은 이어지며, 사용자는 그 캐릭터가 들려주기로 한 일부만 답장으로 접한다. **제약과 시간·사건 밀도는 코드가 잡고, 실제 생활 에피소드의 디테일과 한 줄 근황은 주 2회 백그라운드 월드 LLM이 생성**해 대본 고갈과 설정 붕괴를 함께 막는다.
 
 ## 현재 로컬 시안과 확장 목표 <a id="prototype"></a>
 
-개발용 화면 `/prototype/penpal/world`에는 같은 달력을 쓰는 일본어 펜팔 4명(`하루카·아오이·나츠·린`)과 영어 펜팔 2명(`Sam·Mia`)이 구현되어 있다. 7일·30일·365일씩 시간을 진행하고 한 명의 답장을 기다리면서 다른 사람에게 편지를 쓸 수 있다. 이 디렉터리는 로컬 Git 제외 경로(`.git/info/exclude`)에 있으므로 저장소 전환([M1](letterway/milestones.md#m1)) 전에 보존한다.
+개발용 화면 `/prototype/penpal/world`에는 같은 달력을 쓰는 일본어 펜팔 4명(`하루카·아오이·나츠·린`)과 영어 펜팔 2명(`Sam·Mia`)이 구현되어 있다. 7일·30일·365일씩 시간을 진행하고 한 명의 답장을 기다리면서 다른 사람에게 편지를 쓸 수 있다. 이 디렉터리는 로컬 Git 제외 경로(`.git/info/exclude`)에 있으므로 저장소 전환([M1](heyagent/milestones.md#m1)) 전에 보존한다.
 
 - 현재 시안은 정적 배열(`photo`·`cooking`)에서 해마다 목표 하나를 고르는 순수 규칙 프로토타입이며, 편지를 보낼 때만 로컬 추론 서버의 Qwen3.5-9B(`qwen35-9b`)에 한 번 요청한다.
-- 정식 구현에서는 순수 정적 배열의 대본 고갈 한계를 넘기 위해 **주기적 하이브리드 월드 틱(코드 씨앗 + 주 2회 백그라운드 LLM + 14일 무접속 휴면 정지)**으로 확장한다. [M0](letterway/milestones.md#m0)에서 UI 시안 기준 대표 6인(`haruka`, `ren`, `kenji`, `sam`, `claire`, `noah`)으로 연속 월드 틱과 단일 호출 답장 JSON을 먼저 검증한 뒤, [M3](letterway/milestones.md#m3) 오픈 전에 이 시안의 고유 인물(`aoi`, `natsu`, `rin`)을 포함한 **[16인(`JP 8 : EN 8`) 풀](letterway/persona-and-memory.md#persona-roster)**로 확장한다.
+- 정식 구현에서는 순수 정적 배열의 대본 고갈 한계를 넘기 위해 **주기적 하이브리드 월드 틱(코드 씨앗 + 주 2회 백그라운드 LLM + 14일 무접속 휴면 정지)**으로 확장한다. [M0](heyagent/milestones.md#m0)에서 UI 시안 기준 대표 6인(`haruka`, `ren`, `kenji`, `sam`, `claire`, `noah`)으로 연속 월드 틱과 단일 호출 답장 JSON을 먼저 검증한 뒤, [M3](heyagent/milestones.md#m3) 오픈 전에 이 시안의 고유 인물(`aoi`, `natsu`, `rin`)을 포함한 **[16인(`JP 8 : EN 8`) 풀](heyagent/persona-and-memory.md#persona-roster)**로 확장한다.
 
 ## 한 사건이 편지에 이르기까지 <a id="layers"></a>
 
@@ -25,7 +25,7 @@ status: draft
 | 개인의 삶(공용 월드 틱) | 월드 LLM이 갱신한 공용 에피소드·일상 단서(`persona_world_state`)와 관람 기록(`persona_events`) | 암실 인화지를 고르다 주문을 하루 놓쳤고, 주말에는 추천받은 영화를 봤다. |
 | 펜팔 관계(격리) | 사용자 발신 원문, 둘 사이의 약속(`open_loops`), 공유한 농담(`shared_moments`) | 인화 결과를 묻던 사용자 A에게 흔들린 사진 일화를 전하거나 약속한 영화 후기를 보낸다. |
 
-같은 도시에 사는 두 캐릭터에게 동일한 공개 행사가 씨앗으로 주어질 수 있으나 캐릭터끼리 서로 알거나 사적인 사건이 엮이지는 않는다. 같은 캐릭터와 편지를 쓰는 여러 사용자는 그 캐릭터의 확정된 공용 삶을 공유하며, [공개 카탈로그 추천과 사생활 격리 규칙](letterway/persona-and-memory.md#catalog-recommendations)을 따른다.
+같은 도시에 사는 두 캐릭터에게 동일한 공개 행사가 씨앗으로 주어질 수 있으나 캐릭터끼리 서로 알거나 사적인 사건이 엮이지는 않는다. 같은 캐릭터와 편지를 쓰는 여러 사용자는 그 캐릭터의 확정된 공용 삶을 공유하며, [공개 카탈로그 추천과 사생활 격리 규칙](heyagent/persona-and-memory.md#catalog-recommendations)을 따른다.
 
 ## 코드가 쥐는 씨앗과 월드 LLM이 쓰는 전개 <a id="scenarios"></a>
 
@@ -42,7 +42,7 @@ status: draft
 
 ## 누구에게 무엇이 중요한가 <a id="interests"></a>
 
-캐릭터마다 출생지·거주 도시·직업·근무 시간대·소비 기준·고정 주변 인물(3~5명)과 함께 무엇에 열광하고 무엇에 무관심한지를 분명히 가른다. 모든 캐릭터가 영화나 유행 음악을 좋아할 필요는 없으며, 전체 16명의 관심사·비관심사 배치는 [16인 캐릭터 풀 배치표](letterway/persona-and-memory.md#persona-roster)를 기준으로 삼는다.
+캐릭터마다 출생지·거주 도시·직업·근무 시간대·소비 기준·고정 주변 인물(3~5명)과 함께 무엇에 열광하고 무엇에 무관심한지를 분명히 가른다. 모든 캐릭터가 영화나 유행 음악을 좋아할 필요는 없으며, 전체 16명의 관심사·비관심사 배치는 [16인 캐릭터 풀 배치표](heyagent/persona-and-memory.md#persona-roster)를 기준으로 삼는다.
 
 ## 주기·고정 위상 분산·휴면·공백 복귀 규칙 <a id="advance"></a>
 
@@ -214,7 +214,7 @@ assert claim_tick(171, 0, p, "active") == "catchup_once"
 
 ## 일상을 필요할 때 묘사하기 <a id="daily"></a>
 
-매 끼니마다 LLM을 부르지 않고, 주 2회 월드 틱이 갱신해 둔 `daily_anchors`(최근 3~4일간의 대표 식사·간식·통근길 풍경·작은 습관 단서)를 답장 프롬프트의 공용 스냅샷에 포함한다. 덕분에 같은 구간에 A와 B가 각각 점심이나 출근길 안부를 물어도 서로 모순 없는 일관된 디테일이 나오고, 깊은 속내를 꺼낼지는 관계의 `tone_stage`와 [2단계 공개·경계 지침](letterway/persona-and-memory.md#persona-sheet)이 제어한다.
+매 끼니마다 LLM을 부르지 않고, 주 2회 월드 틱이 갱신해 둔 `daily_anchors`(최근 3~4일간의 대표 식사·간식·통근길 풍경·작은 습관 단서)를 답장 프롬프트의 공용 스냅샷에 포함한다. 덕분에 같은 구간에 A와 B가 각각 점심이나 출근길 안부를 물어도 서로 모순 없는 일관된 디테일이 나오고, 깊은 속내를 꺼낼지는 관계의 `tone_stage`와 [2단계 공개·경계 지침](heyagent/persona-and-memory.md#persona-sheet)이 제어한다.
 
 ## 현실 정보와 문화 경험 <a id="reality"></a>
 
@@ -224,7 +224,7 @@ assert claim_tick(171, 0, p, "active") == "catchup_once"
 
 ## 사진을 주고받는 경우 (OCI 버킷 · Nano Banana 전원 제작 · 사용자 첨부) <a id="images"></a>
 
-POC의 사진은 두 갈래로 구성하며 모두 **OCI Object Storage(`letterway-photos`, `ap-osaka-1`)**에 저장하고 [3종 권한 백엔드 사진 프록시](letterway/architecture.md#photo-proxy)로만 전달한다.
+POC의 사진은 두 갈래로 구성하며 모두 **OCI Object Storage(`heyagent-photos`, `ap-osaka-1`)**에 저장하고 [3종 권한 백엔드 사진 프록시](heyagent/architecture.md#photo-proxy)로만 전달한다.
 
 1. **캐릭터 아바타 및 일상 스냅샷 (`image-generator` / Nano Banana 전원 새로 제작)**: 기존 시안 6인을 포함한 16인 전원 프로필 아바타(16장)와 캐릭터별 일상 스냅샷(각 2장 = 32장, 얼굴 비노출 1인칭 폰카)을 에이전트가 제작 단계에서 새로 생성해 OCI 버킷에 동기화한다. 실제 펜팔 사이트(GlobalPenfriends) 일반 사용자 사진처럼 **평범한 얼굴·표정**, **페르소나를 반영한 다양한 일상 배경과 구도(방 벽 전면 셀카·식당 테이블·지하철 승강장·산책길 옆모습 등)**, **과도하지 않은 해상도(아바타 `400×400px` JPEG, 일상 스냅샷 긴 변 `800px` 이하 JPEG)**로 맞춰 AI 화보 티를 없앤다. 월드 틱의 `photo_tag`(allowlist 검증)와 맞는 답장에서 아직 그 사용자에게 보낸 적 없는 사진만 `photo_cadence`에 따라 최대 1장 동봉한다.
 2. **사용자 편지 사진 첨부**: 사용자가 편지를 쓸 때 사진 `0~2장`을 첨부할 수 있다(브라우저 `1000px` 리사이즈 → 서버 EXIF/GPS 제거·재인코딩·`400px` 썸네일 생성 → OCI 버킷 저장). 첨부 사진은 답장 생성 시 Gemini Flex 멀티모달 비전 입력으로 함께 전달해 캐릭터가 사진 내용에 자연스럽게 반응하며, 타 사용자·Admin·`world_tick`에는 절대 노출하지 않는다.

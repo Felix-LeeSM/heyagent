@@ -12,11 +12,11 @@ This directory holds repo-owned agent skills.
 Current policy:
 
 - Do not copy a memory tree from another project.
-- Add a skill only when repeated letterway work needs a reusable method.
+- Add a skill only when repeated heyagent work needs a reusable method.
 - Skill bodies live under `.agents/skills/<name>/SKILL.md`. Claude Code loads
   each one through a symlink `.claude/skills/<name>` ->
   `../../.agents/skills/<name>`; add that symlink with every new skill.
-- Keep skills repo-agnostic where practical and link to letterway docs for local
+- Keep skills repo-agnostic where practical and link to heyagent docs for local
   policy.
 - Directory-local `AGENTS.md` files and `docs/work/active/*.md` are the
   first-line workflow mechanism.

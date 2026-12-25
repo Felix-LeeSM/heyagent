@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Layout and offline preview smoke checks for letterway."""
+"""Layout and offline preview smoke checks for heyagent."""
 
 from __future__ import annotations
 
@@ -72,7 +72,7 @@ class SnapshotServer(http.server.ThreadingHTTPServer):
 def serve_build_snapshot(directory: Path) -> SnapshotServer:
     """다른 세션의 재빌드와 섞이지 않도록 복사해 둔 빌드 디렉터리를 빈 포트에 띄운다."""
     if not (directory / "index.html").is_file():
-        raise RuntimeError(f"LETTERWAY_PREVIEW_DIR has no index.html: {directory}")
+        raise RuntimeError(f"HEYAGENT_PREVIEW_DIR has no index.html: {directory}")
     handler = functools.partial(QuietHandler, directory=str(directory))
     server = SnapshotServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -81,9 +81,9 @@ def serve_build_snapshot(directory: Path) -> SnapshotServer:
 
 def main() -> int:
     static_srv = None
-    base_url = os.environ.get("LETTERWAY_PREVIEW_URL")
+    base_url = os.environ.get("HEYAGENT_PREVIEW_URL")
     if not base_url:
-        preview_dir = Path(os.environ.get("LETTERWAY_PREVIEW_DIR", ROOT / "web/build"))
+        preview_dir = Path(os.environ.get("HEYAGENT_PREVIEW_DIR", ROOT / "web/build"))
         static_srv = serve_build_snapshot(preview_dir)
         base_url = f"http://127.0.0.1:{static_srv.server_address[1]}/"
 
@@ -95,8 +95,8 @@ def main() -> int:
                     errors = []
                     page = open_app(browser, url, width=width, height=720, page_errors=errors)
                     page.evaluate("scale => document.documentElement.style.fontSize = scale", f"{scale}%")
-                    heading = page.get_by_role("heading", name="Letterway", exact=True)
-                    assert heading.is_visible(), f"Missing letterway heading at {url}"
+                    heading = page.get_by_role("heading", name="Hey Agent", exact=True)
+                    assert heading.is_visible(), f"Missing heyagent heading at {url}"
                     assert page.get_by_text("AI 펜팔", exact=False).first.is_visible()
                     assert_no_horizontal_overflow(page, f"{url} {width}px {scale}%")
                     heading.evaluate("node => node.textContent = 'x'.repeat(200)")

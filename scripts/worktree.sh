@@ -10,7 +10,7 @@ if grep -Eq "^branch refs/heads/(feature|docs|chore|fix)/${issue}-" <<<"$trees";
   exit 1
 fi
 root=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
-dest="$(dirname "$root")/letterway-worktrees/$issue"
+dest="$(dirname "$root")/heyagent-worktrees/$issue"
 gh api "repos/{owner}/{repo}/issues/$issue" | jq -e '
   .state == "open" and .milestone != null and .pull_request == null' >/dev/null
 git fetch origin main

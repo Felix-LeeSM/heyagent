@@ -1,16 +1,16 @@
 ---
 type: Plan
-title: letterway CI/CD 계획
+title: heyagent CI/CD 계획
 description: M1 정적 웹과 Go 서버의 검증, ARM64 이미지 발행, 수동 배포와 복귀 조건 및 M2~M4 확장 순서.
-tags: [letterway, ci, cd, release]
+tags: [heyagent, ci, cd, release]
 status: draft
 ---
 
-# letterway CI/CD 계획
+# heyagent CI/CD 계획
 
 ## 범위와 운영 전제 <a id="scope"></a>
 
-M1에서 `letterway.makana.cc`에 안내 화면과 상태 확인 경로를 제공할 수 있는 최소 배포 단위를 만든다. 현재 앱은 DB를 사용하지 않아 `app`과 `caddy`만 기동한다. [목표 구성](architecture.md#architecture)의 Postgres와 Alloy는 각 사용처가 준비될 때 추가한다. 실제 운영 배포는 별도 작업이다.
+M1에서 `heyagent.makana.cc`에 안내 화면과 상태 확인 경로를 제공할 수 있는 최소 배포 단위를 만든다. 현재 앱은 DB를 사용하지 않아 `app`과 `caddy`만 기동한다. [목표 구성](architecture.md#architecture)의 Postgres와 Alloy는 각 사용처가 준비될 때 추가한다. 실제 운영 배포는 별도 작업이다.
 
 | 단계 | 변경과 검증 | 중단 조건 |
 | --- | --- | --- |
@@ -26,12 +26,12 @@ M1에서 `letterway.makana.cc`에 안내 화면과 상태 확인 경로를 제�
 
 - PR은 `contents: read`로 실행하고 운영 환경을 참조하지 않는다. [로컬 리뷰 게이트](../../architecture/agent-workflow.md#review-gate)는 유지한다.
 - 태그 자체가 임의의 워크플로 코드를 실행하지 않도록 `push` 자동 발행 대신 main의 `workflow_dispatch`에서 태그를 검증한다. [GitHub 실행 이벤트](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)와 [환경 보호 규칙](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)을 따른다.
-- 저장소 변수 `M1_RELEASE_ENABLED=true`는 위 통제를 적용한 뒤에만 설정한다. `production`의 `DOCKERHUB_TOKEN`은 발행 단계에서만 읽는다. 대상은 `haradwaith/letterway`이며 SSH 호스트는 공개 이미지를 익명으로 읽거나 별도 읽기 전용 자격으로 미리 로그인해야 한다.
-- `production`에 `DEPLOY_SSH_KEY`와 별도 경로로 검증한 `DEPLOY_KNOWN_HOSTS`, 비밀값 `DEPLOY_HOST`(IPv4 주소)와 변수 `DEPLOY_USER`를 둔다. 해당 계정은 `/opt/letterway` 쓰기와 Docker 사용 권한을 갖는다. Docker 접근은 호스트 관리자 수준의 신뢰가 필요하다. M1에는 AI·OCI·DB 키를 전달하지 않는다.
+- 저장소 변수 `M1_RELEASE_ENABLED=true`는 위 통제를 적용한 뒤에만 설정한다. `production`의 `DOCKERHUB_TOKEN`은 발행 단계에서만 읽는다. 대상은 `haradwaith/heyagent`이며 SSH 호스트는 공개 이미지를 익명으로 읽거나 별도 읽기 전용 자격으로 미리 로그인해야 한다.
+- `production`에 `DEPLOY_SSH_KEY`와 별도 경로로 검증한 `DEPLOY_KNOWN_HOSTS`, 비밀값 `DEPLOY_HOST`(IPv4 주소)와 변수 `DEPLOY_USER`를 둔다. 해당 계정은 `/opt/heyagent` 쓰기와 Docker 사용 권한을 갖는다. Docker 접근은 호스트 관리자 수준의 신뢰가 필요하다. M1에는 AI·OCI·DB 키를 전달하지 않는다.
 
 ## 첫 전환과 복귀 <a id="rollout"></a>
 
-1. `letterway.makana.cc` A 레코드와 운영 환경의 `DEPLOY_HOST`가 승인된 배포 대상을 가리키는지 확인한다. ARM64 Linux, `docker compose up --wait --wait-timeout` 지원, `ss`, `flock`, `curl` 7.84 이상, 배포 계정 전용 `/opt/letterway`과 디스크 여유를 점검한다.
+1. `heyagent.makana.cc` A 레코드와 운영 환경의 `DEPLOY_HOST`가 승인된 배포 대상을 가리키는지 확인한다. ARM64 Linux, `docker compose up --wait --wait-timeout` 지원, `ss`, `flock`, `curl` 7.84 이상, 배포 계정 전용 `/opt/heyagent`과 디스크 여유를 점검한다.
 2. `docker ps`로 80/443 점유자를 확인한다. 기존 미리보기 Caddy가 있으면 `docker inspect`로 해당 Compose 디렉터리와 구성을 확인하고 원상복구 경로를 기록한다. 운영자가 그 디렉터리에서만 `docker compose down`을 실행한다. 자동화는 타 스택을 중지하지 않는다.
 3. 발행된 이미지의 `sha256` 다이제스트와 Git SHA를 함께 전달한다. 매 배포의 Compose와 Caddy 설정을 별도 디렉터리에 보관하고 프로젝트 이름과 인증서 볼륨은 유지한다. [Compose 기동](https://docs.docker.com/reference/cli/docker/compose/up/) 후 공개 HTTPS로 새 버전과 첫 화면까지 확인한다.
 4. 성공한 디렉터리만 `current`로 지정한다. 전환 후 실패하면 직전 성공 구성과 이미지로 복귀하고 원래 작업은 실패로 남긴다. 첫 배포 실패라면 신규 스택만 중지한다. 이전 미리보기를 복구하려면 기록한 구성과 DNS를 별도로 확인한다. 볼륨은 삭제하지 않는다.
@@ -39,12 +39,12 @@ M1에서 `letterway.makana.cc`에 안내 화면과 상태 확인 경로를 제�
 
 ### 전환 중단 복구 <a id="recovery"></a>
 
-`/opt/letterway/current`와 `/opt/letterway/pending`은 각각 마지막 성공 경로와 전환 중 후보 경로를 한 줄로 담는 파일이다. 기동 전 후보를 기록하고 HTTPS 검증 성공 시 같은 파일시스템에서 `pending`을 `current`로 원자적으로 이동한다. `pending`이 남아 있으면 다음 배포가 차단된다.
+`/opt/heyagent/current`와 `/opt/heyagent/pending`은 각각 마지막 성공 경로와 전환 중 후보 경로를 한 줄로 담는 파일이다. 기동 전 후보를 기록하고 HTTPS 검증 성공 시 같은 파일시스템에서 `pending`을 `current`로 원자적으로 이동한다. `pending`이 남아 있으면 다음 배포가 차단된다.
 
-- 운영자는 실행 중인 작업 종료를 확인하고 `/opt/letterway`에서 `flock -n deploy.lock bash`로 잠금을 잡는다. 두 파일이 가리키는 경로가 `/opt/letterway/releases/release.*` 하위의 실제 배포 디렉터리인지, Compose 프로젝트 이름과 이미지가 일치하는지 먼저 확인한다.
-- `current`가 있으면 해당 디렉터리에서 `docker compose -p letterway up -d --force-recreate --wait --wait-timeout 60`으로 복구한다. `curl -fsSi https://letterway.makana.cc/healthz`의 `X-Letterway-Revision`이 `revision` 파일과 같고 `/`에서 안내 화면이 나오는지 확인한다.
-- 첫 전환 도중 중단되어 `current`가 없으면 확인한 `pending` 디렉터리에서만 `docker compose -p letterway down`을 실행한 뒤 포트 해제를 확인한다. 볼륨 삭제 옵션은 사용하지 않는다.
-- 복구 성공 후에만 `/opt/letterway/pending`을 제거하고 잠금을 해제한다. 실패하면 후보, 이전 이미지와 인증서 볼륨을 보존하고 다음 배포를 보류한다.
+- 운영자는 실행 중인 작업 종료를 확인하고 `/opt/heyagent`에서 `flock -n deploy.lock bash`로 잠금을 잡는다. 두 파일이 가리키는 경로가 `/opt/heyagent/releases/release.*` 하위의 실제 배포 디렉터리인지, Compose 프로젝트 이름과 이미지가 일치하는지 먼저 확인한다.
+- `current`가 있으면 해당 디렉터리에서 `docker compose -p heyagent up -d --force-recreate --wait --wait-timeout 60`으로 복구한다. `curl -fsSi https://heyagent.makana.cc/healthz`의 `X-Heyagent-Revision`이 `revision` 파일과 같고 `/`에서 안내 화면이 나오는지 확인한다.
+- 첫 전환 도중 중단되어 `current`가 없으면 확인한 `pending` 디렉터리에서만 `docker compose -p heyagent down`을 실행한 뒤 포트 해제를 확인한다. 볼륨 삭제 옵션은 사용하지 않는다.
+- 복구 성공 후에만 `/opt/heyagent/pending`을 제거하고 잠금을 해제한다. 실패하면 후보, 이전 이미지와 인증서 볼륨을 보존하고 다음 배포를 보류한다.
 
 ## 실행과 검증 <a id="checks"></a>
 

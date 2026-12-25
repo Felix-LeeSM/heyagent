@@ -36,7 +36,7 @@ sha=$(cat "$ROOT/live")
 if [ "$sha" = "$BAD" ]; then sha=wrong; fi
 case "$*" in
     *healthz*) printf '%s:%s' "${STATUS:-200}" "$sha" ;;
-    *) printf '<h1>Letterway</h1>\n200' ;;
+    *) printf '<h1>Hey Agent</h1>\n200' ;;
 esac
 """)
         self.tool("gh", """

@@ -21,10 +21,11 @@ const hasPreviews =
 <main class="grid min-h-dvh place-items-center px-5 py-12 text-center text-ink-1">
 	<div class="grid min-w-0 max-w-sm justify-items-center gap-5 [overflow-wrap:anywhere]">
 		<Mail aria-hidden="true" class="size-10 text-accent" strokeWidth={1.5} />
-		<h1 class="font-serif text-4xl tracking-tight text-accent">Letterway</h1>
+		<h1 class="font-serif text-4xl tracking-tight text-accent">Hey Agent</h1>
 		<p class="text-ink-2 [word-break:keep-all]">
-			일본어와 영어로 천천히 편지를 주고받는 AI 펜팔 서비스를 준비하고 있어요.
+			“오늘은 어땠어?” 일본어나 영어로 AI 펜팔에게 말을 걸어 보세요. 시간이 지나면 편지로 답장이 와요.
 		</p>
+		<p class="text-sm text-ink-2">초대 전용 서비스를 준비하고 있어요.</p>
 		{#if dev && hasPreviews}
 			<nav aria-label="개발 시안" class="flex flex-wrap justify-center gap-4">
 				<a class="text-accent underline" href="/prototype/penpal">펜팔 시안</a>

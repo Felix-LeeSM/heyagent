@@ -12,7 +12,7 @@ trap 'rm -rf "$tmp"' EXIT
 printf '%s\n' "${DEPLOY_SSH_KEY:?}" >"$tmp/key"
 printf '%s\n' "${DEPLOY_KNOWN_HOSTS:?}" >"$tmp/known_hosts"
 unset DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS
-printf 'APP_IMAGE=haradwaith/letterway@%s\n' "$digest" >"$tmp/.env"
+printf 'APP_IMAGE=haradwaith/heyagent@%s\n' "$digest" >"$tmp/.env"
 printf '%s\n' "$revision" >"$tmp/revision"
 cp compose.yaml Caddyfile scripts/rollout.sh "$tmp/"
 tar -C "$tmp" -cf - compose.yaml Caddyfile rollout.sh .env revision |
@@ -22,7 +22,7 @@ tar -C "$tmp" -cf - compose.yaml Caddyfile rollout.sh .env revision |
     "$DEPLOY_USER@${DEPLOY_HOST}" '
       set -eu
       umask 077
-      cd /opt/letterway
+      cd /opt/heyagent
       mkdir -p releases
       cd "$(mktemp -d releases/release.XXXXXXXX)"
       tar -xf -

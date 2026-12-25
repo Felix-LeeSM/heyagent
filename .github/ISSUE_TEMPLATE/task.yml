@@ -48,7 +48,7 @@ body:
       description: Link local docs or GitHub context that must be read first.
       placeholder: |
         - AGENTS.md
-        - docs/plans/letterway.md
+        - docs/plans/heyagent.md
     validations:
       required: true
   - type: textarea

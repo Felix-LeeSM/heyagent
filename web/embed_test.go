@@ -21,7 +21,7 @@ func TestReleaseSite(t *testing.T) {
 		return rec
 	}
 	page := get("/")
-	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Letterway") {
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Hey Agent") {
 		t.Fatal("missing landing page")
 	}
 	css := regexp.MustCompile(`href="([./][^"]+[.]css)"`).FindStringSubmatch(page.Body.String())

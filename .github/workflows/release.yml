@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       deploy:
-        description: Deploy the published image to letterway.makana.cc
+        description: Deploy the published image to heyagent.makana.cc
         default: false
         type: boolean
 
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: letterway-production
+  group: heyagent-production
   cancel-in-progress: false
 
 jobs:

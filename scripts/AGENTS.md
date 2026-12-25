@@ -27,7 +27,7 @@ shrink),
 
 `scripts/image.sh` builds the ARM64 image. `scripts/check-release.sh`,
 `scripts/publish.sh`, `scripts/deploy.sh` and `scripts/rollout.sh` implement
-`docs/plans/letterway/ci-cd.md#rollout`.
+`docs/plans/heyagent/ci-cd.md#rollout`.
 
 - Run scripts from the repository root; they use repository-relative paths.
 - Tools come from the repository-root `.mise.toml`; scripts do not install them.

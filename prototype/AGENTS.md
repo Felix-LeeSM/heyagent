@@ -10,7 +10,7 @@ tags: [agent-guide, prototype]
 `prototype/index.html` is a self-contained single-file HTML build produced from
 `web/` (`pnpm -C web build:prototype`, which runs `vite build --mode single`
 with SvelteKit `bundleStrategy: 'inline'` and base64-inlined images). The isolated build copies only the inline HTML to `prototype/index.html` and preserves `web/build/`. It opens
-directly over `file://` or HTTP and shows the letterway landing page.
+directly over `file://` or HTTP and shows the heyagent landing page.
 The local pen pal and world previews under `web/src/routes/prototype/penpal/`
 are development routes only.
 
@@ -22,5 +22,5 @@ are development routes only.
 - Do not commit screenshot dumps or temporary Playwright helper scripts into
   `prototype/`.
 - When a UI decision becomes final, keep the behavior contract updated in
-  `docs/plans/letterway.md` alongside the production components in `web/src/`.
-- Follow `docs/plans/letterway/ops-and-dod.md#open-questions` before deploying Caddy.
+  `docs/plans/heyagent.md` alongside the production components in `web/src/`.
+- Follow `docs/plans/heyagent/ops-and-dod.md#open-questions` before deploying Caddy.

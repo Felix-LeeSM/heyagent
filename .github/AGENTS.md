@@ -1,7 +1,7 @@
 ---
 type: Agent Guide
 title: .github Guide
-description: GitHub Actions boundaries, production Environment secrets, branch policy, and the mandatory PR review gate for letterway.
+description: GitHub Actions boundaries, production Environment secrets, branch policy, and the mandatory PR review gate for heyagent.
 tags: [agent-guide, github, ci]
 ---
 
@@ -10,7 +10,7 @@ tags: [agent-guide, github, ci]
 GitHub Actions should call `scripts/ci/*` instead of duplicating check logic.
 CI is the required project gate; do not depend on local git hooks.
 
-M1 workflows (`docs/plans/letterway.md#milestones`):
+M1 workflows (`docs/plans/heyagent.md#milestones`):
 
 - PR and main checks (`.github/workflows/ci.yml`, in place): `scripts/ci/all.sh`, which
   runs shellcheck, golangci-lint and `go test ./...`, and web `pnpm check`,
@@ -20,9 +20,9 @@ M1 workflows (`docs/plans/letterway.md#milestones`):
 - `.github/workflows/release.yml` uses `workflow_dispatch` on `main` only.
   `scripts/check-release.sh` checks a `vX.Y.Z` tag and live `main` against
   `GITHUB_SHA` before both publishing and deploying.
-  `scripts/publish.sh` pushes `haradwaith/letterway:<tag>` for `linux/arm64`.
+  `scripts/publish.sh` pushes `haradwaith/heyagent:<tag>` for `linux/arm64`.
   Keep repository variable `M1_RELEASE_ENABLED` unset until the conditions in
-  `docs/plans/letterway/ci-cd.md#permissions` hold.
+  `docs/plans/heyagent/ci-cd.md#permissions` hold.
 - `deploy=true` runs `scripts/deploy.sh` with `production` secrets
   `DEPLOY_HOST`, `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` and variable `DEPLOY_USER`.
   `scripts/rollout.sh` checks HTTPS and restores the previous release on failure.

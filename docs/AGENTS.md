@@ -1,7 +1,7 @@
 ---
 type: Agent Guide
 title: docs Guide
-description: Routing rules for plans, architecture decisions, runbooks, and active or archived work notes in letterway.
+description: Routing rules for plans, architecture decisions, runbooks, and active or archived work notes in heyagent.
 tags: [agent-guide, docs]
 ---
 
@@ -12,7 +12,7 @@ agent step.
 
 Routing:
 
-- `plans/`: reviewed specs and milestone plans (`docs/plans/letterway.md`).
+- `plans/`: reviewed specs and milestone plans (`docs/plans/heyagent.md`).
 - `architecture/`: durable technical decisions and contracts.
 - `runbook/`: operational procedures (create it with the first runbook).
 - `work/active/`: temporary notes for in-progress multi-step work (create it

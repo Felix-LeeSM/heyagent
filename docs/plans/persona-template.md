@@ -1,14 +1,14 @@
 ---
 type: Plan
-title: letterway Character Template
+title: heyagent Character Template
 description: A reusable static YAML character sheet with two-tier disclosure (base and trusted), natural-language boundaries, three full sample letters, and a static photo catalog.
-tags: [letterway, persona, template]
+tags: [heyagent, persona, template]
 status: draft
 ---
 
-# letterway Character Template
+# heyagent Character Template
 
-Copy this YAML sheet once per character under `personas/<persona_id>.yaml` (16 characters total for launch: 8 Japanese and 8 English). Establish all biographical details upfront instead of leaving runtime blanks. See the [character and memory design](letterway/persona-and-memory.md#persona-sheet) for how the loader and prompt assembler use each section.
+Copy this YAML sheet once per character under `personas/<persona_id>.yaml` (16 characters total for launch: 8 Japanese and 8 English). Establish all biographical details upfront instead of leaving runtime blanks. See the [character and memory design](heyagent/persona-and-memory.md#persona-sheet) for how the loader and prompt assembler use each section.
 
 ## Natural language values <a id="natural-text"></a>
 

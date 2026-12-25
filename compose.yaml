@@ -1,4 +1,4 @@
-name: letterway
+name: heyagent
 services:
   app:
     image: ${APP_IMAGE:?missing release image}
