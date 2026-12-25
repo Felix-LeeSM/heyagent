@@ -72,6 +72,53 @@ esac
             )
             self.assertEqual(result.returncode == 0, valid)
 
+    def test_connection_probe_never_sends_release_or_credentials(self):
+        self.tool("ssh", """
+case "$*" in
+  *StrictHostKeyChecking=yes*deploy@192.0.2.1*) ;;
+  *) exit 2 ;;
+esac
+test -z "$DEPLOY_SSH_KEY$DEPLOY_KNOWN_HOSTS"
+test -z "$(cat)"
+case "$*" in *rollout.sh*|*synthetic-key*) exit 2 ;; esac
+exit "$RESULT"
+""")
+        env = {**self.env, "DEPLOY_USER": "deploy", "DEPLOY_HOST": "192.0.2.1",
+               "DEPLOY_SSH_KEY": "synthetic-key", "DEPLOY_KNOWN_HOSTS": "synthetic-pin"}
+        for code in ("0", "255"):
+            result = subprocess.run(
+                ["bash", SCRIPTS / "deploy.sh", "--check"],
+                env={**env, "RESULT": code}, input=b"", capture_output=True, timeout=10
+            )
+            self.assertEqual(result.returncode, int(code))
+            self.assertNotIn(b"synthetic-", result.stdout + result.stderr)
+
+    def test_readiness_checks_runtime_dns_and_first_deployment_ports(self):
+        self.tool("ssh", """
+for command do :; done
+cd "$ROOT"
+printf '%s' "$command" | sed 's|cd /opt/heyagent|cd .|' | sh
+""")
+        self.tool("uname", "echo aarch64")
+        self.tool("docker", 'if [ "$1" = compose ]; then echo --wait-timeout; fi')
+        self.tool("curl", 'echo "curl ${VERSION:-7.84.0} test"')
+        self.tool("dig", 'echo "${DNS:-192.0.2.1}"')
+        env = {**self.env, "DEPLOY_USER": "deploy", "DEPLOY_HOST": "192.0.2.1",
+               "DEPLOY_SSH_KEY": "synthetic-key", "DEPLOY_KNOWN_HOSTS": "synthetic-pin"}
+
+        def ready(**overrides):
+            return subprocess.run(
+                ["bash", SCRIPTS / "deploy.sh", "--ready"],
+                env={**env, **overrides}, capture_output=True, timeout=10
+            ).returncode == 0
+
+        self.assertTrue(ready())
+        self.assertFalse(ready(VERSION="7.81.0"))
+        self.assertFalse(ready(DNS="192.0.2.2"))
+        self.assertFalse(ready(PORTS="occupied"))
+        (self.root / "current").write_text("existing")
+        self.assertTrue(ready(PORTS="occupied", VERSION="8.5.0"))
+
     def test_first_deployment_fails_closed(self):
         for env in ({"PORTS": "occupied"}, {"BUSY": "1"}, {"BAD": A}, {"STATUS": "302"}):
             self.assertNotEqual(self.rollout(A, **env), 0)

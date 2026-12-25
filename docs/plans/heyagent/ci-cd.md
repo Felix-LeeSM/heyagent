@@ -29,6 +29,12 @@ M1에서 `heyagent.makana.cc`에 안내 화면과 상태 확인 경로를 제공
 - 저장소 변수 `M1_RELEASE_ENABLED=true`는 위 통제를 적용한 뒤에만 설정한다. `production`의 `DOCKERHUB_TOKEN`은 발행 단계에서만 읽는다. 대상은 `haradwaith/heyagent`이며 SSH 호스트는 공개 이미지를 익명으로 읽거나 별도 읽기 전용 자격으로 미리 로그인해야 한다.
 - `production`에 `DEPLOY_SSH_KEY`와 별도 경로로 검증한 `DEPLOY_KNOWN_HOSTS`, 비밀값 `DEPLOY_HOST`(IPv4 주소)와 변수 `DEPLOY_USER`를 둔다. 해당 계정은 `/opt/heyagent` 쓰기와 Docker 사용 권한을 갖는다. Docker 접근은 호스트 관리자 수준의 신뢰가 필요하다. M1에는 AI·OCI·DB 키를 전달하지 않는다.
 
+## 배포 전 점검
+
+- GitHub Actions에서 `Deployment preflight`를 `main`으로 실행한다. `M1_RELEASE_ENABLED`를 설정하지 않아도 된다. `scripts/deploy.sh --check`는 고정 호스트 키, 전용 계정 인증, ARM64, 배포 디렉터리 쓰기 권한, Docker와 Compose, 미완료 배포 표시를 확인한다. 이미지 발행이나 서비스 변경은 하지 않는다.
+- 개인 SSH 키를 등록하지 않는다. 전용 키의 공개키만 배포 계정에 등록하고 개인키는 `production`에 보관한다. 호스트 키는 신뢰하는 기존 관리 경로에서 대조한다. 키를 교체할 때 새 키로 점검을 통과한 뒤 기존 공개키를 제거한다.
+- `deploy=true`를 선택하면 발행 전 `scripts/deploy.sh --ready`가 위 항목과 DNS A 레코드를 검사한다. 첫 배포에서는 80·443 점유 여부도 확인한다. 수동 연결 검사 성공만으로 DNS와 포트 전환이 완료되지는 않는다.
+
 ## 첫 전환과 복귀 <a id="rollout"></a>
 
 1. `heyagent.makana.cc` A 레코드와 운영 환경의 `DEPLOY_HOST`가 승인된 배포 대상을 가리키는지 확인한다. ARM64 Linux, `docker compose up --wait --wait-timeout` 지원, `ss`, `flock`, `curl` 7.84 이상, 배포 계정 전용 `/opt/heyagent`과 디스크 여유를 점검한다.
