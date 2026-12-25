@@ -1,0 +1,392 @@
+@import "tailwindcss";
+@theme inline {
+	--color-canvas: var(--canvas);
+	--color-card: var(--card);
+	--color-tile: var(--tile);
+	--color-hairline: var(--hairline);
+	--color-ink-1: var(--ink-1);
+	--color-ink-2: var(--ink-2);
+	--color-ink-3: var(--ink-3);
+	--color-accent: var(--accent);
+	--color-accent-soft: var(--accent-soft);
+	--color-accent-hover: var(--accent-hover);
+	--color-on-accent: var(--on-accent);
+	--color-day-active-bg: var(--day-active-bg);
+	--color-day-active-fg: var(--day-active-fg);
+	--color-badge-dot: var(--badge-dot);
+	--color-mark: var(--mark);
+	--color-mark-bg: var(--mark-bg);
+	--color-pending: var(--pending);
+	--color-ok-bg: var(--ok-bg);
+	--color-ok-ink: var(--ok-ink);
+	--color-info-bg: var(--info-bg);
+	--color-info-ink: var(--info-ink);
+	--color-confirm-bg: var(--confirm-bg);
+	--color-confirm-ink: var(--confirm-ink);
+	--color-error-bg: var(--error-bg);
+	--color-error-ink: var(--error-ink);
+	--color-primary-bg: var(--primary-bg);
+	--color-primary-ink: var(--primary-ink);
+	--color-primary-line: var(--primary-line);
+	--color-primary-hover-bg: var(--primary-hover-bg);
+	--color-toast-card-bg: var(--toast-card-bg);
+	--color-toast-card-ink: var(--toast-card-ink);
+	--color-toast-card-sub: var(--toast-card-sub);
+	--shadow-toast: var(--toast-card-shadow);
+}
+
+/* 지금 화면이 쓰는 글자 크기와 모서리 값을 rem 토큰으로 둔다. 줄 높이는 body(1.5)를 물려받는다 */
+@theme {
+	--text-micro: 0.6875rem;
+	--text-xs: 0.75rem;
+	--text-xs--line-height: initial;
+	--text-caption: 0.8125rem;
+	--text-sm: 0.875rem;
+	--text-sm--line-height: initial;
+	--text-body: 0.9375rem;
+	--text-base: 1rem;
+	--text-base--line-height: initial;
+	--text-title: 1.0625rem;
+	--text-lg: 1.125rem;
+	--text-lg--line-height: initial;
+	--radius-tile: 0.625rem;
+	--radius-panel: 0.875rem;
+	--radius-sheet: 1.375rem;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	padding: 0;
+	max-width: 100%;
+}
+
+/* 토스트 표면은 각 톤의 팔레트에서 파생한다 (톤 블록이 [data-tone] 요소에서 var() 를 다시 해석) */
+:root,
+[data-tone] {
+	--toast-card-bg: var(--card);
+	--toast-card-ink: var(--ink-1);
+	--toast-card-sub: var(--ink-2);
+	--toast-card-shadow:
+		0 10px 30px color-mix(in srgb, var(--shadow-ink) 16%, transparent), 0 0 0 1px var(--hairline);
+}
+
+:root,
+[data-tone] {
+	--primary-bg: var(--accent);
+	--primary-ink: var(--on-accent);
+	--primary-line: transparent;
+	--primary-hover-bg: var(--accent-hover);
+}
+:root,
+[data-tone="T1"] {
+	--canvas: #f2f4f6;
+	--card: #ffffff;
+	--tile: #f5f6f8;
+	--hairline: #eff1f4;
+	--ink-1: #191f28;
+	--ink-2: #4e5968;
+	--ink-3: #616c79;
+	--day-active-bg: #191f28;
+	--day-active-fg: #ffffff;
+	--accent: #166b5b;
+	--accent-hover: #115649;
+	--accent-soft: #f1f7f5;
+	--on-accent: #ffffff;
+	--pending: #768291;
+	--badge-dot: #e14343;
+	--confirm-bg: #faf2ec;
+	--confirm-ink: #814c13;
+	--error-bg: #fbf0f1;
+	--error-ink: #9e3339;
+	--info-bg: #edf5fc;
+	--info-ink: #0f5d94;
+	--ok-bg: #eef6ef;
+	--ok-ink: #2e6634;
+	--shadow-ink: #191f28;
+}
+
+body {
+	font-family:
+		"Pretendard Variable", "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo",
+		sans-serif;
+	font-weight: 400;
+	font-size: 1rem;
+	line-height: 1.5;
+	color: var(--ink-1);
+	background: #eff4f2;
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+strong {
+	font-weight: 700;
+	margin: 0;
+}
+
+p {
+	margin: 0;
+}
+
+button,
+input,
+textarea,
+select {
+	font-family: inherit;
+	touch-action: manipulation;
+}
+
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms;
+		transition-duration: 0.01ms;
+	}
+}
+
+.tnum {
+	font-variant-numeric: tabular-nums;
+}
+
+.wrap {
+	overflow-wrap: anywhere;
+	word-break: keep-all;
+	min-width: 0;
+}
+
+.trunc {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.desk-stage {
+	min-height: 100vh;
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 16px 12px 24px;
+	gap: 10px;
+}
+
+.phone-frame {
+	width: 390px;
+	max-width: 100%;
+	height: 820px;
+	max-height: calc(100dvh - 32px);
+	background: var(--canvas);
+	color: var(--ink-1);
+	border-radius: 32px;
+	box-shadow:
+		0 24px 64px rgba(25, 31, 40, 0.16),
+		0 0 0 1px rgba(25, 31, 40, 0.08);
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	position: relative;
+	transition:
+		background-color 160ms ease,
+		color 160ms ease;
+}
+
+@media (max-width: 499px) {
+	body {
+		background: var(--canvas);
+	}
+	.desk-stage {
+		padding: 0;
+		gap: 8px;
+		min-height: 100dvh;
+	}
+	.phone-frame {
+		width: 100%;
+		height: 100dvh;
+		max-height: 100dvh;
+		border-radius: 0;
+		box-shadow: none;
+	}
+}
+
+.app-shell {
+	flex: 1 1 auto;
+	min-height: 0;
+	position: relative;
+	overflow: hidden;
+	display: flex;
+	flex-direction: column;
+	background: var(--canvas);
+}
+
+.w-card {
+	background: var(--card);
+	border-radius: 20px;
+	padding: 12px;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 8px;
+	min-width: 0;
+}
+
+.t-mini-btn {
+	position: relative;
+	height: 28px;
+	padding: 0 10px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--tile);
+	color: var(--ink-2);
+	font-size: 0.75rem;
+	font-weight: 700;
+	cursor: pointer;
+	white-space: nowrap;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+}
+
+.t-mini-btn::after {
+	content: "";
+	position: absolute;
+	inset: -8px -4px;
+}
+
+.t-mini-btn:disabled {
+	opacity: 0.4;
+	cursor: default;
+}
+
+.t-mini-btn:hover:not(:disabled) {
+	color: var(--ink-1);
+}
+
+.t-mini-btn.soft {
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.t-mini-btn.err {
+	background: var(--error-bg);
+	color: var(--error-ink);
+}
+
+.text-btn {
+	position: relative;
+	height: 28px;
+	padding: 0 6px;
+	border: 0;
+	border-radius: 8px;
+	background: transparent;
+	color: var(--ink-2);
+	font-size: 0.8125rem;
+	font-weight: 700;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 4px;
+	white-space: nowrap;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.text-btn::after {
+	content: "";
+	position: absolute;
+	inset: -8px -4px;
+}
+
+.text-btn:hover {
+	background: var(--tile);
+	color: var(--ink-1);
+}
+
+.icon-btn {
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0;
+	border: 0;
+	border-radius: 12px;
+	background: transparent;
+	color: var(--ink-2);
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	cursor: pointer;
+}
+
+.icon-btn:hover {
+	background: var(--tile);
+	color: var(--ink-1);
+}
+
+.soft-cta {
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0 14px;
+	border: 0;
+	border-radius: 8px;
+	background: var(--primary-bg);
+	color: var(--primary-ink);
+	box-shadow: inset 0 0 0 1.5px var(--primary-line);
+	font-size: 0.8125rem;
+	font-weight: 700;
+	cursor: pointer;
+	white-space: nowrap;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+}
+
+.soft-cta:hover {
+	background: var(--primary-hover-bg);
+}
+
+.status-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 0.75rem;
+	font-weight: 700;
+	white-space: nowrap;
+	flex-shrink: 0;
+}
+
+.status-chip.need {
+	background: var(--accent-soft);
+	color: var(--accent);
+}
+
+.status-chip.done {
+	background: var(--tile);
+	color: var(--ink-2);
+}
+
+.status-chip.warn {
+	background: var(--confirm-bg);
+	color: var(--confirm-ink);
+}
+
+.status-chip.err {
+	background: var(--error-bg);
+	color: var(--error-ink);
+}

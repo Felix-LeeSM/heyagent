@@ -1,0 +1,83 @@
+version: "2"
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - depguard
+    - errorlint
+    - forbidigo
+    - gosec
+    - misspell
+    - noctx
+    - revive
+    - sqlclosecheck
+    - thelper
+    - tparallel
+    - unconvert
+    - usetesting
+  settings:
+    depguard:
+      rules:
+        # internal/AGENTS.md#pure-core: core packages take I/O results as arguments.
+        pure-core:
+          list-mode: lax
+          files:
+            - "**/internal/*/*.go"
+            - "!**/internal/db/*.go"
+            - "!**/internal/httpapi/*.go"
+          deny:
+            - pkg: os
+              desc: core packages take I/O results as arguments (internal/AGENTS.md#pure-core)
+            - pkg: net/http
+              desc: core packages take I/O results as arguments (internal/AGENTS.md#pure-core)
+            - pkg: database/sql
+              desc: core packages take I/O results as arguments (internal/AGENTS.md#pure-core)
+            - pkg: log
+              desc: core packages return values instead of logging (internal/AGENTS.md#pure-core)
+            - pkg: log/slog
+              desc: core packages return values instead of logging (internal/AGENTS.md#pure-core)
+            - pkg: crypto/rand
+              desc: core packages take randomness as an argument (internal/AGENTS.md#pure-core)
+            - pkg: math/rand
+              desc: core packages take randomness as an argument (internal/AGENTS.md#pure-core)
+            - pkg: github.com/jackc/pgx
+              desc: Postgres access lives in internal/<core>/store (internal/AGENTS.md#pure-core)
+            - pkg: github.com/aws
+              desc: object storage access lives in internal/photos/objectstore (internal/AGENTS.md#pure-core)
+            - pkg: google.golang.org/genai
+              desc: Gemini access lives in internal/genai/gemini (internal/AGENTS.md#pure-core)
+        no-mock-frameworks:
+          list-mode: lax
+          deny:
+            - pkg: github.com/golang/mock
+              desc: use real collaborators or an httptest fake (docs/architecture/testing.md#test-doubles)
+            - pkg: go.uber.org/mock
+              desc: use real collaborators or an httptest fake (docs/architecture/testing.md#test-doubles)
+            - pkg: github.com/stretchr/testify/mock
+              desc: use real collaborators or an httptest fake (docs/architecture/testing.md#test-doubles)
+    forbidigo:
+      forbid:
+        - pattern: ^time\.Now$
+          msg: receive a clock from cmd/ instead (internal/AGENTS.md#pure-core)
+        - pattern: ^(t|b|tb)\.Skip(f|Now)?$
+          msg: fix the failing test instead of skipping it (docs/architecture/testing.md#no-skips)
+    revive:
+      rules:
+        # AGENTS.md keeps source comments minimal, so doc comments are not required.
+        - name: package-comments
+          disabled: true
+        - name: exported
+          disabled: true
+
+  exclusions:
+    rules:
+      # Only entrypoints under cmd/ read the wall clock and pass it down.
+      - path: ^cmd/
+        linters: [forbidigo]
+        text: time\.Now
+
+formatters:
+  enable:
+    - gofmt
+    - goimports

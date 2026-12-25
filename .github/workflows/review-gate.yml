@@ -1,0 +1,57 @@
+name: Review Gate
+on:
+  pull_request:
+    types: [opened, reopened, edited, synchronize, ready_for_review, converted_to_draft, labeled, unlabeled, milestoned, demilestoned]
+  issue_comment:
+    types: [created, edited, deleted]
+  pull_request_review:
+    types: [submitted, edited, dismissed]
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+  statuses: write
+
+jobs:
+  review:
+    name: Validate independent review
+    if: github.event_name != 'issue_comment' || github.event.issue.pull_request
+    concurrency:
+      group: review-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number || github.event.issue.number }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - name: Revalidate current head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq .head.sha)
+          publish() {
+            gh api -X POST "repos/$GH_REPO/statuses/$sha" -f context="Review gate" \
+              -f state="$1" -f description="$2" \
+              -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null
+          }
+          publish pending "Checking PR metadata and independent review"
+          validator=scripts/ci/review_gate.py
+          if [[ ! -f "$validator" && $(git rev-parse HEAD) == 9d539b6e0f63042de24de3e3e8cc81b8d61cf183 ]]; then
+            # Bootstrap only on the pre-gate main, without executing PR code.
+            validator="$RUNNER_TEMP/validator.py"
+            gh api "repos/$GH_REPO/git/blobs/9241c18ef14a1ef0d0aa80bbdeac8b9a6a146d03" --jq .content | base64 -d > "$validator"
+            echo "35b78cc477b5c92b66fefdf29ff294eb7eab02efb1dd8ae291eddfa37456766e  $validator" | sha256sum -c -
+          fi
+          if python3 -I "$validator" "$PR_NUMBER" "$sha"; then
+            publish success "Review accepted for this commit"
+          else
+            publish failure "Review or metadata missing, outdated or rejected"
+            exit 1
+          fi
