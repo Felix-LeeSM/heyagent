@@ -1,0 +1,23 @@
+[tools]
+go = "1.26.11"
+node = "26.14.0"
+pnpm = "12.25.1"
+golangci-lint = "2.15.0"
+shellcheck = "0.11.0"
+"go:github.com/rhysd/actionlint/cmd/actionlint" = "1.7.12"
+
+[tasks.check]
+description = "Run every CI check locally"
+run = "scripts/ci/all.sh"
+
+[tasks.fmt]
+description = "Format Go and web sources"
+run = ["golangci-lint fmt ./...", "pnpm -C web lint:fix"]
+
+[tasks.api]
+description = "Run the Go server on :8080"
+run = "go run ./cmd/letterway"
+
+[tasks.web]
+description = "Run the web dev server on :5173, proxying /api to :8080"
+run = "pnpm -C web dev"

@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Layout and offline preview smoke checks for letterway."""
+
+from __future__ import annotations
+
+import functools
+import http.server
+import os
+import sys
+import threading
+from pathlib import Path
+
+from playwright.sync_api import Page, sync_playwright
+
+ROOT = Path(__file__).resolve().parent.parent
+DEFAULT_CHROME_BIN = str(
+    Path.home()
+    / "Library/Caches/ms-playwright"
+    / "chromium_headless_shell-1254/chrome-headless-shell-mac-arm64/chrome-headless-shell"
+)
+
+
+def launch_browser(pw):
+    exe = os.environ.get("PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH")
+    if not exe and Path(DEFAULT_CHROME_BIN).exists():
+        exe = DEFAULT_CHROME_BIN
+    kwargs = {"executable_path": exe} if exe else {}
+    return pw.chromium.launch(**kwargs)
+
+
+def open_app(browser, base_url: str, *, width: int, height: int, page_errors: list[str] | None = None) -> Page:
+    """앱을 열고, 같은 출처 리소스(CSS·JS·이미지)가 하나라도 실패하면 레이아웃 단언 전에 원인을 그대로 보고한다."""
+    page = browser.new_page(viewport={"width": width, "height": height})
+    failed: list[str] = []
+    page.on("requestfailed", lambda req: req.url.startswith(base_url) and failed.append(f"{req.url} {req.failure}"))
+    page.on("response", lambda res: res.url.startswith(base_url) and res.status >= 400 and failed.append(f"{res.url} HTTP {res.status}"))
+    if page_errors is not None:
+        page.on("pageerror", lambda err: page_errors.append(str(err)))
+    page.goto(base_url, wait_until="networkidle")
+    assert not failed, f"asset load failed: {failed}"
+    return page
+
+
+def assert_no_horizontal_overflow(page: Page, label: str) -> None:
+    metrics = page.evaluate(
+        """() => {
+            const sheet = document.querySelector('.sheet-panel');
+            const sheetOverflow = sheet ? sheet.scrollWidth > sheet.clientWidth + 1 : false;
+            return {
+                vw: window.innerWidth,
+                docScrollW: document.documentElement.scrollWidth,
+                sheetScrollW: sheet ? sheet.scrollWidth : null,
+                sheetClientW: sheet ? sheet.clientWidth : null,
+                sheetOverflow,
+            };
+        }"""
+    )
+    assert metrics["docScrollW"] <= metrics["vw"], f"{label}: doc overflow {metrics}"
+    assert not metrics["sheetOverflow"], f"{label}: sheet overflow {metrics}"
+
+
+class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, format: str, *args) -> None:
+        pass
+
+
+class SnapshotServer(http.server.ThreadingHTTPServer):
+    # 기본 대기열 5는 병렬 실행 때 연결을 끊어 CSS 없이 그려진 페이지를 레이아웃 실패로 보이게 한다
+    request_queue_size = 256
+
+
+def serve_build_snapshot(directory: Path) -> SnapshotServer:
+    """다른 세션의 재빌드와 섞이지 않도록 복사해 둔 빌드 디렉터리를 빈 포트에 띄운다."""
+    if not (directory / "index.html").is_file():
+        raise RuntimeError(f"LETTERWAY_PREVIEW_DIR has no index.html: {directory}")
+    handler = functools.partial(QuietHandler, directory=str(directory))
+    server = SnapshotServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server
+
+
+def main() -> int:
+    static_srv = None
+    base_url = os.environ.get("LETTERWAY_PREVIEW_URL")
+    if not base_url:
+        preview_dir = Path(os.environ.get("LETTERWAY_PREVIEW_DIR", ROOT / "web/build"))
+        static_srv = serve_build_snapshot(preview_dir)
+        base_url = f"http://127.0.0.1:{static_srv.server_address[1]}/"
+
+    try:
+        with sync_playwright() as pw:
+            browser = launch_browser(pw)
+            for url in (base_url, (ROOT / "prototype/index.html").as_uri()):
+                for width, scale in ((360, 100), (320, 150)):
+                    errors = []
+                    page = open_app(browser, url, width=width, height=720, page_errors=errors)
+                    page.evaluate("scale => document.documentElement.style.fontSize = scale", f"{scale}%")
+                    heading = page.get_by_role("heading", name="Letterway", exact=True)
+                    assert heading.is_visible(), f"Missing letterway heading at {url}"
+                    assert page.get_by_text("AI 펜팔", exact=False).first.is_visible()
+                    assert_no_horizontal_overflow(page, f"{url} {width}px {scale}%")
+                    heading.evaluate("node => node.textContent = 'x'.repeat(200)")
+                    assert_no_horizontal_overflow(page, "long heading")
+                    assert not errors, errors
+                    page.close()
+            browser.close()
+        print("browser_layout_test: PASS (HTTP, file, 320px/150%, 360px, long heading)")
+        return 0
+    finally:
+        if static_srv is not None:
+            static_srv.shutdown()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

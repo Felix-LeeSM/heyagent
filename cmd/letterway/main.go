@@ -1,0 +1,76 @@
+package main
+
+import (
+	"context"
+	"crypto/x509"
+	"errors"
+	"log/slog"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/Felix-LeeSM/letterway/web"
+)
+
+var revision = "dev"
+
+func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--check-runtime" {
+		roots, err := x509.SystemCertPool()
+		if err != nil || roots.Equal(x509.NewCertPool()) {
+			slog.Error("missing root certificates")
+			os.Exit(1)
+		}
+		for _, zone := range []string{"Asia/Tokyo", "Europe/London", "America/New_York"} {
+			if _, err := time.LoadLocation(zone); err != nil {
+				slog.Error("missing timezone", "zone", zone)
+				os.Exit(1)
+			}
+		}
+		return
+	}
+
+	addr := os.Getenv("LETTERWAY_ADDR")
+	if addr == "" {
+		addr = ":8080"
+	}
+
+	mux := routes()
+	srv := &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		slog.Info("listening", "addr", addr)
+		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			slog.Error("server stopped", "err", err)
+			os.Exit(1)
+		}
+	}()
+
+	<-ctx.Done()
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(shutdownCtx); err != nil {
+		slog.Error("shutdown", "err", err)
+	}
+}
+
+func routes() http.Handler {
+	mux := http.NewServeMux()
+	web.Register(mux)
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("X-Letterway-Revision", revision)
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte("ok"))
+	})
+
+	return mux
+}

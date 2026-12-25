@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+/.secrets/
+node_modules/
+/web/build/
+/web/.svelte-kit/
+.DS_Store
+__pycache__/
+
+.pnpm-store/

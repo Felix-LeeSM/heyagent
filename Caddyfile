@@ -1,0 +1,4 @@
+letterway.makana.cc {
+	respond /metrics 404
+	reverse_proxy app:8080
+}

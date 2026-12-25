@@ -1,0 +1,40 @@
+//go:build release
+
+package web
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+func TestReleaseSite(t *testing.T) {
+	t.Parallel()
+	mux := http.NewServeMux()
+	Register(mux)
+	get := func(path string) *httptest.ResponseRecorder {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+		return rec
+	}
+	page := get("/")
+	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Letterway") {
+		t.Fatal("missing landing page")
+	}
+	css := regexp.MustCompile(`href="([./][^"]+[.]css)"`).FindStringSubmatch(page.Body.String())
+	if len(css) != 2 {
+		t.Fatal("missing stylesheet")
+	}
+	asset := get("/" + strings.TrimPrefix(strings.TrimPrefix(css[1], "./"), "/"))
+	if asset.Code != http.StatusOK || !strings.HasPrefix(asset.Header().Get("Content-Type"), "text/css") {
+		t.Fatal("stylesheet unavailable")
+	}
+	for _, path := range []string{"/api/unknown", "/metrics", "/prototype/penpal", "/_app/"} {
+		if get(path).Code != http.StatusNotFound {
+			t.Errorf("unexpected access to %s", path)
+		}
+	}
+}

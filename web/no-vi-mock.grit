@@ -1,0 +1,10 @@
+// docs/architecture/testing.md#test-doubles: lift this ban only in the PR that needs it, with the reason.
+language js
+
+`vi.$method($args)` as $call where {
+	$method <: or {
+		`mock`,
+		`doMock`
+	},
+	register_diagnostic(span=$call, message="vi.mock replaces a real module; test with the real collaborator or pass a fake in (docs/architecture/testing.md#test-doubles).")
+}

@@ -1,0 +1,4 @@
+# Svelte files still using <style> or raw inline styles. Remove a line when its file moves to Tailwind classes.
+web/src/lib/components/sheets/BottomSheet.svelte
+web/src/lib/components/ui/ModalDialog.svelte
+web/src/lib/components/ui/ToastLayer.svelte
