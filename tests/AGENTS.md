@@ -10,7 +10,7 @@ tags: [agent-guide, tests, browser]
 Cross-component and browser verification scripts live here (`AGENTS.md#directory-structure-principles`). Component-local unit
 tests stay beside the components under `web/src/`.
 
-- `python3 tests/release_test.py` exercises deployment and recovery against isolated command fixtures.
+- `python3 tests/release_test.py` exercises release tag and live main validation against isolated command fixtures.
 - `tests/browser_layout_test.py`: serves `web/build` on a free loopback port (or uses `HEYAGENT_PREVIEW_URL`, or serves the `HEYAGENT_PREVIEW_DIR`
   build copy), launches headless Chromium via Playwright, and asserts:
   - every same-origin CSS, JS, and image request on page load succeeds

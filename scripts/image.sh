@@ -3,14 +3,10 @@ set -euo pipefail
 
 revision=${1:?expected git revision}
 [[ $revision =~ ^[a-f0-9]{40}$ ]] || exit 2
-caddy=$(APP_IMAGE="haradwaith/heyagent:sha-$revision" docker compose --env-file /dev/null \
-  -f compose.yaml config --format json | jq -er '.services.caddy.image')
-docker run --rm --network none -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
-  "$caddy" caddy validate --config /etc/caddy/Caddyfile
-
+certs=alpine:3.22@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
 context=$(mktemp -d)
 trap 'rm -rf "$context"' EXIT
-docker run --rm --network none "$caddy" cat /etc/ssl/certs/ca-certificates.crt >"$context/ca-certificates.crt"
+docker run --rm --network none "$certs" cat /etc/ssl/certs/ca-certificates.crt >"$context/ca-certificates.crt"
 test -s "$context/ca-certificates.crt"
 
 build_image() {

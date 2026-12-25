@@ -12,7 +12,7 @@ status: draft
 브라우저 (SvelteKit 정적 SPA, web/build)
    │  같은 오리진 https://heyagent.makana.cc/api/*
    ▼
-caddy :80/:443 (유일한 포트 공개 컨테이너)
+공유 Traefik :80/:443 → heyagent ClusterIP
    ▼
 app :8080 (Go 단일 바이너리 cmd/heyagent)
    ├─ HTTP API (인증·우편함·펜팔 풀·편지·표현 노트·프로필·알림·Admin·사진 프록시)

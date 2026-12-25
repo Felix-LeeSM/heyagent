@@ -17,7 +17,7 @@ heyagent is an invite-only Japanese and English AI pen pal app for about
 five people at `heyagent.makana.cc`. The POC contract starts at
 `docs/plans/heyagent.md#goals`. The planned Go binary (`cmd/heyagent`)
 serves the HTTP API and static SvelteKit build and runs reply, delivery and
-world workers. Postgres owns persistent state. Caddy handles TLS and Alloy
+world workers. Postgres owns persistent state. Shared Traefik handles TLS and Alloy
 forwards metrics and logs. OCI Object Storage in `ap-osaka-1` holds
 `heyagent-photos` for character images and private letter attachments.
 
@@ -66,14 +66,10 @@ editing.
   Follow `docs/plans/heyagent/goals-and-scope.md#privacy-boundaries`.
 - Use paid Gemini Flex only. Reserve budget before every reply and world call.
 - Never commit API keys, S3 keys, SSH keys, `.env` files, database dumps, or
-  backups. Production values live in the repository’s GitHub `production` Environment.
+  backups. Only `DOCKERHUB_TOKEN` belongs in the GitHub `production` Environment.
 - Photo bytes reach a browser only through the authorization-checked photo
   endpoint, never through a public or presigned bucket URL.
-- Do not publish container ports other than Caddy's 80/443; Docker-published
-  ports bypass the host's iptables `INPUT` rules.
-- Before starting Caddy in production, use `docker ps` to identify the owner
-  of ports 80/443. Confirm the preview project directory with `docker inspect`
-  and run `docker compose down` only there if the preview owns those ports.
+- Keep the Service in `deploy/app.yaml` internal. Production routing, application secrets and cluster credentials belong only in private operations.
 
 ## Development Principles <a id="development-principles"></a>
 

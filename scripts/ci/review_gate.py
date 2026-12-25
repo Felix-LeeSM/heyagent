@@ -17,9 +17,8 @@ POLICY = [
       "internal/budget/", "internal/genai/", "internal/persona/"), "analysis", "medium"),
     (("internal/photos/", "internal/db/"), "storage", "medium"),
     (("cmd/", "internal/httpapi/"), "api", "low"),
-    (("Dockerfile", "compose", "Caddyfile", "deploy/", "scripts/image.sh",
-      "scripts/publish.sh", "scripts/check-release.sh", "scripts/deploy.sh",
-      "scripts/rollout.sh"), "deploy", "medium"),
+    (("Dockerfile", "deploy/", "scripts/image.sh", "scripts/publish.sh",
+      "scripts/check-release.sh"), "deploy", "medium"),
     ("docs/", "docs", "low"),
     ("web/", "web", "low"),
 ]
