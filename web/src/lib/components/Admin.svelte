@@ -333,7 +333,7 @@ const field =
 										<span class="font-bold text-ink-1 tnum">{formatUsd(c.cost ?? 0)}</span>
 									</div>
 									<p class="text-micro text-ink-2 [overflow-wrap:anywhere] tnum">
-										{formatDateTime(c.time)} · {c.user ? `${c.name || ''} @${c.handle || ''} #${c.user}` : '공용 · 유저 무관'}
+										{formatDateTime(c.time)} · {c.user ? [c.name, c.handle ? `@${c.handle}` : '', `#${c.user}`].filter(Boolean).join(' ') : '공용 · 유저 무관'}
 										· {c.model} · {c.error || '—'} · 작업 {c.ref} · 시도 {c.attempt}
 									</p>
 									<p class="text-micro text-ink-3 tnum">

@@ -540,7 +540,7 @@ onMount(() => {
 						<p class="flex items-start gap-2 rounded-panel border border-hairline bg-tile p-4 text-caption leading-relaxed text-ink-2">
 							<ShieldCheck size={16} class="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
 							<span>
-								이 화면은 공용 세계선 상태(`daily_anchors`, `persona_episodes`, 공개 `persona_events`)만 표시해요.
+								이 화면은 공용 세계선 상태(오늘의 일상 단서, 공용 에피소드, 공개 카탈로그 사건)만 표시해요.
 								개인 편지 본문, 표현 노트, 관계 기억, 사용자 첨부 사진, 추천인 신원은 표시하지 않아요.
 							</span>
 						</p>
