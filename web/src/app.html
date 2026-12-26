@@ -2,6 +2,10 @@
 <html lang="ko">
 	<head>
 		<meta charset="utf-8" />
+        <meta name="referrer" content="no-referrer" />
+        <script>
+            (()=>{const code=new URLSearchParams(location.hash.slice(1)).get("code");if(code!==null){history.replaceState(null,"",location.pathname);window.takeInvite=()=>{delete window.takeInvite;return code}}})();
+        </script>
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<meta name="text-scale" content="scale" />
 		<title>Hey Agent · AI 펜팔</title>

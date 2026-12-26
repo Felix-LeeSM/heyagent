@@ -33,9 +33,10 @@ def open_app(browser, base_url: str, *, width: int, height: int, page_errors: li
     page = browser.new_page(viewport={"width": width, "height": height})
     failed: list[str] = []
     page.on("requestfailed", lambda req: req.url.startswith(base_url) and failed.append(f"{req.url} {req.failure}"))
-    page.on("response", lambda res: res.url.startswith(base_url) and res.status >= 400 and failed.append(f"{res.url} HTTP {res.status}"))
+    page.on("response", lambda res: res.url.startswith(base_url) and res.url != base_url + "api/session" and res.status >= 400 and failed.append(f"{res.url} HTTP {res.status}"))
     if page_errors is not None:
         page.on("pageerror", lambda err: page_errors.append(str(err)))
+    page.route("**/api/session", lambda route: route.fulfill(status=401))
     page.goto(base_url, wait_until="networkidle")
     assert not failed, f"asset load failed: {failed}"
     return page
