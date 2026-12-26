@@ -60,7 +60,7 @@ func (j Job) context(ctx context.Context, tx pgx.Tx, d *details, s *memory.State
 	for _, id := range sent {
 		delete(d.Photos, id)
 	}
-	err = tx.QueryRow(ctx, `SELECT jsonb_build_object('name',display_name,'city',city,'bio',bio,'interests',interests,'ja',japanese_level,'en',english_level) FROM user_profiles WHERE user_id=$1`, j.User).Scan(&d.Profile)
+	err = tx.QueryRow(ctx, `SELECT jsonb_build_object('name',display_name,'city',city,'bio',bio,'interests',interests,'ja',japanese_level,'en',english_level) FROM (SELECT $1::bigint AS user_id) u LEFT JOIN user_profiles USING(user_id)`, j.User).Scan(&d.Profile)
 	if err != nil {
 		return err
 	}
