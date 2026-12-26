@@ -68,6 +68,9 @@ func main() {
 	if site.Local {
 		addr = "127.0.0.1:8080"
 	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
 	mux := routes()
 	if url := os.Getenv("HEYAGENT_DATABASE_URL"); url != "" {
 		connect, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -86,7 +89,7 @@ func main() {
 			}
 			return
 		}
-		if site.Register(mux, accounts) != nil {
+		if site.Register(mux, accounts) != nil || penpals(ctx, mux, accounts) != nil {
 			slog.Error("authentication unavailable")
 			os.Exit(1)
 		}
@@ -99,9 +102,6 @@ func main() {
 		ReadTimeout:       30 * time.Second,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	go func() {
 		slog.Info("listening", "addr", addr)

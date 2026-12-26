@@ -137,6 +137,8 @@ OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용
 
 `internal/httpapi/mail.go`는 세션 소유자의 우편함, 상대 탐색, 즐겨찾기와 편지 읽기·쓰기를 제공한다. 첫 편지는 프로필을 채우기 전에도 허용하며 비어 있는 프로필은 없는 값으로 전달한다.
 
+`cmd/heyagent/penpals.go#penpals`는 DB가 설정되면 16인 초기 상태와 우편함을 연결한다. 유료 프로젝트의 키, 검증된 모델 한 개와 백만 토큰당 마이크로달러 단가표가 필요하다. `HEYAGENT_PAID_FLEX=1`일 때만 생성 워커를 기동한다. `HEYAGENT_MODEL`은 `HEYAGENT_RATES_JSON`의 키이며 각 항목은 `Input`, `Output`, `Thinking`, `Cap` 정수 필드로 구성한다. `Cap`은 사고 토큰 상한이다. DB의 모델 허용 목록·예산·정지 설정도 별도로 검사한다. 정적 자산 동기화 출력은 `HEYAGENT_CATALOG_JSON`에 주입한다. 미설정 시 캐릭터 사진을 제안하지 않는다.
+
 ## Admin 관측·감사·수동 제어 (`AdminView`) <a id="admin-observability"></a>
 
 Admin 화면과 `/api/admin/*` 엔드포인트는 **편지·노트·관계 기억 본문과 사용자 첨부 사진을 제외**한 채 아래 네 가지 관측 뷰와 최소 운영 수동 제어 4종을 제공한다(모바일 360px·320px/150%와 비색상 표지 규칙 준수).

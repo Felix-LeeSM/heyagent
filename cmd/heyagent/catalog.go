@@ -18,7 +18,7 @@ func syncCatalog(dir string, write bool) bool {
 		return false
 	}
 	defer func() { _ = root.Close() }()
-	sheets, err := personas.Load(personas.Japanese)
+	sheets, err := personas.All()
 	if err != nil {
 		return false
 	}
