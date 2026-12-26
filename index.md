@@ -15,6 +15,9 @@ okf_version: "0.3"
 * [scripts Guide](scripts/AGENTS.md) - Repository check scripts under scripts/ci that CI and local runs share.
 * [tests Guide](tests/AGENTS.md) - Cross-component and Playwright browser verification scripts for layout wrapping, 320px/150% sizing, and single-file prototype checks.
 * [internal Guide](internal/AGENTS.md) - Go package map under internal/, the pure core and impure shell split, and Go testing rules for heyagent.
+* [Database Test Guide](internal/db/dbtest/AGENTS.md) - Create a disposable migrated schema per PostgreSQL test.
+* [Gemini Guide](internal/genai/gemini/AGENTS.md) - Send bounded Flex requests only after a committed reservation.
+* [Model Integrations Guide](internal/genai/AGENTS.md) - Keep model network clients behind the paid budget ledger.
 * [Budget Store Guide](internal/budget/store/AGENTS.md) - Serialize ledger changes under the settings lock.
 * [Budget Guide](internal/budget/AGENTS.md) - Calculate maximum Flex reservations and select eligible waiting tasks.
 * [Account Store Guide](internal/auth/store/AGENTS.md) - Persist registration, login and session changes in PostgreSQL.
