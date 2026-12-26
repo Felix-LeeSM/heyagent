@@ -11,6 +11,8 @@ type Penpal = {
 	name: string;
 	city: string;
 	zone: string;
+	distance: number;
+	pace: string;
 	language: string;
 	status: string;
 	traits: string[];
@@ -197,6 +199,7 @@ async function favourite(p: Penpal) {
 <div class="grid max-h-[85dvh] gap-4 overflow-y-auto rounded-t-sheet bg-card p-6 [overflow-wrap:anywhere]">
 <Photo photo={{src:'/api/avatars/'+p.id}} alt="" class="size-24 rounded-full"/>
 <h2 class="text-xl font-bold">{p.name} · {p.city}</h2><p>{p.about}</p>
+<p class="text-sm text-ink-2">{new Intl.DateTimeFormat('ko-KR',{timeZone:p.zone,hour:'numeric',minute:'numeric'}).format(new Date())} 현지 · {p.distance?.toLocaleString()} km · {p.pace}</p>
 <button class={primary} onclick={()=>{current=p;selected=undefined}}>편지함 열기</button>
 <button class="min-h-11 text-accent" disabled={saving} onclick={()=>favourite(p)}>{p.favourite?'즐겨찾기 해제':'즐겨찾기'}</button>
 <button onclick={()=>selected=undefined}>닫기</button></div>

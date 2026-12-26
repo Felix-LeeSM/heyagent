@@ -178,8 +178,39 @@ def check_composer(browser, base, width, scale):
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
 
+    pending = []
+    reads = []
+    delivered = []
+    page.add_init_script("""const realFetch=window.fetch;
+    window.payloads=[];
+    window.fetch=async (url,opts)=>{
+      if(opts?.body instanceof FormData){
+       const form=await new Request(new URL(url,location.href),opts).formData();
+       const part=form.get('text');
+       window.payloads.push([typeof part==='string'?part:await part.text(),form.getAll('photos').length]);
+      }
+      return realFetch(url,opts);
+    };""")
+
     def api(route):
         path = route.request.url.split("/api/")[-1]
+        if path.startswith("threads/haruka/read/"):
+            reads.append(path)
+        if path == "threads/haruka":
+            if route.request.method == "POST":
+                delivered.append(
+                    {
+                        "id": str(len(delivered) + 1),
+                        "body": [["sent"]],
+                        "notes": [],
+                        "photos": [],
+                        "from": "user",
+                        "sent": "2026-01-01T10:00:00Z",
+                    }
+                )
+            elif len(delivered) == 2 and not pending:
+                pending.append(route)
+                return
         route.fulfill(
             json={
                 "session": {"id": 1, "admin": False},
@@ -197,7 +228,7 @@ def check_composer(browser, base, width, scale):
                         "about": "b" * 200,
                     }
                 ],
-                "threads/haruka": {"letters": None, "state": "empty"},
+                "threads/haruka": {"letters": delivered or None, "state": "empty"},
             }.get(path, {})
         )
 
@@ -237,6 +268,12 @@ def check_composer(browser, base, width, scale):
     field.fill("가" * 2000)
     assert send.is_enabled()
     check()
+    draft = "가" * 1998 + "\n끝"
+    field.fill(draft)
+    send.click()
+    page.get_by_text("sent", exact=True).wait_for()
+    assert page.evaluate("window.payloads[0]") == [draft, 0], "multiline"
+    page.get_by_text("편지 쓰기").click()
     field.fill("")
     assert send.is_disabled()
     jpg = page.evaluate(
@@ -256,6 +293,18 @@ def check_composer(browser, base, width, scale):
     check()
     send.click()
     page.get_by_role("dialog").wait_for(state="hidden")
+    assert page.evaluate("window.payloads[1]") == ["", 2]
+    page.get_by_text("돌아가기").click()
+    page.get_by_text("haruka", exact=True).first.wait_for()
+    assert pending
+    pending[0].fulfill(
+        json={
+            "state": "delivered",
+            "letters": [{"id": "3", "from": "persona", "read": None}],
+        }
+    )
+    page.wait_for_timeout(300)
+    assert not reads, "late read"
     assert not errors, errors
     page.close()
 

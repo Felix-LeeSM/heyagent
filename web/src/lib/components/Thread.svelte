@@ -1,6 +1,6 @@
 <script lang="ts">
 import { ArrowLeft, Paperclip, PenLine, Send, X } from '@lucide/svelte';
-import { onDestroy, onMount } from 'svelte';
+import { onDestroy, onMount, tick } from 'svelte';
 import { downsize } from '#lib/attachments.ts';
 import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
@@ -37,15 +37,29 @@ function local(date: string, timeZone?: string) {
 		minute: '2-digit'
 	}).format(new Date(date));
 }
+let version = 0;
+let there = $state(false);
 async function load() {
+	const request = ++version;
 	try {
-		thread = await api<Thread>(`threads/${id}`);
+		const result = await api<Thread>(`threads/${id}`);
+		if (request !== version) {
+			return;
+		}
+		thread = result;
 		thread.letters ??= [];
+		await tick();
+		if (request !== version) {
+			return;
+		}
 		const last = thread.letters.at(-1);
 		if (last && thread.letters.some((letter) => letter.from === 'persona' && !letter.read)) {
 			await api(`threads/${id}/read/${last.id}`, 'PUT');
 		}
 	} catch {
+		if (request !== version) {
+			return;
+		}
 		error = '편지를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.';
 	}
 }
@@ -62,7 +76,10 @@ function clear() {
 	}
 	photos = [];
 }
-onDestroy(clear);
+onDestroy(() => {
+	version++;
+	clear();
+});
 async function select(input: HTMLInputElement) {
 	const files = Array.from(input.files ?? []);
 	input.value = '';
@@ -90,7 +107,7 @@ async function send() {
 	busy = true;
 	error = '';
 	const body = new FormData();
-	body.set('text', text);
+	body.set('text', new Blob([text], { type: 'text/plain' }), 'letter.txt');
 	for (const p of photos) {
 		body.append('photos', p.blob, 'attachment.jpg');
 	}
@@ -114,12 +131,13 @@ async function send() {
 </div>
 <h1 class="mt-6 font-serif text-3xl">{name}</h1>
 <p class="mb-5 mt-1 text-sm text-ink-2">현지 시각 {local(new Date().toISOString(),zone)}</p>
+<button class="min-h-11 text-sm text-accent" aria-pressed={there} onclick={()=>there=!there}>{there?'내 시각으로 보기':'상대 시각으로 보기'}</button>
 {#if error&&!writing}<p role="alert">{error}</p>{/if}
 {#if thread}
 {#each thread.letters as letter (letter.id)}
 <article class="my-4 rounded-panel border border-hairline p-4 {letter.from==='user'?'bg-tile':'bg-card'}">
 <header class="mb-4 flex flex-wrap items-center justify-between gap-1 text-sm text-ink-2">
-<strong>{letter.from==='user'?'나':name}</strong><time datetime={letter.sent}>{local(letter.sent)}</time>
+<strong>{letter.from==='user'?'나':name}</strong><time datetime={letter.sent}>{local(letter.sent,there?zone:undefined)}</time>
 </header>
 {#each letter.body as paragraph,i}
 <p class="mb-3 font-serif leading-loose">{#each paragraph as sentence,j}{#if letter.notes.some(n=>n.paragraph===i+1&&n.sentence===j+1)}<span class="text-accent" aria-label="표현 노트">• </span>{/if}{sentence}{' '}{/each}</p>
