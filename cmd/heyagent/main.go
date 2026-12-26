@@ -31,6 +31,12 @@ func migrate() bool {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "catalog" {
+		if len(os.Args) != 4 || (os.Args[2] != "check" && os.Args[2] != "sync") || !syncCatalog(os.Args[3], os.Args[2] == "sync") {
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "migrate" {
 		if len(os.Args) != 2 || !migrate() {
 			slog.Error("database migration failed")
