@@ -40,3 +40,24 @@ status: draft
 - **문장 분할 경계 케이스**: Sam처럼 마침표를 생략하고 줄바꿈·소문자로 이어 쓰는 영어 구어체와 일본어 괄호·말줄임표(`…`, `〜`) 문장에서 서버 문단·문장 분할기와 모델의 `reply_paragraphs` 분할 단위가 자연스럽게 일치하는지 M0/M1 테스트 픽스처로 검증한다.
 - **펜팔 찾기 기본 레이아웃과 표현 노트 표시 옵션**: POC 초기에는 리스트 카드(`P1`) 또는 2열 그리드(`P2`) 중 시안 사용성이 나은 쪽과 문장 앞 점(`C1`, `• 문장`)을 기본 고정으로 출시하고, 소수 지인 사용 피드백에서 요청이 있을 때만 토글 설정을 추가한다.
 - **운영 경로 점검** — DNS, Traefik TLS, 네임스페이스 격리와 노드 여유를 비공개 운영 저장소에서 확인한다.
+
+## 승인한 소스와 배포 이미지 대조 <a id="release-evidence"></a>
+
+공개 저장소의 Release 실행 요약에서 버전, 원본 커밋 40자리, 이미지 다이제스트를 한 세트로 기록한다. 승인한 PR을 squash 병합했다면 원본 커밋은 병합 후의 main SHA다. 실행 전에는 해당 SHA가 최신 main인지도 확인한다. 발행 당시의 main이 이후에도 최신일 필요는 없다.
+
+다음은 공개 저장소에서 태그를 가져와 대조하는 예다. 두 예시 값을 실제 릴리스 값으로 바꾼다. 태그가 없거나 세 값 중 하나라도 일치하지 않으면 전환을 중단한다.
+
+```bash
+set -euo pipefail
+tag=v0.1.0
+approved=0123456789abcdef0123456789abcdef01234567
+git fetch origin "refs/tags/${tag}:refs/tags/${tag}"
+test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$approved"
+git show "$approved:deploy/app.yaml"
+docker buildx imagetools inspect "haradwaith/heyagent:$tag"
+```
+
+- Release 실행의 커밋이 승인 SHA와 같고 레지스트리의 최상위 Digest가 실행 요약과 같은지 대조한다. 로컬 빌드명인 `sha-<커밋>`은 발행 태그가 아니다. 운영 PR에는 `haradwaith/heyagent@sha256:…` 형식으로 고정한다.
+- **첫 설치**에서는 같은 커밋의 `deploy/`를 기준으로 Deployment와 ClusterIP Service를 렌더링한다. 기본 이미지 `example.invalid/heyagent:unpublished`를 교체하고 비공개 운영 PR에서 네임스페이스·라우팅·인증 정보 참조와 자원 제한을 검토한다. 이미지 발행만으로 클러스터에 리소스가 생기지 않는다.
+- **후속 교체**에서는 직전 반영한 기본 매니페스트 SHA를 `previous`에 넣고 `git diff "$previous" "$approved" -- deploy/`로 차이를 확인한다. 변경이 없고 스키마 호환 검증을 통과하면 운영 PR에서 이미지 다이제스트를 교체한다.
+- **기본 매니페스트 변경**은 이미지 교체에 자동 반영되지 않는다. 변경된 기본 리소스를 비공개 운영 저장소에 별도 반영하고 오버레이를 다시 렌더링한다. 포트·선택자·보안 정책·자원 제한 차이와 기본 SHA를 리뷰에 남긴다. 승인 이전에는 적용하지 않는다.
