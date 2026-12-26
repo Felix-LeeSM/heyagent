@@ -77,6 +77,7 @@ OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용
 사용자가 `sent_at`에 편지를 보내면(대기 중인 `queued` 작업이 없을 때) 아래 공식으로 목표 시각을 계산한다.
 
 - **최초 예정 작성 시각 (`scheduled_write_at`)과 실제 작성 시각 (`actual_written_at`)**: 최초 편지 수신 시 `scheduled_write_at = sent_at + base_tempo_delay(템포 범위 지터, 현지 수면 `00:00~07:30` 및 `schedule_profile` 근무 시간대 회피)`를 산정한다. 실제 생성에 착수(또는 보류·재시도 후 재개)할 때는 **`actual_written_at = now()`**를 고정해 그 시각 기준으로 만기 관람 정산과 공용 월드 상태를 조회하고, 답장 표시 작성 일시에도 `actual_written_at`을 기록해 재시도 답장에 미래 사건이 섞이지 않게 한다.
+- `internal/world/schedule.go#Schedule`은 캐릭터 현지 시각과 0~1000의 지터를 받아 템포별 3~24시간, 12~24시간, 24~72시간, 주말형 12~36시간 뒤부터 가능한 첫 분을 찾는다. 평일 사무직 09~18시, 저녁 근무 16~22시, 재택 평일 11~15시, 주말 판매 10~19시를 피한다. 주말형은 토·일에만 작성한다.
 - **배달 완료 시각 (`deliver_at`)**: 최초 생성 시 `scheduled_write_at + transit_delay(distance_km)`(`clamp(1시간, round(distance_km / 2000)시간, 6시간)`)로 잡고, 지연·재시도 후 생성 착수 시 `deliver_at = max(기존 deliver_at, actual_written_at + transit_delay(distance_km))`로 재계산한다.
 - **우편함 도착 안내 라벨**: `actual_written_at` 전에는 발신 편지 카드에 `전달 중`만 표시하고, 워커가 작성을 마쳐 `scheduled` 상태가 되면 우편함에 `{도시}에서 오는 중 · {상대적 도착 시간대(오늘 저녁 / 내일 오전 등)}`을 표시한다.
 
