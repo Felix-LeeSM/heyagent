@@ -34,6 +34,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	api := httpapi.API{Accounts: accounts}
 	inbox := httpapi.Mail{API: api, Roster: sheets, Clock: time.Now}
 	worker := mail.Worker{World: public.Worker{Roster: sheets, Pool: accounts.Pool, Clock: time.Now}, Catalog: personas.Works()}
+	avatars := map[string]string{}
 	assets := map[string]map[string]mail.Asset{}
 	keyPattern := regexp.MustCompile(`^[a-f0-9]{64}\.jpg$`)
 	if ns := os.Getenv("HEYAGENT_OCI_NAMESPACE"); ns != "" {
@@ -59,6 +60,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 					return errSettings
 				}
 				if i == 0 {
+					avatars[s.PersonaID] = a.Full
 					if a.Width != 400 || a.Height != 400 {
 						return errSettings
 					}
@@ -74,6 +76,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		}
 	}
 	inbox.Register(mux)
+	httpapi.Media{API: api, Avatars: avatars, Get: worker.Get}.Register(mux)
 
 	go func(worker mail.Worker) {
 		ticks := time.NewTicker(5 * time.Second)
