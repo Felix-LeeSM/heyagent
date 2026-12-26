@@ -96,12 +96,20 @@ async function logout() {
 		error = '로그아웃을 완료하지 못했어요.';
 	}
 }
+let saving = $state(false);
 async function favourite(p: Penpal) {
+	if (saving) {
+		return;
+	}
+	saving = true;
+	const desired = !p.favourite;
 	try {
 		await api(`people/${encodeURIComponent(p.id)}/favourite`, p.favourite ? 'DELETE' : 'PUT');
-		p.favourite = !p.favourite;
+		p.favourite = desired;
 	} catch {
 		error = '즐겨찾기를 변경하지 못했어요.';
+	} finally {
+		saving = false;
 	}
 }
 </script>
@@ -133,7 +141,7 @@ async function favourite(p: Penpal) {
 {:else if tab==='우편함'}
 <h1 class="text-2xl font-bold">우편함</h1>
 {#if !threads.length}
-<div class="py-14 text-center"><Mail class="mx-auto mb-4 size-12 text-accent" aria-hidden="true"/><h2 class="text-lg font-semibold">첫 편지를 보내 볼까요?</h2><p class="mb-6 mt-2 text-ink-2">나와 취향이 맞는 펜팔을 찾아보세요.</p>
+<div class="py-14 text-center"><Mail class="mx-auto mb-4 size-12 text-accent" aria-hidden="true"/><h2 class="text-lg font-semibold">첫 편지를 보내 볼까요?</h2><p class="mb-6 mt-2 text-ink-2">나와 취향이 맞는 펜팔을 찾아보세요. 답장은 상대의 생활 리듬과 거리에 따라 몇 시간에서 며칠 뒤에 도착해요.</p>
 <button class={primary} onclick={()=>tab='펜팔 찾기'}>펜팔 찾기<ArrowUpRight aria-hidden="true"/></button></div>
 {/if}
 {#each threads as thread (thread.personaId)}
@@ -178,7 +186,7 @@ async function favourite(p: Penpal) {
 <div class="grid max-h-[85dvh] gap-4 overflow-y-auto rounded-t-sheet bg-card p-6 [overflow-wrap:anywhere]">
 <Photo photo={{src:'/api/avatars/'+p.id}} alt="" class="size-24 rounded-full"/>
 <h2 class="text-xl font-bold">{p.name} · {p.city}</h2><p>{p.about}</p>
-<button class={primary} onclick={()=>favourite(p)}>{p.favourite?'즐겨찾기 해제':'즐겨찾기'}</button>
+<button class={primary} disabled={saving} onclick={()=>favourite(p)}>{p.favourite?'즐겨찾기 해제':'즐겨찾기'}</button>
 <button onclick={()=>selected=undefined}>닫기</button></div>
 {/if}
 </ModalDialog>
