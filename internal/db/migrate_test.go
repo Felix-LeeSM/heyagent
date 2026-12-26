@@ -50,12 +50,20 @@ func execute(t *testing.T, p *pgxpool.Pool, sql string) {
 	}
 }
 
-func reject(t *testing.T, p *pgxpool.Pool, code, sql string) {
+func reject(t *testing.T, p *pgxpool.Pool, code, sql string) string {
 	t.Helper()
 	_, err := p.Exec(t.Context(), sql)
 	var pg *pgconn.PgError
 	if !errors.As(err, &pg) || pg.Code != code {
 		t.Fatalf("%s: want %s, got %v", sql, code, err)
+	}
+	return pg.ConstraintName
+}
+
+func rejectDuplicate(t *testing.T, p *pgxpool.Pool, index, sql string) {
+	t.Helper()
+	if got := reject(t, p, "23505", sql); got != index {
+		t.Fatalf("want violation of %s, got %s", index, got)
 	}
 }
 
@@ -147,7 +155,7 @@ func TestOwnership(t *testing.T) {
 		if _, err := p.Exec(t.Context(), "UPDATE reply_jobs SET status=$1 WHERE id=5", status); err != nil {
 			t.Fatal(err)
 		}
-		reject(t, p, "23505", job)
+		rejectDuplicate(t, p, "unfinished_reply", "INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(6,10,now(),now())")
 	}
 	execute(t, p, "UPDATE reply_jobs SET status='delivered';"+job+";UPDATE reply_jobs SET status='abandoned';"+job)
 }
@@ -159,7 +167,7 @@ func TestWorld(t *testing.T) {
 	}
 	execute(t, p, `INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',current_date,now()),('b',current_date,now());
  INSERT INTO persona_schedules(id,persona_id,work_id,scheduled_at) VALUES(1,'a','film',now())`)
-	reject(t, p, "23505", "INSERT INTO persona_schedules(persona_id,work_id,scheduled_at) VALUES('a','film',now())")
+	rejectDuplicate(t, p, "open_schedule", "INSERT INTO persona_schedules(id,persona_id,work_id,scheduled_at) VALUES(2,'a','film',now())")
 	const event = "INSERT INTO persona_events(persona_id,work_id,kind,schedule_id,occurred_at) VALUES "
 	reject(t, p, "23503", event+"('b','film','watched',1,now())")
 	execute(t, p, event+"('a','film','watched',1,now())")
