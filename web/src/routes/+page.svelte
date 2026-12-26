@@ -288,12 +288,16 @@ function selectTab(next: string): void {
 	void load();
 }
 
+let personaNames = $derived(Object.fromEntries(people.map((p) => [p.id, p.name])));
+
 function openThreadById(personaId: string): void {
-	alertsOpen = false;
 	const target = people.find((p) => p.id === personaId);
-	if (target) {
-		current = target;
+	if (!target) {
+		toast.show('상대 정보를 불러오지 못했어요');
+		return;
 	}
+	alertsOpen = false;
+	current = target;
 }
 </script>
 
@@ -458,6 +462,7 @@ function openThreadById(personaId: string): void {
 				</div>
 			{:else if alertsOpen}
 				<Notifications
+					{personaNames}
 					onBack={() => {
 						alertsOpen = false;
 						void loadAlertsCount();
@@ -604,13 +609,15 @@ function openThreadById(personaId: string): void {
 												{/if}
 												<span class="pp-letter-font truncate" title={thread.preview}>{thread.preview || '사진 편지'}</span>
 											</span>
-											<span class="flex min-w-0 items-center gap-2 text-micro text-ink-3 tnum">
-												<Plane size={12} class="shrink-0 rotate-45" aria-hidden="true" />
-												{#if thread.distance}
-													<span class="shrink-0">{thread.distance.toLocaleString()}km</span>
-												{/if}
-												<span class="pp-route-dots flex-1" aria-hidden="true"></span>
-												<span class="shrink-0 truncate">{arrivalLabel(thread)}</span>
+											<span class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-micro text-ink-3 tnum">
+												<span class="inline-flex shrink-0 items-center gap-1">
+													<Plane size={12} class="shrink-0 rotate-45" aria-hidden="true" />
+													{#if thread.distance}
+														<span>{thread.distance.toLocaleString()}km</span>
+													{/if}
+												</span>
+												<span class="pp-route-dots min-w-4 flex-1" aria-hidden="true"></span>
+												<span class="min-w-0 [overflow-wrap:anywhere]">{arrivalLabel(thread)}</span>
 											</span>
 										</span>
 									</button>

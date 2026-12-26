@@ -37,7 +37,7 @@ function toneOf(key: string): string {
 	return TONES[hash % TONES.length];
 }
 
-let badge = $derived(labelOf(fallback || alt));
+let badge = $derived(labelOf(fallback));
 let tone = $derived(toneOf(photo.src || badge));
 </script>
 
@@ -45,10 +45,12 @@ let tone = $derived(toneOf(photo.src || badge));
 {#if failed === photo.src}
 	<span
 		data-photo-fallback={badge ? 'initial' : 'mail'}
+		role={alt ? 'img' : undefined}
+		aria-label={alt || undefined}
+		aria-hidden={alt ? undefined : true}
 		class="inline-grid shrink-0 place-items-center font-bold select-none {badge
 			? `${tone} text-caption`
 			: 'bg-accent-soft text-accent'} {className}"
-		aria-hidden={!alt}
 	>
 		{badge || '✉'}
 	</span>

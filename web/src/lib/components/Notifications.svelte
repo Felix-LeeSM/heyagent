@@ -13,12 +13,13 @@ type AlertItem = {
 };
 
 interface Props {
+	personaNames?: Record<string, string>;
 	onBack: () => void;
 	onOpenThread?: (personaId: string) => void;
 	onChange?: (unread: number) => void;
 }
 
-let { onBack, onOpenThread, onChange }: Props = $props();
+let { personaNames = {}, onBack, onOpenThread, onChange }: Props = $props();
 
 let items = $state<AlertItem[]>([]);
 let unreadCount = $state(0);
@@ -145,7 +146,7 @@ async function markAllRead(): Promise<void> {
 		{/if}
 		{#if loading}
 			<p class="py-10 text-center text-caption text-ink-3">불러오는 중…</p>
-		{:else if visibleItems.length === 0}
+		{:else if !error && visibleItems.length === 0}
 			<div class="flex flex-col items-center rounded-panel border border-hairline bg-card px-4 py-12 text-center">
 				<BellOff size={24} strokeWidth={1.8} class="text-ink-3" aria-hidden="true" />
 				<p class="mt-2 text-sm font-bold text-ink-1">
@@ -184,7 +185,7 @@ async function markAllRead(): Promise<void> {
 					<div class="grid min-w-0 flex-1 gap-0.5">
 						<div class="flex min-w-0 items-start justify-between gap-2">
 							<p class="min-w-0 text-caption leading-snug text-ink-1 [overflow-wrap:anywhere] {item.read ? 'font-semibold' : 'font-bold'}">
-								{item.persona ? `${item.persona} · ` : ''}{delivered ? '답장이 도착했어요' : '답장이 평소보다 조금 늦어지고 있어요'}
+								{item.persona ? `${personaNames[item.persona] ?? item.persona} · ` : ''}{delivered ? '답장이 도착했어요' : '답장이 평소보다 조금 늦어지고 있어요'}
 							</p>
 							<span class="shrink-0 text-micro text-ink-3 tnum">{formatDate(item.created)}</span>
 						</div>
