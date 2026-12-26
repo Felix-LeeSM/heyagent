@@ -42,3 +42,31 @@ func TestLimits(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestUserReopensMoment(t *testing.T) {
+	t.Parallel()
+	s := State{Moments: map[string]int{"shared": 7, "other": 7}, Mentioned: map[string]bool{"shared": true}, Delivered: 5}
+	got := s.Filter(Patch{Used: []string{"shared", "other"}})
+	if len(got.Used) != 1 || got.Used[0] != "shared" || got.CooldownUntil != 9 {
+		t.Fatal(got)
+	}
+}
+
+func TestGates(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ stage, count, days int }{{2, 4, 7}, {3, 10, 21}} {
+		s := State{Stage: tc.stage - 1, Elapsed: time.Duration(tc.days) * 24 * time.Hour, Delivered: tc.count}
+		for _, change := range []string{"count", "time", "neither"} {
+			state := s
+			if change == "count" {
+				state.Delivered--
+			}
+			if change == "time" {
+				state.Elapsed--
+			}
+			if (state.Filter(Patch{Stage: tc.stage}).Stage == tc.stage) != (change == "neither") {
+				t.Fatal(tc, change)
+			}
+		}
+	}
+}

@@ -33,6 +33,7 @@ type Change struct {
 
 // Facts are active entries ordered by oldest reference, then key.
 type State struct {
+	Mentioned        map[string]bool
 	Facts            []Fact
 	Sources          map[string]int
 	Loops            map[string]bool
@@ -90,7 +91,7 @@ func (s State) Filter(p Patch) Change {
 	}
 	clear(seen)
 	for _, id := range p.Used {
-		if until, ok := s.Moments[id]; ok && !seen[id] && Visible(s.Delivered+1, until, false) {
+		if until, ok := s.Moments[id]; ok && !seen[id] && Visible(s.Delivered+1, until, s.Mentioned[id]) {
 			out.Used = append(out.Used, id)
 			seen[id] = true
 		}
