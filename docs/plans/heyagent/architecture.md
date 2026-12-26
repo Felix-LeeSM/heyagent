@@ -153,20 +153,8 @@ Admin 화면과 `/api/admin/*` 엔드포인트는 **편지·노트·관계 기�
    - `queued`·`generating`·`scheduled`·`budget_hold`·`failed_hold` 건수와 지연·실패 작업의 `reply_job_id`·대상 캐릭터·관여 사용자·`next_attempt_at`·`last_error_code` 표시.
    - **수동 제어 API·UI**: ① 초대·복구 코드 발급(`POST /api/admin/invites`, `POST /api/admin/recovery-codes`), ② 월 예산·허용 모델·`ai_calls_paused` 변경(`PATCH /api/admin/settings`, 예산 상향 또는 `ai_calls_paused: true → false` 해제 시 잔여 예산이 충분하면 `budget_hold` 자동 재개), ③ `failed_hold`/`budget_hold` 작업 재시도(`POST /api/admin/reply-jobs/{id}/retry`)·포기(`POST /api/admin/reply-jobs/{id}/abandon`, 후속 미처리 편지 즉시 시간순 첫 초과 편지 직전까지 새 `queued` 편성), ④ 특정 캐릭터 월드 틱 수동 1회 실행(`world_tick_manual`, `involved_user_id=NULL`, 예산·휴면·정지·점유·백오프 준수, 공백 요약 여부는 `trigger_meta`에 기록)·일시정지 토글(`POST /api/admin/world/{persona_id}/tick`, `PATCH /api/admin/world/{persona_id}/pause`).
 
-### 첫 편지와 읽음 처리
+사용자 화면의 동작은 [우편함에서 프로필까지](goals-and-scope.md#mail-screens)를 따른다.
 
-우편함 또는 소개창에서 연 편지함은 첫 발신 전 목록이 비어 있어도 작성할 수 있다. 새 답장을 불러오면 표시한 마지막 편지 ID까지만 읽음으로 바꾼다. 작성창은 본문 2,000자와 사진 두 장을 별도로 검사하고 사진만 있는 편지도 허용한다. 전송 실패 시 입력을 보존하며 전송 성공 또는 화면 이탈 시 미리보기 URL을 해제한다.
+### 관리자 현황 화면
 
-### 사진 열람과 재검증
-
-프로필과 편지 사진은 로그인 후 전용 API에서만 읽는다. 첨부는 배달된 편지 소유자에게만 허용하고 관리 권한으로 우회할 수 없다. ETag를 비교하기 전에 소유권을 다시 확인한다. 확대창은 같은 첨부 ID로 원본을 요청한다.
-
-### 표현 노트 열람과 저장
-
-배달 후 공개된 문장 표시를 누르면 교정·어감과 대안을 확인할 수 있다. 본인의 노트만 저장하고 보관함에서 삭제할 수 있다. 상세창을 닫으면 표시를 눌렀던 위치로 초점이 돌아간다.
-
-### 내 프로필과 알림함
-
-내 프로필에서 관심사와 두 언어의 숙련도를 저장한다. 배달과 답장 실패 보류 알림은 소유자만 조회한다. 반복해서 읽어도 최초 읽은 시각과 미열람 집계가 유지된다.
-
-지연 알림은 답장 작업마다 한 번만 추가한다. 이전 작업에 미열람 알림이 남아 있어도 다음 작업의 지연은 별도로 알린다. 관심사는 개별 항목으로 다루어 이름 안의 쉼표를 보존한다.
+관리자에게 UTC 기준 월간 비용·예약액, 사용자·목적별 합계, 최근 7일 호출과 향후 7일의 예정 틱을 제공한다. 호출 감사 필터와 공개 월드 진행 상태, 답장 작업 상태만 제공하며 개인 콘텐츠를 제외한다.
