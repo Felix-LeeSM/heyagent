@@ -25,10 +25,11 @@ status: draft
 1. [heyagent 목표·범위·확정 결정](heyagent/goals-and-scope.md) — 검증 가설, POC 포함·제외 범위, 화면·입력(2,000자)·사용자 사진 첨부·하이브리드 월드 틱·한국어 혼용·내 프로필·표현 노트·프라이버시 영역별 확정 결정 표.
 2. [heyagent 캐릭터·세계선·기억 설계](heyagent/persona-and-memory.md) — 16인(`JP 8 : EN 8`) 배치표, GlobalPenfriends 참고 Nano Banana 전원 재생성 기준, 주 2회 하이브리드 월드 틱 JSON 계약과 공개 카탈로그 공용 추천, 관계 기억, 10K 단일 호출 컨텍스트와 `reply_paragraphs` 출력 스키마.
 3. [heyagent 아키텍처·배달·예산 파이프라인](heyagent/architecture.md) — 런타임 구성과 Go 패키지 맵, 저장 데이터와 불변식(`budget_hold`/`failed_hold`/`abandoned`, 캐릭터 행 락), Day 0 시딩·배달 시각 공식·은닉 재시도, 멀티모달 예산 원장, OCI 사진 프록시, Admin 관측·수동 제어.
-4. <a id="milestones"></a>[heyagent 마일스톤과 검증 기준](heyagent/milestones.md) — M0 대표 6인 실험부터 M1 기반 전환, M2 인증·예산, M3 워커·JP/EN 16인 제작(PR 분할)·UI 전환, M4 사진·Admin·배포까지 PR 단위 작업과 `verify` 명령.
-5. [heyagent 운영·완료 조건·남은 확인 사항](heyagent/ops-and-dod.md) — 장애 상황별 대응 표, 정량 완료 조건(DoD), 구현 중 실측으로 확정할 항목.
+4. [heyagent 운영 대시보드·월드 뷰 UI 설계](heyagent/admin-and-world-ui.md) — 데스크톱 와이드 `/admin` 대시보드, 독립 `/admin/world`(`펜팔들의 하루`), 실효 가동 상태 배너, 16인×7일 타임라인·사건 밀도 보드.
+5. <a id="milestones"></a>[heyagent 마일스톤과 검증 기준](heyagent/milestones.md) — M0 대표 6인 실험부터 M1 기반 전환, M2 인증·예산, M3 워커·JP/EN 16인 제작(PR 분할)·UI 전환, M4 사진·Admin·배포까지 PR 단위 작업과 `verify` 명령.
+6. [heyagent 운영·완료 조건·남은 확인 사항](heyagent/ops-and-dod.md) — 장애 상황별 대응 표, 정량 완료 조건(DoD), 구현 중 실측으로 확정할 항목.
 
-6. [CI/CD 계획](heyagent/ci-cd.md#scope) — M1에서 안내 화면을 내장한 ARM64 이미지를 검증하고, 운영 보호 조건을 갖춘 후에 수동 발행한다. 배포는 비공개 운영 저장소에서 별도로 진행한다.
+7. [CI/CD 계획](heyagent/ci-cd.md#scope) — M1에서 안내 화면을 내장한 ARM64 이미지를 검증하고, 운영 보호 조건을 갖춘 후에 수동 발행한다. 배포는 비공개 운영 저장소에서 별도로 진행한다.
 
 ## 보조 설계·템플릿 문서
 

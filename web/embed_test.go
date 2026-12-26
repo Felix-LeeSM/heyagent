@@ -24,6 +24,12 @@ func TestReleaseSite(t *testing.T) {
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Hey Agent") {
 		t.Fatal("missing landing page")
 	}
+	for _, route := range []string{"/admin", "/admin/world"} {
+		res := get(route)
+		if res.Code != http.StatusOK || !strings.HasPrefix(res.Header().Get("Content-Type"), "text/html") {
+			t.Fatalf("missing %s route: %d %s", route, res.Code, res.Header().Get("Content-Type"))
+		}
+	}
 	css := regexp.MustCompile(`href="([./][^"]+[.]css)"`).FindStringSubmatch(page.Body.String())
 	if len(css) != 2 {
 		t.Fatal("missing stylesheet")
