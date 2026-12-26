@@ -172,7 +172,7 @@ async function send() {
 </ModalDialog>
 
 <ModalDialog open={!!viewing} label="첨부 사진" placement="center" onClose={()=>viewing=''}>
-<div class="grid max-h-[90dvh] min-w-0 gap-3 overflow-auto rounded-panel bg-card p-3">
-{#if viewing}<Photo photo={{src:'/api/photos/'+viewing+'?size=full'}} alt="첨부 사진" class="max-h-[72dvh] max-w-full rounded-tile !object-contain"/>{/if}
+<div class="grid max-h-[90dvh] w-full max-w-lg min-w-0 grid-cols-[minmax(0,1fr)] gap-3 overflow-auto rounded-panel bg-card p-3">
+{#if viewing}<Photo photo={{src:'/api/photos/'+viewing+'?size=full'}} alt="첨부 사진" class="h-[65dvh] w-full rounded-tile !object-contain"/>{/if}
 <button class="min-h-11 text-accent" onclick={()=>viewing=''}>닫기</button>
 </div></ModalDialog>
