@@ -47,7 +47,7 @@ const locationLine = $derived(
 		>
 			<ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" />
 		</button>
-		<h1 class="min-w-0 flex-1 truncate text-body font-bold text-ink-1">
+		<h1 class="min-w-0 flex-1 truncate text-body font-bold text-ink-1" title={`${person.name} 프로필`}>
 			{person.name} 프로필
 		</h1>
 	</header>
@@ -63,9 +63,10 @@ const locationLine = $derived(
 				/>
 				<div class="grid min-w-0 flex-1 gap-1">
 					<div class="flex min-w-0 flex-wrap items-baseline gap-1.5">
-						<span class="truncate text-lg font-bold text-ink-1">{person.name}</span>
+						<span class="truncate text-lg font-bold text-ink-1" title={person.name}>{person.name}</span>
 						{#if person.handle}
-							<span class="truncate text-caption text-ink-3">{person.handle}</span>
+							{@const handleText = person.handle.startsWith('@') ? person.handle : `@${person.handle}`}
+							<span class="truncate text-caption text-ink-3" title={handleText}>{handleText}</span>
 						{/if}
 					</div>
 					{#if locationLine}
@@ -202,23 +203,27 @@ const locationLine = $derived(
 		</section>
 	</div>
 
-	<div class="flex shrink-0 items-center gap-2 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]">
+	<div
+		role="group"
+		aria-label="프로필 하단 작업"
+		class="flex shrink-0 items-center gap-2 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]"
+	>
 		<button
 			type="button"
-			class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-tile border px-3.5 text-sm font-bold transition-colors disabled:opacity-50 {person.favourite
+			class="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-tile border transition-colors disabled:opacity-50 {person.favourite
 				? 'border-accent bg-accent-soft text-accent'
 				: 'border-hairline bg-card text-ink-1 hover:bg-tile'}"
+			aria-label={person.favourite ? '즐겨찾기 해제' : '즐겨찾기'}
 			aria-pressed={person.favourite}
 			disabled={saving}
 			onclick={() => onToggleFavourite(person)}
 		>
 			<Star
-				size={16}
+				size={18}
 				strokeWidth={2}
 				fill={person.favourite ? 'currentColor' : 'none'}
 				aria-hidden="true"
 			/>
-			<span>{person.favourite ? '즐겨찾기 해제' : '즐겨찾기'}</span>
 		</button>
 
 		<button
@@ -226,7 +231,7 @@ const locationLine = $derived(
 			class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-tile bg-accent px-3 text-sm font-bold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-hover"
 			onclick={() => onOpenThread(person)}
 		>
-			<Mail size={16} strokeWidth={2.2} aria-hidden="true" />
+			<Mail size={16} strokeWidth={2.2} aria-hidden="true" class="shrink-0" />
 			<span>편지함 열기</span>
 		</button>
 	</div>

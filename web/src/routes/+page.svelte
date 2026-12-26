@@ -267,7 +267,7 @@ async function favourite(p: Penpal): Promise<void> {
 		p.favourite = desired;
 		toast.show(desired ? '즐겨찾기에 담았어요' : '즐겨찾기에서 뺐어요');
 	} catch {
-		error = '즐겨찾기를 변경하지 못했어요.';
+		toast.show('즐겨찾기를 변경하지 못했어요.');
 	} finally {
 		saving = false;
 	}

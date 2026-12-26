@@ -83,15 +83,17 @@ INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',c
 	}
 	call(0, "GET", "inbox", "", 401)
 	call(1, "PUT", "people/a/favourite", "", 200)
-	peopleBody := call(1, "GET", "people?language=ja", "", 200)
-	for _, want := range []string{`"favourite":true`, `"handle":"@haruka"`, `"age":27`, `"gender":"female"`, `"hometown":"도쿄"`, `"country":"일본"`, `"hometownNote":"오래된 사진관 골목"`, `"quote":"帰りにポストの影を撮った。"`, `"interests":["필름 사진"]`} {
-		if !strings.Contains(peopleBody, want) {
-			t.Fatalf("people missing %s in %s", want, peopleBody)
+	for _, path := range []string{"people?language=ja", "people/a"} {
+		peopleBody := call(1, "GET", path, "", 200)
+		for _, want := range []string{`"favourite":true`, `"handle":"@haruka"`, `"age":27`, `"gender":"female"`, `"hometown":"도쿄"`, `"country":"일본"`, `"hometownNote":"오래된 사진관 골목"`, `"quote":"帰りにポストの影を撮った。"`, `"interests":["필름 사진"]`} {
+			if !strings.Contains(peopleBody, want) {
+				t.Fatalf("%s missing %s in %s", path, want, peopleBody)
+			}
 		}
-	}
-	for _, secret := range []string{"SECRET_BOUNDARY", "SECRET_DISLIKE", "SECRET_VISUAL_BRIEF", "author_notes", "boundaries", "trusted", "dislikes", "visualBrief"} {
-		if strings.Contains(peopleBody, secret) {
-			t.Fatalf("people leaked private field %s", secret)
+		for _, secret := range []string{"SECRET_BOUNDARY", "SECRET_DISLIKE", "SECRET_VISUAL_BRIEF", "author_notes", "boundaries", "trusted", "dislikes", "visualBrief"} {
+			if strings.Contains(peopleBody, secret) {
+				t.Fatalf("%s leaked private field %s", path, secret)
+			}
 		}
 	}
 	call(1, "POST", "threads/a", "", 400)

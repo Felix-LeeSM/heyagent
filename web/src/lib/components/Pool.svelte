@@ -209,12 +209,15 @@ const langOptions = [
 					</div>
 					<div class="grid min-w-0 flex-1 content-start gap-1 p-2.5">
 						<div class="flex min-w-0 items-center justify-between gap-1">
-							<span class="truncate text-sm font-bold text-ink-1">{person.name}</span>
+							<span class="truncate text-sm font-bold text-ink-1" title={person.name}>{person.name}</span>
 							{#if time}
 								<span class="shrink-0 text-micro text-ink-3 tnum">{time}</span>
 							{/if}
 						</div>
-						<p class="truncate text-micro text-ink-3 tnum">
+						<p
+							class="truncate text-micro text-ink-3 tnum"
+							title={`${person.city}${person.distance ? ` · ${person.distance.toLocaleString()}km` : ''}`}
+						>
 							{person.city}{person.distance ? ` · ${person.distance.toLocaleString()}km` : ''}
 						</p>
 						<div class="flex flex-wrap items-center gap-1 pt-0.5">
