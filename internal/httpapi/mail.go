@@ -69,7 +69,34 @@ func (m Mail) people(w http.ResponseWriter, r *http.Request, a auth.Account) {
 			unavailable(w)
 			return
 		}
-		row := map[string]any{"id": s.PersonaID, "name": p.DisplayName.Text, "city": p.CurrentCity.Text, "language": p.PrimaryLanguage, "status": status, "favourite": fav, "traits": p.Traits, "about": p.AboutMe.Text, "avatar": p.AvatarPhotoID, "zone": p.TimeZone, "distance": p.DistanceKm, "pace": p.ReplyPaceLabel.Text}
+		interests := make([]string, 0, len(p.Interests))
+		for _, item := range p.Interests {
+			if item.Text != "" {
+				interests = append(interests, item.Text)
+			}
+		}
+		row := map[string]any{
+			"id":           s.PersonaID,
+			"name":         p.DisplayName.Text,
+			"handle":       p.Handle,
+			"age":          p.DisplayAge,
+			"gender":       p.Gender,
+			"hometown":     p.Hometown.Text,
+			"city":         p.CurrentCity.Text,
+			"country":      p.Country.Text,
+			"hometownNote": p.HometownNote.Text,
+			"quote":        p.ShortQuote.Text,
+			"language":     p.PrimaryLanguage,
+			"status":       status,
+			"favourite":    fav,
+			"traits":       p.Traits,
+			"interests":    interests,
+			"about":        p.AboutMe.Text,
+			"avatar":       p.AvatarPhotoID,
+			"zone":         p.TimeZone,
+			"distance":     p.DistanceKm,
+			"pace":         p.ReplyPaceLabel.Text,
+		}
 		if r.PathValue("id") != "" {
 			respond(w, row)
 			return

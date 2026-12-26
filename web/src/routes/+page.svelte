@@ -3,7 +3,6 @@ import {
 	ArrowUpRight,
 	Bell,
 	BookOpen,
-	Check,
 	Clock3,
 	Compass,
 	Fingerprint,
@@ -20,28 +19,16 @@ import Admin from '#lib/components/Admin.svelte';
 import BottomNav from '#lib/components/BottomNav.svelte';
 import Notebook from '#lib/components/Notebook.svelte';
 import Notifications from '#lib/components/Notifications.svelte';
+import PartnerProfile from '#lib/components/PartnerProfile.svelte';
+import Pool from '#lib/components/Pool.svelte';
 import Profile from '#lib/components/Profile.svelte';
 import Thread from '#lib/components/Thread.svelte';
-import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
 import ToastLayer from '#lib/components/ui/ToastLayer.svelte';
+import type { Penpal } from '#lib/penpal.ts';
 import { type Account, api, passkey } from '#lib/session.ts';
 import { motionDuration, prefersReducedMotion } from '#lib/ui/motion.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
-
-type Penpal = {
-	id: string;
-	name: string;
-	city: string;
-	zone: string;
-	distance: number;
-	pace: string;
-	language: string;
-	status: string;
-	traits: string[];
-	about: string;
-	favourite: boolean;
-};
 
 type InboxThread = {
 	personaId: string;
@@ -59,7 +46,6 @@ type InboxThread = {
 };
 
 const TAB_ORDER = ['우편함', '펜팔 찾기', '표현 노트', '내 프로필'] as const;
-const traits = ['이모지 적음', '담백함', '장난기', '플러팅 가능', '답장 며칠', '반말'];
 
 let account = $state<Account>();
 let code = $state('');
@@ -71,25 +57,21 @@ let ready = $state(false);
 let pending = $state(false);
 let error = $state('');
 let tab = $state('우편함');
-let language = $state('');
-let trait = $state('');
-let filtering = $state(false);
 let current = $state<Penpal>();
 let selected = $state<Penpal>();
 let alertsOpen = $state(false);
 let unreadNotices = $state(0);
 let people = $state<Penpal[]>([]);
 let threads = $state<InboxThread[]>([]);
+let myInterests = $state<string[]>([]);
 let screenArea = $state<HTMLDivElement>();
 let previousTab = $state<string | null>(null);
 
-let pool = $derived(
-	people.filter(
-		(p) => (!language || p.language === language) && (!trait || p.traits.includes(trait))
-	)
-);
+let activeChatIds = $derived(new Set(threads.map((t) => t.personaId)));
 let unreadThreads = $derived(threads.filter((t) => t.unread > 0).length);
-let showBottomNav = $derived(Boolean(account && !current && !alertsOpen && tab !== '운영 현황'));
+let showBottomNav = $derived(
+	Boolean(account && !current && !selected && !alertsOpen && tab !== '운영 현황')
+);
 
 const primary =
 	'flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 rounded-tile bg-accent px-4 py-3 text-body font-bold text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-default disabled:opacity-60';
@@ -179,12 +161,22 @@ async function loadAlertsCount(): Promise<void> {
 	}
 }
 
+async function loadMyInterests(): Promise<void> {
+	try {
+		const res = await api<{ interests?: string[] } | null>('profile');
+		myInterests = res?.interests ?? [];
+	} catch {
+		myInterests = [];
+	}
+}
+
 async function load(): Promise<void> {
 	try {
 		const [list, mail] = await Promise.all([api<Penpal[]>('people'), api<InboxThread[]>('inbox')]);
 		people = list ?? [];
 		threads = mail ?? [];
 		void loadAlertsCount();
+		void loadMyInterests();
 	} catch {
 		error = '우편함을 불러오지 못했어요. 잠시 후 다시 열어 주세요.';
 	}
@@ -283,6 +275,7 @@ async function favourite(p: Penpal): Promise<void> {
 
 function selectTab(next: string): void {
 	current = undefined;
+	selected = undefined;
 	alertsOpen = false;
 	tab = next;
 	void load();
@@ -472,6 +465,20 @@ function openThreadById(personaId: string): void {
 						unreadNotices = count;
 					}}
 				/>
+			{:else if selected}
+				<PartnerProfile
+					person={selected}
+					{myInterests}
+					{saving}
+					onBack={() => {
+						selected = undefined;
+					}}
+					onOpenThread={(person) => {
+						current = person;
+						selected = undefined;
+					}}
+					onToggleFavourite={favourite}
+				/>
 			{:else}
 				<header class="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-hairline bg-card px-4 py-1.5">
 					<h1 class="pp-serif min-w-0 truncate text-lg font-bold tracking-wide text-accent">Hey Agent</h1>
@@ -625,58 +632,13 @@ function openThreadById(personaId: string): void {
 							</section>
 						{/if}
 					{:else if tab === '펜팔 찾기'}
-						<h2 class="text-lg font-bold tracking-tight text-ink-1">펜팔 찾기</h2>
-						<div class="my-4 flex flex-wrap gap-2">
-							{#each ['', 'ja', 'en'] as id (id)}
-								<button
-									type="button"
-									aria-pressed={language === id}
-									onclick={() => {
-										language = id;
-									}}
-									class="min-h-9 cursor-pointer rounded-full border border-hairline bg-card px-3.5 text-sm font-semibold text-ink-2 aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:text-on-accent"
-								>
-									{id === 'ja' ? '일본어' : id === 'en' ? '영어' : '전체'}
-								</button>
-							{/each}
-							<button
-								type="button"
-								class="min-h-9 cursor-pointer rounded-full border border-hairline bg-card px-3.5 text-sm font-semibold text-ink-1"
-								onclick={() => {
-									filtering = true;
-								}}
-							>
-								{trait || '성향 선택'}
-							</button>
-						</div>
-						<div class="grid gap-2.5">
-							{#each pool as person (person.id)}
-								<button
-									type="button"
-									class="flex w-full cursor-pointer items-start gap-3 rounded-panel border border-hairline bg-card p-3.5 text-left transition-colors hover:bg-tile"
-									onclick={() => {
-										selected = person;
-									}}
-								>
-									<Photo
-										photo={{ src: `/api/avatars/${person.id}` }}
-										fallback={person.name}
-										alt=""
-										class="size-16 shrink-0 rounded-panel border border-hairline"
-									/>
-									<div class="min-w-0 flex-1">
-										<strong class="text-body text-ink-1">{person.name}</strong>
-										<span class="text-caption text-ink-3"> · {person.city}</span>
-										<p class="my-1.5 text-sm text-ink-2">{person.status}</p>
-										<p class="text-caption font-semibold text-accent">{person.traits.join(' · ')}</p>
-									</div>
-								</button>
-							{:else}
-								<p class="rounded-panel border border-hairline bg-card p-6 text-center text-sm text-ink-2">
-									조건에 맞는 펜팔이 없어요.
-								</p>
-							{/each}
-						</div>
+						<Pool
+							{people}
+							{activeChatIds}
+							onSelect={(person) => {
+								selected = person;
+							}}
+						/>
 					{/if}
 				</div>
 
@@ -687,91 +649,3 @@ function openThreadById(personaId: string): void {
 		</div>
 	</div>
 </div>
-
-<ModalDialog
-	open={filtering}
-	placement="bottom"
-	label="성향 선택"
-	onClose={() => {
-		filtering = false;
-	}}
->
-	<div
-		class="max-h-[85dvh] w-full overflow-y-auto rounded-t-sheet bg-card p-5"
-		in:fly={{ y: 120, duration: motionDuration(220), opacity: 1 }}
-		out:fly={{ y: 120, duration: motionDuration(170), opacity: 0.4 }}
-	>
-		<h2 class="mb-4 text-xl font-bold">성향 선택</h2>
-		{#each ['', ...traits] as value (value)}
-			<button
-				type="button"
-				class="flex min-h-12 w-full cursor-pointer items-center justify-between py-3 text-left"
-				onclick={() => {
-					trait = value;
-					filtering = false;
-				}}
-			>
-				<span>{value || '전체'}</span>
-				{#if trait === value}
-					<Check aria-hidden="true" />
-				{/if}
-			</button>
-		{/each}
-	</div>
-</ModalDialog>
-
-<ModalDialog
-	open={!!selected}
-	placement="bottom"
-	label="펜팔 소개"
-	onClose={() => {
-		selected = undefined;
-	}}
->
-	{#if selected}
-		{@const p = selected}
-		<div
-			class="grid max-h-[85dvh] gap-4 overflow-y-auto rounded-t-sheet bg-card p-6 [overflow-wrap:anywhere]"
-			in:fly={{ y: 120, duration: motionDuration(220), opacity: 1 }}
-			out:fly={{ y: 120, duration: motionDuration(170), opacity: 0.4 }}
-		>
-			<Photo photo={{ src: `/api/avatars/${p.id}` }} fallback={p.name} alt="" class="size-24 rounded-full" />
-			<h2 class="text-xl font-bold">{p.name} · {p.city}</h2>
-			<p>{p.about}</p>
-			<p class="text-sm text-ink-2">
-				{new Intl.DateTimeFormat('ko-KR', {
-					timeZone: p.zone,
-					hour: 'numeric',
-					minute: 'numeric'
-				}).format(new Date())} 현지 · {p.distance?.toLocaleString()} km · {p.pace}
-			</p>
-			<button
-				type="button"
-				class={primary}
-				onclick={() => {
-					current = p;
-					selected = undefined;
-				}}
-			>
-				편지함 열기
-			</button>
-			<button
-				type="button"
-				class="min-h-11 cursor-pointer font-semibold text-accent"
-				disabled={saving}
-				onclick={() => favourite(p)}
-			>
-				{p.favourite ? '즐겨찾기 해제' : '즐겨찾기'}
-			</button>
-			<button
-				type="button"
-				class="min-h-11 cursor-pointer text-ink-2"
-				onclick={() => {
-					selected = undefined;
-				}}
-			>
-				닫기
-			</button>
-		</div>
-	{/if}
-</ModalDialog>
