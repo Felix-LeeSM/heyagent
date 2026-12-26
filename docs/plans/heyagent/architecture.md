@@ -107,6 +107,8 @@ OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용
 - **공용 추천의 확정**: [추천 계약](persona-and-memory.md#catalog-recommendations)에 따라 캐릭터 행, 답장 작업 순서로 잠그고 세대를 검증한다. 작성 성공 시 초안 저장·`scheduled` 전이와 공용 추천을 한 번에 커밋한다. 배달 시에는 추천을 재처리하지 않는다.
 - **답장 전 선행 `catchup_once`의 일시정지·예산 존중**: `pending_catchup = true`인 캐릭터에 편지가 도착해 `reply_worker`가 진입할 때, 선행 `catchup_once`는 해당 캐릭터가 `status != 'paused'`·`status != 'retrying'`이고 월드 틱 예산 예약이 가능할 때만 최대 1회 시도한다. 수동 `paused`·예산 보호·백오프 대기 중이거나 1회 시도가 실패·락 경합하면 직전 확정 `persona_world_state`로 답장 생성을 계속 진행해 답장 교착을 막고, 남은 틱 재시도·이월은 `world_tick_worker`가 담당한다.
 
+`internal/letters/store`는 작업별로 입력과 관계 기억을 조회하고 미열람 묶음과 예산 재개에 같은 선별 함수를 사용한다. 최초 전송 직전에만 읽음을 기록하고 초안 공개와 기억 반영은 배달로 미룬다.
+
 ### 3. `lease_generation` 펜싱, 은닉 백그라운드 재시도와 복구 <a id="retry-and-recovery"></a>
 
 - **세대 번호(`lease_generation`) 펜싱과 멱등 저장**: 워커는 작업 점유 시 `lease_until = now() + 3분`과 함께 **`lease_generation = lease_generation + 1`**을 획득한다. `draft_payload` 저장, `scheduled` 전이, 실패 백오프(`queued`/`budget_hold`/`failed_hold`) 등 **모든 작업 상태 UPDATE는 `WHERE id = $1 AND status = 'generating' AND lease_generation = $2` 조건을 강제**해, lease 만료 뒤 이전 워커의 뒤늦은 응답·오류가 새 워커의 결과를 덮어쓰지 못하게 차단한다(월드 틱 워커도 `persona_world_state.lease_generation`으로 동일 펜싱 적용). 점유 만료 복구 시 이미 `draft_payload`가 있으면 모델을 재호출하지 않고 `scheduled`로 전이하며, 만료된 구 세대 워커가 이미 외부 LLM 호출을 마친 경우에도 비용 원장(`ai_budget_ledger`)은 `call_id` 단위로 독립 정산해 실제 과금이 누락되지 않게 한다.

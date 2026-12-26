@@ -1,0 +1,150 @@
+package store
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"time"
+
+	billing "github.com/Felix-LeeSM/heyagent/internal/budget/store"
+	"github.com/Felix-LeeSM/heyagent/internal/genai/gemini"
+	"github.com/Felix-LeeSM/heyagent/internal/letters"
+	"github.com/Felix-LeeSM/heyagent/internal/world"
+	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
+	"github.com/jackc/pgx/v5"
+)
+
+type Worker struct {
+	CatchupTimeout time.Duration
+	World          public.Worker
+	Catalog        public.Catalog
+	Get            func(context.Context, string) ([]byte, error)
+}
+
+func (w Worker) index(id string) int {
+	for i, s := range w.World.Roster {
+		if id != "" && s.PersonaID == id {
+			return i
+		}
+	}
+	return -1
+}
+
+func (w Worker) SelectInput(ctx context.Context, tx pgx.Tx, id int64) (string, int, error) {
+	j := Job{ID: id, Written: w.World.Clock()}
+	err := tx.QueryRow(ctx, "SELECT t.id,t.user_id,t.persona_id FROM reply_jobs j JOIN threads t ON t.id=j.thread_id WHERE j.id=$1", id).Scan(&j.Thread, &j.User, &j.Persona)
+	if err != nil {
+		return "", 0, err
+	}
+	i := w.index(j.Persona)
+	if i < 0 {
+		return "", 0, letters.ErrOverflow
+	}
+	b, err := j.build(ctx, tx, w.World.Roster[i], w.Catalog)
+	return w.World.Model, len(b.Keys), err
+}
+
+func (w Worker) Once(ctx context.Context) error {
+	p := w.World.Pool
+	if _, err := p.Exec(ctx, "UPDATE reply_jobs SET status='scheduled',lease_until=NULL,lease_generation=lease_generation+1 WHERE status='generating' AND lease_until<=now() AND draft_payload IS NOT NULL"); err != nil {
+		return err
+	}
+	j, err := Claim(ctx, p, w.World.Clock())
+	if err != nil {
+		return err
+	}
+	i := w.index(j.Persona)
+	if i < 0 {
+		return j.Fail(ctx, p, letters.ErrOverflow)
+	}
+	timeout := w.CatchupTimeout
+	if timeout <= 0 || timeout > 25*time.Second {
+		timeout = 25 * time.Second
+	}
+	limited, cancel := context.WithTimeout(ctx, timeout)
+	_ = w.World.Tick(limited, i, "catchup")
+	cancel()
+	bounded, stop := context.WithTimeout(ctx, 130*time.Second)
+	defer stop()
+	err = w.generate(bounded, j, i)
+	if err != nil && !errors.Is(err, ErrLost) {
+		if e := j.Fail(ctx, p, err); e != nil {
+			return e
+		}
+	}
+	return err
+}
+
+func (w Worker) generate(ctx context.Context, j Job, i int) error {
+	p := w.World.Pool
+	s := w.World.Roster[i]
+	var b bundle
+	err := pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
+		if err := public.Settle(ctx, tx, j.Persona, w.World.Clock()); err != nil {
+			return err
+		}
+		if err := j.lock(ctx, tx); err != nil {
+			return err
+		}
+		j.Written = w.World.Clock()
+		if _, err := tx.Exec(ctx, "UPDATE reply_jobs SET actual_written_at=$3 WHERE id=$1 AND lease_generation=$2 AND status='generating'", j.ID, j.Generation, j.Written); err != nil {
+			return err
+		}
+		var e error
+		b, e = j.build(ctx, tx, s, w.Catalog)
+		return e
+	})
+	if err != nil {
+		return err
+	}
+	req := gemini.Request{Text: b.Text, Call: billing.Call{Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: w.World.Model, Attempt: j.Attempt + 1, Photos: len(b.Keys), Reason: "user_letter_reply"}}
+	if j.Attempt > 0 {
+		req.Call.Reason = "user_letter_reply_retry"
+	}
+	for _, key := range b.Keys {
+		if w.Get == nil {
+			return gemini.ErrConfig
+		}
+		image, e := w.Get(ctx, key)
+		if e != nil {
+			return e
+		}
+		req.Images = append(req.Images, image)
+	}
+	raw, err := w.World.Client.GenerateWith(ctx, req, func(tx pgx.Tx) error { return j.Read(ctx, tx, b.IDs) })
+	if err != nil {
+		return err
+	}
+	reply, err := b.Scope.Parse(raw)
+	if err != nil {
+		return err
+	}
+	return pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
+		if err := w.Catalog.Recommend(ctx, tx, j.Persona, reply.Works, j.Written); err != nil {
+			return err
+		}
+		if err := j.lock(ctx, tx); err != nil {
+			return err
+		}
+		draft, err := json.Marshal(reply)
+		if err != nil {
+			return err
+		}
+		due := world.Delivery(j.Written, time.Time{}, s.Profile.DistanceKm)
+		_, err = tx.Exec(ctx, `UPDATE reply_jobs SET status='scheduled',draft_payload=$3,deliver_at=greatest(deliver_at,$4),lease_until=NULL,last_error_code=NULL WHERE id=$1 AND status='generating' AND lease_generation=$2`, j.ID, j.Generation, draft, due)
+		return err
+	})
+}
+
+func (w Worker) Run(ctx context.Context) {
+	ticks := time.NewTicker(10 * time.Second)
+	defer ticks.Stop()
+	for {
+		_ = w.Once(ctx)
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticks.C:
+		}
+	}
+}

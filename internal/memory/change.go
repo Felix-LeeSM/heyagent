@@ -33,6 +33,7 @@ type Change struct {
 
 // Facts are active entries ordered by oldest reference, then key.
 type State struct {
+	MomentCount      int
 	Mentioned        map[string]bool
 	Facts            []Fact
 	Sources          map[string]int
@@ -105,7 +106,7 @@ func (s State) Filter(p Patch) Change {
 		}
 	}
 	for _, v := range p.Moments {
-		if len(s.Moments)+len(out.Moments) >= 10 {
+		if max(s.MomentCount, len(s.Moments))+len(out.Moments) >= 10 {
 			break
 		}
 		if valid(v.Summary, 240) && (v.Source == "" || s.Sources[v.Source] > 0) {
