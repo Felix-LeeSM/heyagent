@@ -20,7 +20,7 @@ app :8080 (Go 단일 바이너리 cmd/heyagent)
    ├─ world tick worker (주 2회 캐릭터별 코드 씨앗 → 예산 예약 → Gemini Flex 공용 일상·한 줄 근황 갱신, 14일 무접속 휴면)
    ├─ delivery scheduler (deliver_at 도래 작업 원자적 공개·기억 반영·알림 생성)
    └─ /metrics (컨테이너 내부 전용)
-postgres :5432 (포트 비공개, 볼륨 heyagent-pg)
+공유 PostgreSQL 17 :5432 (포트 비공개, 전용 논리 DB heyagent 및 전용 역할)
 alloy ── push ──► Flick Loki / vmsingle
 OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용자 첨부 사진)
 ```
@@ -46,11 +46,15 @@ OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용
 | `internal/photos/objectstore` | OCI Object Storage(`heyagent-photos`) S3 호환 읽기·쓰기·삭제 대기열 클라이언트 | shell |
 | `internal/auth/webauthn` | `go-webauthn/webauthn` 어댑터(`RPID = heyagent.makana.cc`) | shell |
 | `internal/httpapi` | 라우팅, JSON 디코딩·인코딩, 세션·CSRF(`Origin`) 미들웨어, 안전한 오류 매핑 | shell |
-| `internal/db` | `pgxpool` 연결 관리 및 `pg_advisory_lock` 기반 내장 SQL 마이그레이션 러너 | shell |
+| `internal/db` | `pgxpool` 연결 관리 및 `pg_advisory_xact_lock` 기반 내장 SQL 마이그레이션 러너 | shell |
 
 ## 저장할 데이터와 핵심 불변식 <a id="data-model"></a>
 
-구체적 칼럼 타입과 인덱스는 M1 마이그레이션 SQL에서 확정하며, 아래 엔티티 경계와 불변식을 반드시 지킨다.
+스키마 원본은 `internal/db`의 번호순 SQL이다. 애플리케이션별로 분리한 DB와 역할을 사용한다. 전용 마이그레이션 연결의 `HEYAGENT_DATABASE_URL`을 설정하고 `heyagent migrate`를 실행한다. HTTP 기동은 DB를 변경하지 않는다. 연결 실패나 이력 불일치 시 명령은 상세 접속 정보 없이 실패한다.
+
+- 한 트랜잭션에서 자문 잠금을 잡은 뒤 `schema_migrations`의 파일명과 SHA-256을 비교한다. 기존 파일은 고정하고 직전 앱과 호환되는 SQL만 끝에 추가한다.
+- `reply_jobs.input_letter_ids`는 `reply_job_inputs` 행으로 저장하고 `letters.seq` 순서로 읽는다. 입력 편지는 한 작업에만 배정한다. 최초 읽음 전 묶음에서 빠진 편지는 해당 입력 행을 삭제해 대기로 돌린다. `letters.reply_job_id`는 캐릭터 답장에서만 사용한다. 스레드 잠금 아래 순번을 할당하며 DB는 스레드별 중복을 거부한다. 복합 외래 키로 입력·사실의 작성자와 스레드를 검증한다. 카탈로그 ID는 텍스트이고 첨부 ID는 별도로 발급하는 UUID다.
+- `scripts/ci/go.sh`는 `HEYAGENT_TEST_DSN`이 없으면 로컬 Docker에 임시 PostgreSQL 17을 띄우고 종료 시 제거한다. 직접 `go test -race -count=1 ./internal/db/...`를 실행할 때는 스키마 생성 권한이 있는 폐기 가능한 테스트 DB의 `HEYAGENT_TEST_DSN`만 사용한다. 테스트마다 별도 스키마를 생성·삭제한다.
 
 - **계정·인증**: `users`(`is_admin` 포함), `user_profiles`(표시 이름, 핸들, 도시, 소개, 관심사 배열, 일본어·영어 숙련도 `1..3`), `passkey_credentials`, `invite_codes`·`recovery_codes`(원문 미저장·SHA-256 해시만 저장, `expires_at`, `used_at`, `used_by`), `sessions`(SHA-256 토큰 해시, `expires_at`, `authenticated_at`), `user_favourites`(`user_id`, `persona_id`).
 - **캐릭터·공용 세계선**: 캐릭터 시트와 공개 카탈로그(`work_catalog`), 사진 카탈로그(`photo_catalog`)는 버전이 찍힌 정적 YAML/시드 데이터로 로드하며 정적 이미지는 배포 시 `scripts/sync-persona-photos.sh`로 `heyagent-photos` 버킷에 멱등 동기화한다. 런타임 DB에는 `persona_world_state`(`persona_id` PK, `local_date`, `current_status`, `active_goal_note`, `daily_anchors` JSONB, `status`: `ok`·`retrying`·`error`·`paused`, `pending_catchup` BOOLEAN DEFAULT `false`, `attempt_count`, `next_tick_at`, `next_attempt_at?`, `lease_until?`, `lease_generation` 단조 증가 정수, `last_error_code?`, `version` 단조 증가 정수), `persona_episodes`(`persona_id`, `seq`, `occurred_on`, `density_kind`, `summary`, `photo_tag?`), `persona_schedules`(예약된 관람·일정, `scheduled_at`, `status`: `scheduled`·`completed`·`missed`), `persona_events`(`persona_id`, `event_id`, `schedule_id?` UNIQUE, `occurred_at`, `kind`, `work_id`, `reaction_id`, `prompted_by_recommendation`)를 저장한다.
@@ -64,7 +68,7 @@ OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용
 2. **배달 전 비가시성**: 캐릭터 답장(`sender = 'persona'`), 답장에 연결된 두 표현 노트(`correction`·`nuance`), 캐릭터 첨부 사진(`source = 'persona_catalog'`), `memory_patch` 변경분은 `reply_jobs`가 `delivered`로 전이되기 전까지 일반 사용자 조회 API와 후속 프롬프트에 노출되지 않는다.
 3. **공용 세계선 격리**: 공용 테이블에 사용자·편지·답장 작업 ID를 두지 않는다. 월드 워커는 사용자 테이블을 조회하지 않는다. 관람 정산·예약·틱 저장은 캐릭터 행을 `FOR UPDATE`로 잠그고 변경 시 `version`을 증가시킨다. 틱 저장 시 세대와 입력 버전을 재검사한다. 버전만 바뀌면 기존 결과를 버리고 재시도 한도 안에서 새 입력으로 재생성한다. 사건은 `(persona_id, work_id, kind)`와 `schedule_id`별로 유일하고 미완료 관람 일정은 캐릭터·작품당 하나다.
 4. **출처 순번 단조 갱신**: `relationship_facts` 갱신 시 새 `source_letter_seq >= 기존 source_letter_seq`이고 해당 편지가 같은 `(user_id, persona_id)`의 `sender = 'user'` 편지일 때만 덮어쓴다.
-5. **Day 0과 휴면**: 누락된 `initial_world_state`를 멱등 시딩한다. [최초 로그인·휴면·복귀 규칙](../heyagent-world.md#advance)을 적용하고 활동 시각과 스케줄러 상태, 캐릭터 16행을 한 트랜잭션에서 갱신한다. 수동 정지는 유지한다. 마이그레이션은 `pg_advisory_lock` 아래 순방향으로 적용한다.
+5. **Day 0과 휴면**: 누락된 `initial_world_state`를 멱등 시딩한다. [최초 로그인·휴면·복귀 규칙](../heyagent-world.md#advance)을 적용하고 활동 시각과 스케줄러 상태, 캐릭터 16행을 한 트랜잭션에서 갱신한다. 수동 정지는 유지한다. 마이그레이션은 `pg_advisory_xact_lock` 아래 순방향으로 적용한다.
 
 ## 작성·배달 시각 공식과 작업 상태 전이 <a id="delivery-pipeline"></a>
 
@@ -81,7 +85,7 @@ OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용
 ```text
 사용자 편지 전송
   ├─ 최초 읽음 전 queued 작업 있고(now < scheduled_write_at) 미처리 편지가 없으며 합산 <= 6,000자 AND 사진 <= 4장 ──► 기존 queued 작업에 합산
-  └─ 그 외 ──► 미완료 작업 없으면 reply_jobs(queued, scheduled_write_at, deliver_at) 생성, 있으면 reply_job_id=NULL로 대기
+  └─ 그 외 ──► 미완료 작업 없으면 reply_jobs(queued, scheduled_write_at, deliver_at) 생성, 있으면 reply_job_inputs에 배정하지 않고 대기
                               │  (now >= scheduled_write_at, lease_generation += 1)
                               ▼
                           generating  ◄── 작성 시각 확정 → 공용 관람 정산·스냅샷 → 12K 검사 → 묶음·예약·읽음 원자적 확정 → Gemini Flex 호출
@@ -97,7 +101,7 @@ OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용
                               (대기 중인 후속 미처리 편지를 시간순으로 첫 초과 편지 직전까지 묶어 다음 queued 작업 편성)
 ```
 
-- **발신 순서 역전 금지**: `queued` 작업 추가 병합 시 이미 `reply_job_id IS NULL`인 이전 미처리 편지가 존재하면 새 편지를 기존 `queued` 작업에 끼워 넣지 않는다. `delivered`(또는 `abandoned`) 후 후속 편지를 새 `queued` 작업으로 묶을 때도 시간순(`seq ASC`)으로 누적하다가 `6,000자` 또는 `사진 4장`을 **처음 초과하는 편지에서 즉시 묶음을 닫고(`break`)**, 초과 편지와 그 이후 편지는 다음 작업으로 넘긴다(예: 사진 `2·1·2·1장` 4통 → 첫 묶음 `1·2번`, 다음 묶음 `3·4번`).
+- **발신 순서 역전 금지**: `queued` 작업 추가 병합 시 이전 사용자 편지 중 `reply_job_inputs`에 행이 없는 편지가 존재하면 새 편지를 기존 `queued` 작업에 끼워 넣지 않는다. `delivered`(또는 `abandoned`) 후 후속 편지를 새 `queued` 작업으로 묶을 때도 시간순(`seq ASC`)으로 누적하다가 `6,000자` 또는 `사진 4장`을 **처음 초과하는 편지에서 즉시 묶음을 닫고(`break`)**, 초과 편지와 그 이후 편지는 다음 작업으로 넘긴다(예: 사진 `2·1·2·1장` 4통 → 첫 묶음 `1·2번`, 다음 묶음 `3·4번`).
 - **최초 읽음과 묶음 고정**: 모든 워커 쓰기는 같은 트랜잭션에서 `reply_jobs`를 잠그고 `status='generating'`과 점유 세대를 확인한다. 최초 호출 직전 [12K 검사](persona-and-memory.md#context-and-prompt)로 선택한 앞부분만 남기고 나머지 편지 연결을 해제한다. 입력 ID 확정, 사진 수에 따른 비용 예약, 확정 편지에만 `read_at = actual_written_at` 기록을 함께 커밋한다. 예약 불가 시 묶음 변경과 읽음 기록 없이 보류한다. 호출 후 오류나 점유 만료에도 최초 읽음은 유지한다. 한 번 읽은 묶음은 병합·분할하지 않고 재시도 때마다 새 예산을 예약한다. 선택 입력을 모두 줄여도 한도를 초과하면 읽음 유지 상태로 `failed_hold`에 둔다.
 - **공용 추천의 확정**: [추천 계약](persona-and-memory.md#catalog-recommendations)에 따라 캐릭터 행, 답장 작업 순서로 잠그고 세대를 검증한다. 작성 성공 시 초안 저장·`scheduled` 전이와 공용 추천을 한 번에 커밋한다. 배달 시에는 추천을 재처리하지 않는다.
 - **답장 전 선행 `catchup_once`의 일시정지·예산 존중**: `pending_catchup = true`인 캐릭터에 편지가 도착해 `reply_worker`가 진입할 때, 선행 `catchup_once`는 해당 캐릭터가 `status != 'paused'`·`status != 'retrying'`이고 월드 틱 예산 예약이 가능할 때만 최대 1회 시도한다. 수동 `paused`·예산 보호·백오프 대기 중이거나 1회 시도가 실패·락 경합하면 직전 확정 `persona_world_state`로 답장 생성을 계속 진행해 답장 교착을 막고, 남은 틱 재시도·이월은 `world_tick_worker`가 담당한다.

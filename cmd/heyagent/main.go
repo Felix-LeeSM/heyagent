@@ -11,12 +11,31 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Felix-LeeSM/heyagent/internal/db"
 	"github.com/Felix-LeeSM/heyagent/web"
 )
 
 var revision = "dev"
 
+func migrate() bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	pool, err := db.Open(ctx, os.Getenv("HEYAGENT_DATABASE_URL"))
+	if err != nil {
+		return false
+	}
+	defer pool.Close()
+	return db.Migrate(ctx, pool) == nil
+}
+
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "migrate" {
+		if len(os.Args) != 2 || !migrate() {
+			slog.Error("database migration failed")
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 2 && os.Args[1] == "--check-runtime" {
 		roots, err := x509.SystemCertPool()
 		if err != nil || roots.Equal(x509.NewCertPool()) {
