@@ -6,6 +6,8 @@ import ComposeSheet from '#lib/components/ComposeSheet.svelte';
 import Notebook from '#lib/components/Notebook.svelte';
 import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
+import { shouldPersistDraft } from '#lib/domain/drafts.ts';
+import { readDraft } from '#lib/drafts.ts';
 import { formatLocalTime } from '#lib/penpal.ts';
 import { api } from '#lib/session.ts';
 import { motionDuration } from '#lib/ui/motion.ts';
@@ -27,36 +29,45 @@ interface Props {
 	id: string;
 	name: string;
 	zone: string;
+	accountId?: number;
 	city?: string;
 	distance?: number;
 	pace?: string;
 	language?: string;
 	close: () => void;
 	onOpenProfile?: () => void;
+	onDraftChange?: () => void;
 }
 
 let {
 	id,
 	name,
 	zone,
+	accountId = 0,
 	city = '',
 	distance = 0,
 	pace = '',
 	language = '',
 	close,
-	onOpenProfile
+	onOpenProfile,
+	onDraftChange
 }: Props = $props();
 
 let thread = $state<ThreadData>();
 let selectedNote = $state<string>();
 let viewing = $state('');
 let writing = $state(false);
+let hasDraft = $state(false);
 let error = $state('');
 let infoOpen = $state(false);
 let infoBtn = $state<HTMLButtonElement>();
 let popoverCard = $state<HTMLDivElement>();
 let there = $state(false);
 let version = 0;
+
+$effect(() => {
+	hasDraft = Boolean(readDraft(accountId, id));
+});
 
 function presentPopover(el: HTMLDivElement): () => void {
 	const stopFollowing = followFrame(el);
@@ -359,6 +370,11 @@ onDestroy(() => {
 	</div>
 
 	<div class="shrink-0 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]">
+		{#if hasDraft}
+			<p class="mb-1.5 text-center text-micro font-semibold text-accent">
+				작성 중이던 초안이 저장되어 있어요
+			</p>
+		{/if}
 		<button
 			type="button"
 			class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-tile bg-accent px-4 text-sm font-bold text-on-accent transition-colors hover:bg-accent-hover"
@@ -377,8 +393,13 @@ onDestroy(() => {
 	open={writing}
 	{id}
 	{name}
+	{accountId}
 	subtitle={metaLine}
 	{language}
+	onDraftChange={(next) => {
+		hasDraft = shouldPersistDraft(next);
+		onDraftChange?.();
+	}}
 	onClose={() => {
 		writing = false;
 	}}

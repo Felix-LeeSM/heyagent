@@ -26,6 +26,8 @@ import Thread from '#lib/components/Thread.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
 import ToastLayer from '#lib/components/ui/ToastLayer.svelte';
 import WorldView from '#lib/components/WorldView.svelte';
+import { draftPreviewLine } from '#lib/domain/drafts.ts';
+import { clearStoredDrafts, readAccountDrafts } from '#lib/drafts.ts';
 import type { Penpal } from '#lib/penpal.ts';
 import { type Account, api, passkey } from '#lib/session.ts';
 import { motionDuration, prefersReducedMotion } from '#lib/ui/motion.ts';
@@ -64,11 +66,15 @@ let alertsOpen = $state(false);
 let unreadNotices = $state(0);
 let people = $state<Penpal[]>([]);
 let threads = $state<InboxThread[]>([]);
+let drafts = $state<Record<string, string>>({});
 let myInterests = $state<string[]>([]);
 let screenArea = $state<HTMLDivElement>();
 let previousTab = $state<string | null>(null);
 
 let activeChatIds = $derived(new Set(threads.map((t) => t.personaId)));
+let draftOnlyPeople = $derived(
+	people.filter((p) => !activeChatIds.has(p.id) && Boolean(drafts[p.id]))
+);
 let unreadThreads = $derived(threads.filter((t) => t.unread > 0).length);
 let isOperatorView = $derived(
 	Boolean(
@@ -180,11 +186,16 @@ async function loadMyInterests(): Promise<void> {
 	}
 }
 
+function refreshDrafts(): void {
+	drafts = account ? readAccountDrafts(account.id) : {};
+}
+
 async function load(): Promise<void> {
 	try {
 		const [list, mail] = await Promise.all([api<Penpal[]>('people'), api<InboxThread[]>('inbox')]);
 		people = list ?? [];
 		threads = mail ?? [];
+		refreshDrafts();
 		void loadAlertsCount();
 		void loadMyInterests();
 	} catch {
@@ -259,6 +270,8 @@ async function login(): Promise<void> {
 async function logout(): Promise<void> {
 	try {
 		await api('auth/logout', 'POST');
+		clearStoredDrafts(account?.id);
+		drafts = {};
 		location.replace('/');
 	} catch {
 		error = '로그아웃을 완료하지 못했어요.';
@@ -536,15 +549,18 @@ function openThreadById(personaId: string): void {
 					id={current.id}
 					name={current.name}
 					zone={current.zone}
+					accountId={account.id}
 					city={current.city}
 					distance={current.distance}
 					pace={current.pace}
 					language={current.language}
+					onDraftChange={refreshDrafts}
 					onOpenProfile={() => {
 						selected = current;
 					}}
 					close={() => {
 						current = undefined;
+						refreshDrafts();
 						void load();
 					}}
 				/>
@@ -617,7 +633,7 @@ function openThreadById(personaId: string): void {
 							<span class="text-micro font-semibold text-ink-3 tnum">펜팔 {threads.length}명</span>
 						</div>
 
-						{#if !threads.length}
+						{#if !threads.length && !draftOnlyPeople.length}
 							<div class="rounded-panel border border-hairline bg-card px-5 py-12 text-center">
 								<span class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-accent-soft text-accent" aria-hidden="true">
 									<Mail size={26} strokeWidth={1.9} />
@@ -639,8 +655,43 @@ function openThreadById(personaId: string): void {
 							</div>
 						{:else}
 							<section class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3" aria-label="편지 목록">
+								{#each draftOnlyPeople as person (person.id)}
+									{@const draftPreview = draftPreviewLine(drafts[person.id] ?? '')}
+									{@const draftCityTime = [languageName(person.language), person.city, localClock(person.zone)]
+										.filter(Boolean)
+										.join(' · ')}
+									<button
+										type="button"
+										class="grid min-w-0 cursor-pointer grid-cols-[minmax(0,1fr)] overflow-hidden rounded-panel border border-dashed border-accent/40 bg-card text-left transition-colors hover:bg-accent-soft"
+										onclick={() => {
+											current = person;
+										}}
+									>
+										<span class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3">
+											<span class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5">
+												<Photo
+													photo={{ src: `/api/avatars/${person.id}` }}
+													fallback={person.name}
+													alt=""
+													class="row-span-2 size-11 rounded-full border border-hairline"
+												/>
+												<span class="truncate text-base font-bold text-ink-1" title={person.name}>{person.name}</span>
+												<span class="col-span-2 col-start-2 row-start-2 truncate text-xs text-ink-2">
+													{draftCityTime || '펜팔'}
+												</span>
+												<span class="col-start-3 row-start-1 flex shrink-0 items-center gap-1 text-xs font-bold text-accent">
+													<span class="rounded-full bg-accent-soft px-2 py-0.5 text-micro leading-none">작성 중</span>
+												</span>
+											</span>
+											<span class="pp-letter-font truncate text-body text-ink-2" title={draftPreview}>
+												{draftPreview}
+											</span>
+										</span>
+									</button>
+								{/each}
 								{#each threads as thread (thread.personaId)}
 									{@const isUnread = thread.unread > 0}
+									{@const hasDraft = Boolean(drafts[thread.personaId])}
 									{@const isWaiting = thread.state === 'sending' || thread.state === 'scheduled'}
 									{@const isDelayed = thread.state === 'delayed'}
 									{@const cityTime = [languageName(thread.language), thread.city, localClock(thread.zone)]
@@ -701,6 +752,9 @@ function openThreadById(personaId: string): void {
 													{/if}
 												</span>
 												<span class="pp-route-dots min-w-4 flex-1" aria-hidden="true"></span>
+												{#if hasDraft}
+													<span class="rounded-full bg-accent-soft px-1.5 py-0.5 font-bold text-accent">초안 저장됨</span>
+												{/if}
 												<span class="min-w-0 [overflow-wrap:anywhere]">{arrivalLabel(thread)}</span>
 											</span>
 										</span>
