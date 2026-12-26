@@ -1,14 +1,14 @@
 ---
 type: Plan
 title: heyagent 마일스톤과 검증 기준
-description: M0 대표 6인 실험부터 M1 기반 전환, M2 인증·예산, M3 왕복·16인 확장·UI 전환, M4 운영·배포까지 PR 단위 작업과 verify 명령.
+description: M0 대표 6인 실험부터 M1 기반 전환, M2 인증·예산, M3 왕복·16인 확장·UI 전환, M4 운영·배포, M5 시안 정합성·리뷰 게이트 복구까지 PR 단위 작업과 verify 명령.
 tags: [plan, heyagent, milestones, verification]
 status: draft
 ---
 
 # 마일스톤과 검증 기준 <a id="milestones"></a>
 
-`M0`은 로컬 시안 실험 단계이고, `M1~M4`는 GitHub 마일스톤과 1:1로 대응하는 프로덕션 구현 단계다. 각 항목은 원칙적으로 PR 1개(변경 10파일·500줄 이내, 초기 스캐폴드·시안 자산 승격·16인 YAML 시트 일괄 추가처럼 불가피한 경우 PR 본문에 `Size exception:` 명시)로 쪼개며, 모든 PR은 서브에이전트 리뷰 게이트와 아래 `verify` 명령을 통과해야 머지한다.
+`M0`은 로컬 시안 실험 단계이고, `M1~M5`는 GitHub 마일스톤과 1:1로 대응하는 프로덕션 구현 단계다. 각 항목은 원칙적으로 PR 1개(변경 10파일·500줄 이내, 초기 스캐폴드·시안 자산 승격·16인 YAML 시트 일괄 추가처럼 불가피한 경우 PR 본문에 `Size exception:` 명시)로 쪼개며, 모든 PR은 서브에이전트 리뷰 게이트와 아래 `verify` 명령을 통과해야 머지한다.
 
 ## M0. 대표 6인 월드·단일 호출 프롬프트 실험 (로컬 검증) <a id="m0"></a>
 
@@ -40,3 +40,14 @@ status: draft
 
 1. 표현 노트 상세 시트 저장·보관함 화면, 내 프로필·수정 화면(어학 숙련도 3단계·관심사 편집), 알림함 화면, OCI Object Storage(`heyagent-photos`) 기반 3종 권한 사진 프록시(`GET /api/photos/{id}?size=thumb|full`, `ETag`/`304`), **Admin 관측·감사·수동 제어 화면**([Admin 설계](architecture.md#admin-observability): 예산·목적/유저별 비용, 사유·관여 유저·캐릭터 필터 LLM 호출 감사 로그, 14일 휴면 카운트다운·향후 7일 틱 타임라인·16인 진행률/밀도 분포 스트립·공용 에피소드 보드, 초대·복구 코드 발급/예산 변경/`failed_hold` 재시도·포기/월드 틱 수동 실행·일시정지 4종 제어와 `world_tick_manual` 감사 표시; 편지·기억 본문·사용자 첨부 사진 미포함)을 연결하고 전체 UI 게이트를 검증한다 → verify: `bash scripts/ci/all.sh` 및 Playwright 360px(200자 무공백 오버플로 0)·320px(글자 크기 150% 레이아웃 유지) 테스트 통과
 2. 비공개 운영 PR로 공유 PostgreSQL 17의 전용 논리 DB·역할, 서비스 간 교차 접속 거부와 제한된 네트워크 정책, 사진 동기화, 공유 Traefik과 Alloy 연동을 확인한다. HTTPS 상태와 Grafana 로그에서 카나리 문자열 누출 0건을 검증한다.
+
+## M5. 시안 정합성 복구·와이드 운영/월드 분리·시각 리뷰 게이트 규격화 <a id="m5"></a>
+
+`M1~M4` 기능 구현 완료 판정 이후 원본 시안(`/prototype/penpal`, `/prototype/penpal/world`)과 대조해 확인된 CSS 레이어 결함, UI·애니메이션 누락, 512px 폭 운영 화면 과밀, 이슈 분해 및 독립 리뷰 게이트 공백을 복구한다.
+
+1. 마일스톤·이슈 분해 규격화(`docs/architecture/agent-workflow.md#milestone-and-issue-decomposition`), 워크트리 시안 자동 복사(`scripts/worktree.sh`), CSS `@layer base`/`@layer components` 복구 및 비계층 리셋 차단(`scripts/ci/tailwind.sh`), `web/` 변경 PR의 `UI Verification:` 리뷰 게이트(`scripts/ci/review_gate.py`, `.agents/skills/pr-review/SKILL.md`), CI 브라우저 실행(`scripts/ci/browser.sh`, `scripts/ci/passkey-smoke.sh`) 연결 → verify: `scripts/ci/all.sh && scripts/ci/passkey-smoke.sh`
+2. 공통 모바일 폰 프레임 셸, 290ms 슬라이드 하단 내비게이션, 방향성 탭 전환, 전역 `ToastLayer` 토스트, 캐릭터별 이니셜·톤 아바타 폴백, 랜딩·로그인·엽서형 우편함·독립 알림함 복원 및 `GET /api/inbox`·`PUT /api/notifications/read-all` 확장 → verify: `go test -race ./internal/httpapi/... && scripts/ci/web.sh && scripts/ci/browser.sh`
+3. 인물 중심 펜팔 찾기(`P1`/`P2`), 다중 성향 슬라이드 시트, 독립 상대 프로필 화면 복원 및 `GET /api/people` 공개 시트 필드 확장 → verify: `go test -race ./internal/httpapi/... && scripts/ci/web.sh && scripts/ci/browser.sh`
+4. 편지함 `.pp-letter-font` 고딕 타이포, `BottomSheet.svelte` 기반 편지 작성·표현 노트 슬라이드 시트, 원문 문맥 포함 표현 노트 보관함, 시안 기반 내 프로필/수정 화면 복원 및 `GET /api/notes` 확장 → verify: `go test -race ./internal/httpapi/... && scripts/ci/web.sh && scripts/ci/browser.sh && scripts/ci/passkey-smoke.sh`
+5. 데스크톱 와이드(`max-w-6xl`) 운영 대시보드(`/admin`)와 독립 월드 모델 화면(`/admin/world`, `펜팔들의 하루`) 분리, 실효 가동 상태 배너, 16인×7일 타임라인·사건 밀도 보드, `workerEnabled`·`daily_anchors`·공용 `events` API 확장 및 정적 HTML 라우팅(`web/embed.go`) → verify: `go test -race ./internal/httpapi/... && go test -race -tags release ./web ./cmd/heyagent && scripts/ci/all.sh && scripts/ci/passkey-smoke.sh`
+6. 계산 스타일·애니메이션·`prefers-reduced-motion`·아바타 `404` 폴백·1280px 와이드 Admin/월드 가독성 E2E 회귀 검증 완성 및 `prototype/index.html` 재생성 → verify: `scripts/ci/all.sh && scripts/ci/passkey-smoke.sh`

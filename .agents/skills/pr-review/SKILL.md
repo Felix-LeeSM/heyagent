@@ -46,7 +46,22 @@ Check these in order:
    have a test that fails without the change. Against
    `docs/architecture/testing.md#contract-only`, flag a test that would fail
    on a contract-preserving refactor or pass on a contract break.
-10. Regression risk: missing tests, unsafe defaults, or operational ambiguity.
+10. UI and prototype parity (when any file under `web/` changes):
+   - Compare rendered layout, card density, and typography (`.pp-serif` vs
+     `.pp-letter-font`) against `web/src/routes/prototype/penpal/` and the
+     linked issue's baseline; flag unapproved reductions or missing screens.
+   - Verify CSS cascade safety: element resets live in `@layer base` and
+     reusable classes live in `@layer components` so Tailwind utilities such as
+     `mt-*`, `mb-*`, and `font-semibold` actually apply in `getComputedStyle`.
+   - Verify enter/exit motion on overlays, bottom sheets, bottom navigation,
+     toasts, and tab transitions, honoring `prefers-reduced-motion: reduce`.
+   - Verify distinct fallback rendering when avatar or photo requests return
+     `404`, plus clear empty and error states.
+   - Verify both mobile (`320px/150%`, `360px`) overflow safety and desktop
+     (`1280px`) usability—especially wide dashboard/world layouts and an
+     unambiguous effective runtime status banner when calls are paused or
+     workers are disabled.
+11. Regression risk: missing tests, unsafe defaults, or operational ambiguity.
 
 ## Output
 
@@ -57,6 +72,8 @@ Return a concise review with this shape:
 
 Decision: approve | changes-requested
 Head: <exact PR head SHA reviewed>
+
+UI Verification: <required when web/ changes: prototype comparison, computed styles, motion, 404 fallback, mobile/desktop viewports>
 
 Findings:
 - severity: path#symbol - concrete issue

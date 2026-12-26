@@ -81,6 +81,20 @@ def validate(pr, sha, files, comments, events, reviews):
     times = [e["created_at"] for e in events if e["event"] == "labeled"
              and e["label"]["name"] == "review:approved"]
     require(times and max(times) > last["updated_at"], "reapply review:approved after the review")
+    web_changed = any(
+        (f["filename"] or "").startswith("web/") or (f.get("previous_filename") or "").startswith("web/")
+        for f in files
+    )
+    if web_changed:
+        ui_lines = [line for line in lines[3:] if re.match(r"(?i)^UI Verification:", line)]
+        if len(ui_lines) != 1:
+            errors.append("require exactly one UI Verification line for web/ changes")
+        else:
+            value = re.sub(r"(?i)^UI Verification:[ \t]*", "", ui_lines[0]).strip()
+            require(
+                value.lower() not in ("", "none", "n/a", "없음", "-"),
+                "missing UI Verification summary for web/ changes",
+            )
     return errors
 
 

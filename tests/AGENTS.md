@@ -28,8 +28,7 @@ tests stay beside the components under `web/src/`.
   `HEYAGENT_PREVIEW_DIR` rather than serving the copy yourself with
   `python3 -m http.server`: its listen queue of 5 resets connections when
   several browsers load at once, and pages then render without CSS.
-- Keep Playwright browser binaries optional in CI (`scripts/ci/all.sh`) until a
-  dedicated browser CI job is added; do not commit screenshot artifacts here.
+- Keep Playwright browser binaries available in CI (`scripts/ci/browser.sh` runs inside `scripts/ci/all.sh`); do not commit screenshot artifacts here.
 
 - `scripts/ci/passkey-smoke.sh` starts a temporary PostgreSQL 17 database and loopback app for `tests/passkey_smoke.py`. Run after the web build with Playwright Chromium installed and localhost ports 8080 and 5173 free. Use only synthetic identities.
 - `tests/mail_dialogs.py` runs inside `scripts/ci/passkey-smoke.sh` against the local build and synthetic browser responses. Verify thumbnail expansion, note focus return, read receipts and draft preservation on send failure at both mobile viewport sizes.

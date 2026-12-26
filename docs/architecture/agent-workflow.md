@@ -25,7 +25,7 @@ adapted from Flick (`Felix-LeeSM/flick-drop`, `docs/architecture/agent-workflow.
 ```text
 user request
   -> inspect current repository and GitHub state
-  -> find or create the milestone (M1-M4 in docs/plans/heyagent.md)
+  -> find or create the milestone (M1-M5 in docs/plans/heyagent.md)
   -> find or create the issue
   -> define acceptance criteria
   -> create a linked worktree from origin/main
@@ -50,6 +50,32 @@ GitHub milestones mirror `docs/plans/heyagent.md#milestones`.
 An issue is the default unit of work: small enough for one PR, with goal, scope,
 acceptance criteria, affected areas, required reading, test plan, and out of
 scope (`.github/ISSUE_TEMPLATE/task.yml`).
+
+## Milestone and Issue Decomposition <a id="milestone-and-issue-decomposition"></a>
+
+When turning a plan document (`docs/plans/*.md`) or a prototype
+(`web/src/routes/prototype/penpal/`) into a milestone and issues, keep every
+visual and interaction contract explicit inside the issue body so requirements
+cannot evaporate during splitting:
+
+1. **Prototype and plan baseline**: Link the exact reference files and
+   `path#anchor` entries, and list both the elements to **keep** (layout, card
+   density, typography such as `.pp-serif`/`.pp-letter-font`, icons, charts) and
+   the elements to **remove** by product decision (for example,
+   `docs/plans/heyagent/goals-and-scope.md#ui-cleanup`).
+2. **Viewport contract**: State exact layout expectations for `320px` at 150%
+   text size, `360px` at 100% text size, and desktop `1280px` (centered phone
+   frame for user screens versus wide `max-w-6xl` dashboard for operator and
+   world screens).
+3. **Motion, feedback, and fallback contract**: Specify enter/exit transitions
+   (honoring `prefers-reduced-motion: reduce`), toast feedback triggers, empty
+   and error states, and distinct fallbacks when avatar or photo requests return
+   `404`.
+4. **Backend DTO contract**: List the public API fields required to render the
+   screen without mock placeholders, and confirm private data exclusions.
+5. **Browser and computed-style checks**: Name the checks that fail before the
+   change (`scripts/ci/browser.sh`, `scripts/ci/passkey-smoke.sh`, and
+   `getComputedStyle` margin/font assertions when styling changes).
 
 ## Branches
 
@@ -98,15 +124,20 @@ Path to label mapping:
 Run `git worktree list` before starting work. From any checkout, run
 `scripts/worktree.sh chore/44-review-gate` with the actual issue branch.
 The helper validates an open milestone issue, fetches main and creates a
-sibling directory under `heyagent-worktrees/`. Use a separate linked
-worktree for each issue, including docs and CI work. Run checks in that
-directory. Never stash, reset or copy another worktree's changes into a PR.
-Push only the topic branch and open a PR against main.
+sibling directory under `heyagent-worktrees/`. When the local ignored
+prototype (`web/src/routes/prototype/penpal`) exists in the primary checkout,
+the helper copies it into the new worktree so both the implementer and the
+independent reviewer can compare against the original design without tracking
+prototype assets in Git. Use a separate linked worktree for each issue,
+including docs and CI work. Run checks in that directory. Never stash, reset
+or copy another worktree's changes into a PR. Push only the topic branch and
+open a PR against main.
 
 After merge, from a different checkout, verify the PR is merged, its head
-matches the worktree commit and `git status --short` is empty. Check for
-ignored local assets before `git worktree remove <path>`. Keep the worktree
-if any work remains. Never force removal.
+matches the worktree commit and `git status --short` is empty. Remove the
+gitignored local prototype copy (`rm -rf <worktree>/web/src/routes/prototype`)
+and check for other ignored local assets before `git worktree remove <path>`.
+Keep the worktree if any work remains. Never force removal.
 
 ## Review Gate <a id="review-gate"></a>
 
@@ -118,8 +149,12 @@ if any work remains. Never force removal.
    record `review:changes-requested`, fix, verify and request a fresh review.
 3. A maintainer records the independent verdict in a new PR comment. Its
    first three nonempty lines must be `## heyagent Subagent Review`,
-   `Decision: approve` and `Head: <full current PR SHA>`. Include findings,
-   test evidence and residual risk. A later trusted review supersedes it.
+   `Decision: approve` and `Head: <full current PR SHA>`. When the PR changes
+   any file under `web/`, the comment must also contain a non-empty
+   `UI Verification: <summary>` line covering prototype comparison, CSS
+   layer/computed-style checks, motion, fallbacks, and viewport verification.
+   Include findings, test evidence and residual risk. A later trusted review
+   supersedes it.
 4. Mark ready after approval. Remove all review labels, then set only
    `review:approved` strictly after the comment timestamp (wait one second).
    After a new commit or edited review, repeat review and label application.

@@ -22,8 +22,9 @@ styles may only pass CSS custom properties; files listed in
 `scripts/ci/tailwind-allowlist.txt` are not migrated yet and the list may only
 shrink),
 `scripts/ci/go.sh` (golangci-lint fmt and run with `.golangci.yml`, then
-`go test -race ./...`), `scripts/ci/web.sh` (`web/` check, lint, test, build), and
-`scripts/ci/release.sh` (actionlint, Kustomize validation, embedded web tests and tag checks).
+`go test -race ./...`), `scripts/ci/web.sh` (`web/` check, lint, test, build),
+`scripts/ci/browser.sh` (Playwright layout and computed-style checks over `web/build` and `prototype/index.html`),
+and `scripts/ci/release.sh` (actionlint, Kustomize validation, embedded web tests and tag checks).
 
 `scripts/image.sh` builds the ARM64 image. `scripts/check-release.sh`,
 and `scripts/publish.sh` implement `docs/plans/heyagent/ci-cd.md#permissions`.
