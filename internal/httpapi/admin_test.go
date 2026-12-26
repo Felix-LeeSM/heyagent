@@ -11,6 +11,7 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/auth"
 	"github.com/Felix-LeeSM/heyagent/internal/auth/store"
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
+	"github.com/Felix-LeeSM/heyagent/internal/persona"
 )
 
 func TestAuditScope(t *testing.T) {
@@ -19,15 +20,33 @@ func TestAuditScope(t *testing.T) {
 	if _, err := p.Exec(ctx, `INSERT INTO users(id,is_admin) VALUES(1,false),(2,true);
 INSERT INTO user_profiles(user_id,display_name,handle,bio,japanese_level,english_level) VALUES(1,'test','test','SECRET',1,1);
 INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a');
+INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,delivered_at) VALUES(1,1,1,'user','[["SECRET"]]','SECRET',now(),now());
 INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at,draft_payload) VALUES(1,1,now(),now(),'"SECRET"');
-INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',current_date,now());
+INSERT INTO persona_world_state(persona_id,local_date,daily_anchors,next_tick_at) VALUES('a',current_date,'{"meal_note":"카레","commute_note":"자전거","small_detail":"노을"}',now()),('b',current_date,'[]',now());
+INSERT INTO persona_events(persona_id,occurred_at,kind,work_id,reaction_id,prompted_by_recommendation) VALUES('a',now(),'watched','work-1','SECRET_REACTION',true);
 INSERT INTO ai_budget_ledger(purpose,trigger_reason,trigger_meta,persona_id,ref_id,attempt_no,model,tier,reserved_micros)
 VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','flex',12)`); err != nil {
 		t.Fatal(err)
 	}
-	mux := http.NewServeMux()
+	var roster [16]persona.Sheet
+	roster[0] = persona.Sheet{
+		PersonaID: "a",
+		Profile: persona.Profile{
+			DisplayName:     persona.NaturalText{Text: "はるか"},
+			CurrentCity:     persona.NaturalText{Text: "도쿄"},
+			Country:         persona.NaturalText{Text: "일본"},
+			PrimaryLanguage: "ja",
+			TimeZone:        "Asia/Tokyo",
+		},
+		Base: persona.Biography{
+			EducationAndWork: persona.NaturalText{Text: "사진 현상소"},
+		},
+	}
 	a := API{Accounts: store.Store{Pool: p}}
-	a.RegisterAudit(mux, map[string]string{"a": "ja"})
+	mux := http.NewServeMux()
+	a.RegisterAudit(mux, roster, false)
+	muxEnabled := http.NewServeMux()
+	a.RegisterAudit(muxEnabled, roster, true)
 	for _, id := range []int{1, 2} {
 		token := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{byte(id & 255)}, 32))
 		if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,$2,now(),now()+interval '1 hour')", auth.Digest(token), id); err != nil {
@@ -38,11 +57,46 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','f
 			req.Header.Set("Cookie", sessionCookie+"="+token)
 			res := httptest.NewRecorder()
 			mux.ServeHTTP(res, req)
-			if id == 1 && res.Code != 401 || id == 2 && res.Code != 200 || strings.Contains(res.Body.String(), "SECRET") {
+			body := res.Body.String()
+			if id == 1 && res.Code != 401 || id == 2 && res.Code != 200 {
 				t.Fatal(path, res.Code)
 			}
-			if id == 2 && (path == "llm-calls") != strings.Contains(res.Body.String(), "world_tick_manual") {
+			for _, forbidden := range []string{"SECRET", "SECRET_REACTION", "prompted_by_recommendation"} {
+				if strings.Contains(body, forbidden) {
+					t.Fatalf("%s leaked %s", path, forbidden)
+				}
+			}
+			if id == 2 && (path == "llm-calls") != strings.Contains(body, "world_tick_manual") {
 				t.Fatal("reason filter")
+			}
+			if id == 2 && path == "world-status" {
+				for _, want := range []string{
+					`"workerEnabled":false`,
+					`"name":"はるか"`,
+					`"city":"도쿄"`,
+					`"country":"일본"`,
+					`"language":"ja"`,
+					`"job":"사진 현상소"`,
+					`"zone":"Asia/Tokyo"`,
+					`"meal":"카레"`,
+					`"commute":"자전거"`,
+					`"detail":"노을"`,
+					`"workId":"work-1"`,
+					`"kind":"watched"`,
+				} {
+					if !strings.Contains(body, want) {
+						t.Fatalf("world-status missing %s in %s", want, body)
+					}
+				}
+			}
+		}
+		if id == 2 {
+			req := httptest.NewRequestWithContext(ctx, "GET", "/api/admin/world-status", nil)
+			req.Header.Set("Cookie", sessionCookie+"="+token)
+			res := httptest.NewRecorder()
+			muxEnabled.ServeHTTP(res, req)
+			if res.Code != 200 || !strings.Contains(res.Body.String(), `"workerEnabled":true`) {
+				t.Fatalf("workerEnabled=true missing: %d %s", res.Code, res.Body.String())
 			}
 		}
 	}

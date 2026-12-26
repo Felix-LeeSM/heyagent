@@ -25,6 +25,7 @@ import Profile from '#lib/components/Profile.svelte';
 import Thread from '#lib/components/Thread.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
 import ToastLayer from '#lib/components/ui/ToastLayer.svelte';
+import WorldView from '#lib/components/WorldView.svelte';
 import type { Penpal } from '#lib/penpal.ts';
 import { type Account, api, passkey } from '#lib/session.ts';
 import { motionDuration, prefersReducedMotion } from '#lib/ui/motion.ts';
@@ -69,8 +70,17 @@ let previousTab = $state<string | null>(null);
 
 let activeChatIds = $derived(new Set(threads.map((t) => t.personaId)));
 let unreadThreads = $derived(threads.filter((t) => t.unread > 0).length);
+let isOperatorView = $derived(
+	Boolean(
+		account?.admin &&
+			!current &&
+			!selected &&
+			!alertsOpen &&
+			(tab === '운영 현황' || tab === '펜팔들의 하루')
+	)
+);
 let showBottomNav = $derived(
-	Boolean(account && !current && !selected && !alertsOpen && tab !== '운영 현황')
+	Boolean(account && !current && !selected && !alertsOpen && !isOperatorView)
 );
 
 const primary =
@@ -294,6 +304,48 @@ function openThreadById(personaId: string): void {
 }
 </script>
 
+{#if isOperatorView}
+	<div class="min-h-dvh bg-canvas [overflow-wrap:anywhere] [word-break:keep-all]" data-tone="T1">
+		{#if toast.text}
+			<ToastLayer raiseKey={toast.seq}>
+				<div class="flex justify-center px-4 pt-[calc(12px+env(safe-area-inset-top))]">
+					<div
+						role="status"
+						aria-live="polite"
+						class="pointer-events-auto rounded-full bg-toast-card-bg px-4 py-2 text-caption font-semibold text-toast-card-ink shadow-toast"
+						in:fly={{ y: -12, duration: motionDuration(180), opacity: 0 }}
+						out:fly={{ y: -12, duration: motionDuration(150), opacity: 0 }}
+					>
+						{toast.text}
+					</div>
+				</div>
+			</ToastLayer>
+		{/if}
+		{#if tab === '펜팔들의 하루'}
+			<WorldView
+				onBack={() => {
+					tab = '우편함';
+					void load();
+				}}
+				onNavigate={(view) => {
+					tab = view === 'world' ? '펜팔들의 하루' : '운영 현황';
+				}}
+				onLogout={logout}
+			/>
+		{:else}
+			<Admin
+				onBack={() => {
+					tab = '우편함';
+					void load();
+				}}
+				onNavigate={(view) => {
+					tab = view === 'world' ? '펜팔들의 하루' : '운영 현황';
+				}}
+				onLogout={logout}
+			/>
+		{/if}
+	</div>
+{:else}
 <div class="desk-stage bg-canvas [overflow-wrap:anywhere] [word-break:keep-all]" data-tone="T1">
 	<div class="phone-frame" data-modal-frame>
 		<div class="app-shell" data-modal-area>
@@ -552,10 +604,13 @@ function openThreadById(personaId: string): void {
 								alertsOpen = false;
 								tab = '운영 현황';
 							}}
+							onOpenWorld={() => {
+								current = undefined;
+								alertsOpen = false;
+								tab = '펜팔들의 하루';
+							}}
 							onLogout={logout}
 						/>
-					{:else if account.admin && tab === '운영 현황' && !current}
-						<Admin />
 					{:else if tab === '우편함'}
 						<div class="mb-3 flex items-center justify-between gap-2">
 							<h2 class="text-lg font-bold tracking-tight text-ink-1">우편함</h2>
@@ -671,3 +726,4 @@ function openThreadById(personaId: string): void {
 		</div>
 	</div>
 </div>
+{/if}

@@ -80,7 +80,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	for _, s := range sheets {
 		languages[s.PersonaID] = s.Profile.PrimaryLanguage
 	}
-	api.RegisterAudit(mux, languages)
+	api.RegisterAudit(mux, sheets, os.Getenv("HEYAGENT_PAID_FLEX") == "1")
 	api.RegisterAlerts(mux)
 	api.RegisterNotes(mux, languages)
 	httpapi.Media{API: api, Avatars: avatars, Get: worker.Get}.Register(mux)

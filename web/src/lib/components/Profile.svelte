@@ -1,5 +1,14 @@
 <script lang="ts">
-import { Bell, Bookmark, ChevronRight, LogOut, Pencil, ShieldCheck, X } from '@lucide/svelte';
+import {
+	Bell,
+	Bookmark,
+	ChevronRight,
+	Globe2,
+	LogOut,
+	Pencil,
+	ShieldCheck,
+	X
+} from '@lucide/svelte';
 import { onMount } from 'svelte';
 import { api } from '#lib/session.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
@@ -13,6 +22,7 @@ interface Props {
 	onOpenAlerts?: () => void;
 	onOpenNotes?: () => void;
 	onOpenAdmin?: () => void;
+	onOpenWorld?: () => void;
 	onLogout?: () => void;
 }
 
@@ -22,6 +32,7 @@ let {
 	onOpenAlerts,
 	onOpenNotes,
 	onOpenAdmin,
+	onOpenWorld,
 	onLogout
 }: Props = $props();
 
@@ -240,6 +251,25 @@ async function save(event: SubmitEvent): Promise<void> {
 					<span class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-ink-1">
 						<ShieldCheck size={16} strokeWidth={2} class="shrink-0 text-ink-2" aria-hidden="true" />
 						<span class="truncate">운영 현황</span>
+					</span>
+					<span class="flex shrink-0 items-center gap-1.5">
+						<span class="rounded-full bg-tile px-2 py-0.5 text-micro font-bold text-ink-2">
+							운영자 전용
+						</span>
+						<ChevronRight size={16} strokeWidth={2} class="text-ink-3" aria-hidden="true" />
+					</span>
+				</button>
+			{/if}
+
+			{#if admin && onOpenWorld}
+				<button
+					type="button"
+					class="flex min-h-12 w-full cursor-pointer items-center justify-between gap-3 border-t border-hairline px-3.5 py-2.5 text-left transition-colors hover:bg-tile"
+					onclick={onOpenWorld}
+				>
+					<span class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-ink-1">
+						<Globe2 size={16} strokeWidth={2} class="shrink-0 text-ink-2" aria-hidden="true" />
+						<span class="truncate">펜팔들의 하루</span>
 					</span>
 					<span class="flex shrink-0 items-center gap-1.5">
 						<span class="rounded-full bg-tile px-2 py-0.5 text-micro font-bold text-ink-2">

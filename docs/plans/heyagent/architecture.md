@@ -139,26 +139,13 @@ OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용
 
 `cmd/heyagent/penpals.go#penpals`는 DB가 설정되면 16인 초기 상태와 우편함을 연결한다. 유료 프로젝트의 키, 검증된 모델 한 개와 백만 토큰당 마이크로달러 단가표가 필요하다. `HEYAGENT_PAID_FLEX=1`일 때만 생성 워커를 기동한다. `HEYAGENT_MODEL`은 `HEYAGENT_RATES_JSON`의 키이며 각 항목은 `Input`, `Output`, `Thinking`, `Cap` 정수 필드로 구성한다. `Cap`은 사고 토큰 상한이다. DB의 모델 허용 목록·예산·정지 설정도 별도로 검사한다. 정적 자산 동기화 출력은 `HEYAGENT_CATALOG_JSON`에 주입한다. 미설정 시 캐릭터 사진을 제안하지 않는다.
 
-## Admin 관측·감사·수동 제어 (`AdminView`) <a id="admin-observability"></a>
+## Admin 관측·감사·수동 제어 (`Admin` · `WorldView`) <a id="admin-observability"></a>
 
-Admin 화면과 `/api/admin/*` 엔드포인트는 **편지·노트·관계 기억 본문과 사용자 첨부 사진을 제외**한 채 아래 네 가지 관측 뷰와 최소 운영 수동 제어 4종을 제공한다(모바일 360px·320px/150%와 비색상 표지 규칙 준수).
+Admin 화면은 데스크톱 와이드 운영 대시보드(`/admin`)와 독립 월드 모델 화면(`/admin/world`, `펜팔들의 하루`)으로 분리한다. 두 화면과 `/api/admin/*` 엔드포인트는 **편지·노트·관계 기억 본문과 사용자 첨부 사진, 추천인 신원을 제외**한 채 아래 기능만 제공한다. 화면 구성, 실효 가동 상태 배너(`workerEnabled`/`paused`/예산/휴면), 16인×7일 타임라인과 `daily_anchors` 표현 규칙은 [운영 대시보드·월드 뷰 UI 설계](admin-and-world-ui.md)에서 관리한다.
 
-1. **예산·사용자별 비용 요약**: 월 예산 대비 사용액·예약액 게이지, `답장 생성(reply)` vs `공용 월드 틱(world_tick)` 호출·토큰·비용 분리 집계, 최근 7일 호출 막대 차트, 관여 사용자별 월 누적 호출·토큰·비용 요약.
-2. **LLM 호출 감사 로그 (`GET /api/admin/llm-calls`)**: `ai_budget_ledger` 기반으로 매 호출마다 `시각`, `발생 사유(trigger_reason + 요약 메타: 편지 N통·사진 N장 / 재시도 #N / 밀도 등급 / 공백 N일 요약)`, `관여 사용자(표시 이름·@handle·축약 ID, 공용 틱은 "공용 · 유저 무관" 배지)`, `대상 캐릭터`, `모델·상태·오류 코드`, `입력/출력/사고 토큰`, `정산 비용`, `지연 시간(ms)`을 표시하며 **사용자별 · 캐릭터별 · 사유별 · 상태별 필터**를 지원한다.
-3. **월드 틱 스케줄·진행 상황 시각화 (`GET /api/admin/world-status`)**:
-   - **글로벌 스케줄러 배너**: 현재 상태(`활성` / `휴면 정지 paused_idle` / `예산 보류 budget_hold`), 마지막 사용자 활동 시각 기준 **14일 휴면 진입까지 남은 일수 프로그레스 바(`D-14`)**, 가장 가까운 다음 틱 카운트다운.
-   - **향후 7일 틱 타임라인**: 일별 슬롯에 16인의 예정 `next_tick_at` 분포와 완료·예정·실행 중·재시도·오류 상태를 도트/타임라인 바(아이콘·라벨 병기)로 표시해 시간 분산과 밀림 여부를 한눈에 점검한다.
-   - **16인 캐릭터 월드 진행 보드**: 언어(`전체 / JA / EN`)·상태 필터와 함께 캐릭터별 ① 직전 틱 → 다음 틱 84시간 주기 진행률 바, ② 현재 노출 중인 한 줄 근황(`current_status`)과 진행 중 목표(`active_goal_note`), ③ 최근 4~6틱의 **변화 밀도 분포 스트립**(예: `평온 · 진전 · 평온 · 해프닝`), ④ 예정·완료 공용 관람 일정 수(`persona_schedules`·`persona_events`, 추천인 비노출)를 보여 주며, 카드를 펼치면 최근 공용 `persona_episodes` 이력을 확인한다.
-4. **답장 작업 큐 요약 및 최소 수동 운영 제어 4종**:
-   - `queued`·`generating`·`scheduled`·`budget_hold`·`failed_hold` 건수와 지연·실패 작업의 `reply_job_id`·대상 캐릭터·관여 사용자·`next_attempt_at`·`last_error_code` 표시.
-   - **수동 제어 API·UI**: ① 초대·복구 코드 발급(`POST /api/admin/invites`, `POST /api/admin/recovery-codes`), ② 월 예산·허용 모델·`ai_calls_paused` 변경(`PATCH /api/admin/settings`, 예산 상향 또는 `ai_calls_paused: true → false` 해제 시 잔여 예산이 충분하면 `budget_hold` 자동 재개), ③ `failed_hold`/`budget_hold` 작업 재시도(`POST /api/admin/reply-jobs/{id}/retry`)·포기(`POST /api/admin/reply-jobs/{id}/abandon`, 후속 미처리 편지 즉시 시간순 첫 초과 편지 직전까지 새 `queued` 편성), ④ 특정 캐릭터 월드 틱 수동 1회 실행(`world_tick_manual`, `involved_user_id=NULL`, 예산·휴면·정지·점유·백오프 준수, 공백 요약 여부는 `trigger_meta`에 기록)·일시정지 토글(`POST /api/admin/world/{persona_id}/tick`, `PATCH /api/admin/world/{persona_id}/pause`).
+1. **예산·사용자별 비용과 답장 작업 큐 (`/admin`)**: UTC 월 예산 스택 게이지, `답장 생성(reply)` vs `공용 월드 틱(world_tick)` 분리 집계, 최근 7일 호출 막대 차트, 사용자별 누적 비용, 답장 작업 상태 목록.
+2. **LLM 호출 감사 로그 (`GET /api/admin/llm-calls`)**: `ai_budget_ledger` 기반의 사유·관여 사용자·캐릭터·모델·오류 코드·토큰·비용·지연 시간과 사용자·펜팔·사유·상태 4종 필터.
+3. **월드 관측 (`GET /api/admin/world-status`, `/admin/world`)**: `workerEnabled`를 포함한 실효 가동 상태, `D-14` 휴면 게이지, 16인×7일 타임라인·사건 밀도 보드, 캐릭터별 공개 메타·장기 목표·`daily_anchors`·`persona_episodes`·공개 `persona_events`.
+4. **수동 제어 API**: ① 초대(24시간)·복구(15분) 링크 발급(`POST /api/admin/invites`, `POST /api/admin/recovery-codes`), ② 월 예산(USD)·허용 모델·`ai_calls_paused` 변경(`PATCH /api/admin/settings`), ③ 보류 답장 재시도·포기(`POST /api/admin/reply-jobs/{id}/retry`, `POST /api/admin/reply-jobs/{id}/abandon`), ④ 캐릭터 월드 틱 수동 1회 실행·일시정지 토글(`POST /api/admin/world/{persona_id}/tick`, `PATCH /api/admin/world/{persona_id}/pause`).
 
 사용자 화면의 동작은 [우편함에서 프로필까지](goals-and-scope.md#mail-screens)를 따른다.
-
-### 관리자 현황 화면
-
-관리자에게 UTC 기준 월간 비용·예약액, 사용자·목적별 합계, 최근 7일 호출과 향후 7일의 예정 틱을 제공한다. 호출 감사 필터와 공개 월드 진행 상태, 답장 작업 상태만 제공하며 개인 콘텐츠를 제외한다.
-
-### 관리자 수동 제어
-
-초대 링크는 24시간, 복구 링크는 15분 동안 유효하다. 발급 시에만 원문을 보여 주며 본인을 확인하고 전달한다. 예산 입력은 USD 단위이고 서버에 설정한 단일 유료 모델만 허용한다. 호출 비활성 상태에서도 링크 발급과 정지는 가능하다. 보류 답장을 포기하면 다음 묶음을 예약한다. 수동 틱도 동일한 예약 경로를 거쳐 공백 요약 여부를 기록한다.
