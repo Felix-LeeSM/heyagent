@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Felix-LeeSM/heyagent/internal/auth"
 	"github.com/Felix-LeeSM/heyagent/internal/auth/store"
@@ -17,7 +18,7 @@ func TestNotifications(t *testing.T) {
 	p := dbtest.Open(t)
 	ctx := t.Context()
 	if _, err := p.Exec(ctx, `INSERT INTO users(id,is_admin) VALUES(1,false),(2,true);
-INSERT INTO notifications(id,user_id,kind) VALUES(1,1,'delayed'),(2,1,'delivered')`); err != nil {
+INSERT INTO notifications(id,user_id,kind) VALUES(1,1,'delayed'),(2,1,'delivered'),(3,2,'delivered')`); err != nil {
 		t.Fatal(err)
 	}
 	tokens := []string{"", base64.RawURLEncoding.EncodeToString(make([]byte, 32)), base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{2}, 32))}
@@ -51,5 +52,24 @@ INSERT INTO notifications(id,user_id,kind) VALUES(1,1,'delayed'),(2,1,'delivered
 		if !strings.Contains(call(1, "GET", "", 200), `"unread":1`) {
 			t.Fatal("unread")
 		}
+	}
+	var firstReadAt time.Time
+	for i := range 2 {
+		call(1, "PUT", "/read-all", 204)
+		if !strings.Contains(call(1, "GET", "", 200), `"unread":0`) {
+			t.Fatal("read-all did not clear unread")
+		}
+		var current time.Time
+		if err := p.QueryRow(ctx, "SELECT read_at FROM notifications WHERE id=2").Scan(&current); err != nil {
+			t.Fatal(err)
+		}
+		if i == 0 {
+			firstReadAt = current
+		} else if !current.Equal(firstReadAt) {
+			t.Fatalf("read-all overwrote read_at: %v -> %v", firstReadAt, current)
+		}
+	}
+	if !strings.Contains(call(2, "GET", "", 200), `"unread":1`) {
+		t.Fatal("read-all leaked to other user")
 	}
 }

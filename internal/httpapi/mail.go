@@ -220,8 +220,10 @@ WHEN j.status IS NOT NULL THEN 'sending' ELSE 'delivered' END`
 const pendingJob = ` LEFT JOIN reply_jobs j ON j.thread_id=t.id AND j.status NOT IN ('delivered','abandoned') `
 
 func (m Mail) inbox(w http.ResponseWriter, r *http.Request, a auth.Account) {
-	rows, err := m.Accounts.Pool.Query(r.Context(), `SELECT t.persona_id,t.unread_count,`+progress+`,
-coalesce((SELECT left(original_text,120) FROM letters WHERE thread_id=t.id AND delivered_at IS NOT NULL ORDER BY seq DESC LIMIT 1),'')
+	rows, err := m.Accounts.Pool.Query(r.Context(), `SELECT t.persona_id,t.unread_count,`+progress+`,t.last_activity_at,
+CASE WHEN j.status='scheduled' THEN j.deliver_at END,
+coalesce((SELECT left(original_text,120) FROM letters WHERE thread_id=t.id AND delivered_at IS NOT NULL ORDER BY seq DESC LIMIT 1),''),
+EXISTS(SELECT FROM letter_photos f WHERE f.letter_id=(SELECT id FROM letters WHERE thread_id=t.id AND delivered_at IS NOT NULL ORDER BY seq DESC LIMIT 1))
 FROM threads t`+pendingJob+`WHERE t.user_id=$1 ORDER BY (t.unread_count>0) DESC,t.last_activity_at DESC,t.id`, a.ID)
 	if err != nil {
 		unavailable(w)
@@ -230,9 +232,25 @@ FROM threads t`+pendingJob+`WHERE t.user_id=$1 ORDER BY (t.unread_count>0) DESC,
 	out := []map[string]any{}
 	var id, state, preview string
 	var unread int
-	_, err = pgx.ForEachRow(rows, []any{&id, &unread, &state, &preview}, func() error {
+	var lastAt time.Time
+	var due *time.Time
+	var hasPhoto bool
+	_, err = pgx.ForEachRow(rows, []any{&id, &unread, &state, &lastAt, &due, &preview, &hasPhoto}, func() error {
 		s, _ := m.find(id)
-		out = append(out, map[string]any{"personaId": id, "name": s.Profile.DisplayName.Text, "preview": preview, "unread": unread, "state": state})
+		out = append(out, map[string]any{
+			"personaId": id,
+			"name":      s.Profile.DisplayName.Text,
+			"city":      s.Profile.CurrentCity.Text,
+			"language":  s.Profile.PrimaryLanguage,
+			"zone":      s.Profile.TimeZone,
+			"distance":  s.Profile.DistanceKm,
+			"preview":   preview,
+			"unread":    unread,
+			"state":     state,
+			"lastAt":    lastAt,
+			"due":       due,
+			"hasPhoto":  hasPhoto,
+		})
 		return nil
 	})
 	if err != nil {
