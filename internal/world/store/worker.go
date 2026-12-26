@@ -175,6 +175,8 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 	if !slices.Contains(r.tags, out.Tag) {
 		out.Tag = ""
 	}
+	ctx, stop := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer stop()
 	saveErr := pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error {
 		var version int64
 		if e := tx.QueryRow(ctx, "SELECT version FROM persona_world_state WHERE persona_id=$1 AND lease_generation=$2 FOR UPDATE", r.id, r.Generation).Scan(&version); e != nil {

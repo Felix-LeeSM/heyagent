@@ -140,6 +140,16 @@ INSERT INTO relationship_facts(user_id,persona_id,thread_id,fact_key,value,sourc
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		raw, e := io.ReadAll(req.Body)
 		text := string(raw)
+		if strings.Contains(text, "world_tick") || strings.Contains(text, "current_status") {
+			if strings.Contains(text, "past_reply_10") {
+				t.Error("private history in world")
+			}
+			select {
+			case <-req.Context().Done():
+			case <-time.After(4 * time.Second):
+			}
+			return
+		}
 		if e != nil || !strings.Contains(text, "past_reply_10") || !strings.Contains(text, "past_input_3") || strings.Contains(text, "past_reply_2") || !strings.Contains(text, "public_past") || strings.Contains(text, "public_future") || !strings.Contains(text, "recent_memory") || strings.Contains(text, "hidden_memory") || !strings.Contains(text, "old city") || !strings.Contains(text, "corrected city") || !strings.Contains(text, "Facts override conflicting history") || !strings.Contains(text, "Tone stage 1") {
 			t.Error("incorrect history")
 		}
@@ -186,11 +196,14 @@ INSERT INTO relationship_facts(user_id,persona_id,thread_id,fact_key,value,sourc
 	}
 	assert("SELECT status='failed_hold' AND attempt_count=5 FROM reply_jobs WHERE id=1")
 	exec("UPDATE reply_jobs SET next_attempt_at=now()-interval '1 second',status='queued',attempt_count=0 WHERE id=1")
+	exec("UPDATE app_settings SET world_scheduler_state='active',last_user_active_at=now(); UPDATE persona_world_state SET pending_catchup=true")
+	w.CatchupTimeout = 800 * time.Millisecond
 	if err = w.Once(ctx); err != nil {
 		t.Fatal(err)
 	}
 	assert("SELECT status='scheduled' AND draft_payload IS NOT NULL AND draft_payload::text NOT LIKE '%extra_memory%' AND deliver_at>now()+interval '23 hours' FROM reply_jobs WHERE id=1")
 	assert("SELECT count(*)=1 FROM persona_schedules")
-	assert("SELECT count(*)=6 AND count(settled_micros)=6 FROM ai_budget_ledger")
+	assert("SELECT status='retrying' AND attempt_count=1 AND lease_until IS NULL AND next_attempt_at>now() FROM persona_world_state")
+	assert("SELECT count(*)=7 AND count(settled_micros)=7 FROM ai_budget_ledger")
 	assert("SELECT count(*)=1 AND max(read_at)<(SELECT actual_written_at FROM reply_jobs WHERE id=1) FROM letters WHERE id=1")
 }

@@ -15,9 +15,10 @@ import (
 )
 
 type Worker struct {
-	World   public.Worker
-	Catalog public.Catalog
-	Get     func(context.Context, string) ([]byte, error)
+	CatchupTimeout time.Duration
+	World          public.Worker
+	Catalog        public.Catalog
+	Get            func(context.Context, string) ([]byte, error)
 }
 
 func (w Worker) index(id string) int {
@@ -56,7 +57,11 @@ func (w Worker) Once(ctx context.Context) error {
 	if i < 0 {
 		return j.Fail(ctx, p, letters.ErrOverflow)
 	}
-	limited, cancel := context.WithTimeout(ctx, 25*time.Second)
+	timeout := w.CatchupTimeout
+	if timeout <= 0 || timeout > 25*time.Second {
+		timeout = 25 * time.Second
+	}
+	limited, cancel := context.WithTimeout(ctx, timeout)
 	_ = w.World.Tick(limited, i, "catchup")
 	cancel()
 	bounded, stop := context.WithTimeout(ctx, 130*time.Second)

@@ -81,7 +81,7 @@ func (j Job) context(ctx context.Context, tx pgx.Tx, d *details, s *memory.State
 	s.Moments = map[string]int{}
 	d.Loops = map[string]string{}
 	d.Moments = map[string]string{}
-	rows, err = tx.Query(ctx, `SELECT id,summary,-1 FROM relationship_open_loops WHERE thread_id=$1 AND status='open'
+	rows, err = tx.Query(ctx, `SELECT id,jsonb_build_array(summary,due_hint,related_work_id)::text,-1 FROM relationship_open_loops WHERE thread_id=$1 AND status='open'
 UNION ALL SELECT id,summary,cooldown_until_reply_seq FROM relationship_shared_moments WHERE thread_id=$1 ORDER BY 1`, j.Thread)
 	if err != nil {
 		return err
