@@ -11,10 +11,11 @@ interface Props {
 	placement: 'bottom' | 'center';
 	/** 보이는 제목의 id. 있으면 그 제목이 dialog 이름이 되고, 없으면 label 을 쓴다 */
 	labelledBy?: string;
+	fallbackFocus?: HTMLElement;
 	children: Snippet;
 }
 
-let { open, label, onClose, placement, labelledBy, children }: Props = $props();
+let { open, label, onClose, placement, labelledBy, fallbackFocus, children }: Props = $props();
 
 function present(dialog: HTMLDialogElement): () => void {
 	const opener = document.activeElement;
@@ -26,6 +27,8 @@ function present(dialog: HTMLDialogElement): () => void {
 		stopFollowing();
 		if (opener instanceof HTMLElement && opener.isConnected) {
 			opener.focus();
+		} else {
+			queueMicrotask(() => fallbackFocus?.focus());
 		}
 	};
 }
