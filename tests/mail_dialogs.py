@@ -14,13 +14,14 @@ with sync_playwright() as pw:
         page.set_default_timeout(4000)
         errors = []
         page.on("pageerror", lambda e: errors.append(e.name))
-        receipts = []
+        state = {"unread": 1}
         pending = []
 
         def handle(r):
             k = r.request.url.split("/api/")[-1]
             if k == "threads/a/read/1":
-                receipts.append(r.request.method)
+                assert r.request.method == "PUT"
+                state["unread"] = 0
                 r.fulfill(status=204)
                 return
             if k == "threads/a" and r.request.method == "POST":
@@ -52,7 +53,7 @@ with sync_playwright() as pw:
                             "personaId": "a",
                             "name": "Aya",
                             "preview": "Hello",
-                            "unread": 1,
+                            "unread": state["unread"],
                         }
                     ],
                     "threads/a": {
@@ -82,7 +83,9 @@ with sync_playwright() as pw:
         page.route("**/api/**", handle)
         page.goto("http://127.0.0.1:" + str(server.server_port) + "/")
         page.evaluate("scale=>document.documentElement.style.fontSize=scale+'%'", scale)
-        page.get_by_text("Aya").click()
+        thread = page.get_by_role("button").filter(has_text="Aya")
+        thread.get_by_text("1", exact=True).wait_for()
+        thread.click()
         for title in ["첨부 사진 크게 보기", "표현 노트"]:
             button = page.get_by_role("button", name=title, exact=True).first
             button.click()
@@ -106,7 +109,7 @@ with sync_playwright() as pw:
             page.get_by_role("dialog").wait_for(state="detached")
             assert button.evaluate("b=>b===document.activeElement"), title
             assert not errors, errors
-        assert receipts == ["PUT"]
+
         page.get_by_text("편지 쓰기", exact=True).click()
         field = page.get_by_label("편지 내용")
         field.fill("synthetic unsent")
@@ -114,6 +117,11 @@ with sync_playwright() as pw:
         page.get_by_text("전송을 확인하지 못했어요.", exact=False).wait_for()
         assert field.input_value() == "synthetic unsent"
         assert not errors, errors
+        page.keyboard.press("Escape")
+        page.get_by_role("dialog").wait_for(state="detached")
+        page.get_by_text("돌아가기", exact=True).click()
+        thread.wait_for()
+        thread.get_by_text("1", exact=True).wait_for(state="detached")
         page.close()
         print("PASS", width, scale)
     b.close()

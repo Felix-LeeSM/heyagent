@@ -1,10 +1,20 @@
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, Error
+import re
 import os
 from browser_layout_test import launch_browser
 
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from http.client import HTTPConnection
 from threading import Thread
+
+
+def open_link(page, link):
+    if not re.fullmatch(r"http://localhost:5173/#code=[A-Za-z0-9_-]{43}", link):
+        raise RuntimeError("Invalid synthetic link")
+    try:
+        page.goto(link)
+    except Error:
+        raise RuntimeError("Synthetic link navigation failed") from None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -72,7 +82,7 @@ with sync_playwright() as pw:
         return p
 
     p = device()
-    p.goto("http://localhost:5173/#code=" + os.environ["HEYAGENT_BOOTSTRAP_CODE"])
+    open_link(p, "http://localhost:5173/#code=" + os.environ["HEYAGENT_BOOTSTRAP_CODE"])
 
     def click(t):
         p.get_by_role("button", name=t, exact=True).first.click()
@@ -95,7 +105,7 @@ with sync_playwright() as pw:
     p.get_by_text("프로필을 저장했어요.").wait_for()
     check()
     click("펜팔 찾기")
-    p.get_by_role("button").filter(has=p.locator("strong")).first.click()
+    p.get_by_role("button", name=re.compile("はるか")).click()
     click("편지함 열기")
     click("편지 쓰기")
     p.get_by_label("편지 내용").fill("test-unique-canary")
@@ -109,7 +119,7 @@ with sync_playwright() as pw:
     link = p.get_by_label("발급한 링크").input_value()
     assert len(link.split("#code=")[-1]) == 43
     other = device()
-    other.goto(link)
+    open_link(other, link)
     other.get_by_text("패스키로 가입하기").click()
     other.get_by_text("첫 편지를 보내 볼까요?").wait_for()
     assert other.get_by_role("button", name="관리", exact=True).count() == 0
@@ -125,10 +135,14 @@ with sync_playwright() as pw:
     )
     assert "#" not in other.url
     other.close()
-    p.get_by_label("복구할 계정").select_option(index=1)
+    account = p.get_by_role("option", name=re.compile(r"^Sample #\d+$")).get_attribute(
+        "value"
+    )
+    assert account
+    p.get_by_label("복구할 계정").select_option(value=account)
     click("복구 링크 발급 · 15분")
     new_device = device()
-    new_device.goto(p.get_by_label("발급한 링크").input_value())
+    open_link(new_device, p.get_by_label("발급한 링크").input_value())
     new_device.get_by_text("이 기기에 패스키 추가").click()
     new_device.get_by_text("test-unique-canary", exact=True).wait_for()
     new_device.close()
@@ -138,7 +152,7 @@ with sync_playwright() as pw:
     check()
     click("내 프로필")
     click("프로필 수정")
-    p.wait_for_function("document.querySelector('input')?.value === 'Sample'")
+    assert p.get_by_label("이름", exact=True).input_value() == "Sample"
     p.get_by_text("rock, jazz 삭제", exact=True).wait_for()
     assert p.get_by_label("영어 수준").evaluate("el=>el.selectedIndex") == 2
     assert not errors, errors
