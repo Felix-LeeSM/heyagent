@@ -28,4 +28,17 @@ func TestLimits(t *testing.T) {
 	if rates.Allows(2304, "a", true, 0) || !rates.Allows(2305, "a", true, 0) {
 		t.Fatal("world reserve")
 	}
+	helium := Price{Input: 750000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "low"}
+	if n, err := helium.Maximum(false, 2); err != nil || n != 25860 {
+		t.Fatal("helium reply max", n, err)
+	}
+	if n, err := helium.Maximum(true, 0); err != nil || n != 13680 {
+		t.Fatal("helium world max", n, err)
+	}
+	if _, err := (Price{Input: 750000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "ultra"}).Maximum(false, 0); err == nil {
+		t.Fatal("invalid thinking level accepted")
+	}
+	if _, err := (Price{Input: 750000, Output: 3750000, Thinking: 1000000, Cap: 2048, Level: "low"}).Maximum(false, 0); err == nil {
+		t.Fatal("mismatched thinking/output rate accepted for thinkingLevel")
+	}
 }

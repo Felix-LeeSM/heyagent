@@ -4,13 +4,26 @@ import "errors"
 
 var ErrLimit = errors.New("budget unavailable")
 
-// Rates are microdollars per million tokens.
-type Price struct{ Input, Output, Thinking, Cap int64 }
+// Rates are microdollars per million tokens; Level selects Gemini 4 thinkingLevel with combined maxOutputTokens.
+type Price struct {
+	Input, Output, Thinking, Cap int64
+	Level                        string
+}
 type Rates map[string]Price
 type Usage struct{ Input, Output, Thinking int64 }
 
+func validLevel(level string) bool {
+	switch level {
+	case "", "minimal", "low", "medium", "high", "xhigh":
+		return true
+	default:
+		return false
+	}
+}
+
 func (p Price) Cost(u Usage) (int64, error) {
-	if min(p.Input, p.Output) <= 0 || p.Thinking < 0 || p.Cap < 0 || p.Cap > 1000000 || p.Cap > 0 && p.Thinking == 0 || max(p.Input, p.Output, p.Thinking) > 10000000000 ||
+	if !validLevel(p.Level) || p.Level != "" && p.Thinking != p.Output ||
+		min(p.Input, p.Output) <= 0 || p.Thinking < 0 || p.Cap < 0 || p.Cap > 1000000 || p.Cap > 0 && p.Thinking == 0 || max(p.Input, p.Output, p.Thinking) > 10000000000 ||
 		min(u.Input, u.Output, u.Thinking) < 0 || max(u.Input, u.Output, u.Thinking) > 100000000 {
 		return 0, ErrLimit
 	}

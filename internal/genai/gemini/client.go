@@ -49,6 +49,9 @@ func (c Client) request(ctx context.Context, r Request) (*http.Request, error) {
 	if !ok || !modelID.MatchString(r.Call.Model) || !keyValue.MatchString(c.key) || len(r.Images) != r.Call.Photos || len(r.Images) > 4 || r.Call.World && len(r.Images) != 0 {
 		return nil, ErrConfig
 	}
+	if _, err := rate.Maximum(r.Call.World, r.Call.Photos); err != nil {
+		return nil, ErrConfig
+	}
 	if !utf8.ValidString(r.Text) || len(r.Text) == 0 || len(r.Text) > limit {
 		return nil, ErrConfig
 	}
@@ -59,8 +62,15 @@ func (c Client) request(ctx context.Context, r Request) (*http.Request, error) {
 		}
 		parts = append(parts, map[string]any{"inlineData": map[string]any{"mimeType": "image/jpeg", "data": img}})
 	}
+	maxOutput := int64(output)
+	thinkingConfig := map[string]any{"thinkingBudget": rate.Cap}
+	if rate.Level != "" {
+		// Gemini 4 caps output + thinking together under maxOutputTokens.
+		maxOutput = int64(output) + rate.Cap
+		thinkingConfig = map[string]any{"thinkingLevel": rate.Level}
+	}
 	body, err := json.Marshal(map[string]any{"serviceTier": "flex", "contents": []any{map[string]any{"role": "user", "parts": parts}},
-		"generationConfig": map[string]any{"responseMimeType": "application/json", "maxOutputTokens": output, "thinkingConfig": map[string]any{"thinkingBudget": rate.Cap}}})
+		"generationConfig": map[string]any{"responseMimeType": "application/json", "maxOutputTokens": maxOutput, "thinkingConfig": thinkingConfig}})
 	if err != nil {
 		return nil, ErrConfig
 	}
@@ -92,8 +102,19 @@ func (c Client) GenerateWith(ctx context.Context, r Request, claim func(pgx.Tx) 
 	if c.ledger.Settle(settle, id, usage) != nil {
 		return nil, ErrTemporary
 	}
-	if usage != nil && (usage.Thinking > c.ledger.Rates[r.Call.Model].Cap || usage.Output > 2048 || usage.Input > 12000+int64(r.Call.Photos)*1000 || r.Call.World && (usage.Output > 800 || usage.Input > 4000)) {
-		return nil, ErrResponse
+	if usage != nil {
+		rate := c.ledger.Rates[r.Call.Model]
+		inCap, outCap := int64(12000)+int64(r.Call.Photos)*1000, int64(2048)
+		if r.Call.World {
+			inCap, outCap = 4000, 800
+		}
+		over := usage.Input > inCap || usage.Output > outCap || usage.Thinking > rate.Cap
+		if rate.Level != "" {
+			over = usage.Input > inCap || usage.Output+usage.Thinking > outCap+rate.Cap
+		}
+		if over {
+			return nil, ErrResponse
+		}
 	}
 	return data, err
 }
