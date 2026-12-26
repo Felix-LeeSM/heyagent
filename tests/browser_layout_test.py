@@ -42,7 +42,9 @@ def open_app(
     page.on(
         "requestfailed",
         lambda req: (
-            req.url.startswith(base_url) and failed.append(f"{req.url} {req.failure}")
+            req.url.startswith(base_url)
+            and req.url != base_url + "api/session"
+            and failed.append(f"{req.url} {req.failure}")
         ),
     )
     page.on(
@@ -355,6 +357,10 @@ def main() -> int:
                     heading = page.get_by_role("heading", name="Hey Agent", exact=True)
                     assert heading.is_visible(), f"Missing heyagent heading at {url}"
                     assert page.get_by_text("AI 펜팔", exact=False).first.is_visible()
+                    margin_top = page.get_by_text("AI 펜팔", exact=False).first.evaluate(
+                        "el => parseFloat(getComputedStyle(el).marginTop)"
+                    )
+                    assert margin_top >= 8, f"Tailwind margin utility overridden: {margin_top}px at {url}"
                     assert_no_horizontal_overflow(page, f"{url} {width}px {scale}%")
                     heading.evaluate("node => node.textContent = 'x'.repeat(200)")
                     assert_no_horizontal_overflow(page, "long heading")

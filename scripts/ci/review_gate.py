@@ -81,6 +81,16 @@ def validate(pr, sha, files, comments, events, reviews):
     times = [e["created_at"] for e in events if e["event"] == "labeled"
              and e["label"]["name"] == "review:approved"]
     require(times and max(times) > last["updated_at"], "reapply review:approved after the review")
+    web_changed = any(
+        (f["filename"] or "").startswith("web/") or (f.get("previous_filename") or "").startswith("web/")
+        for f in files
+    )
+    if web_changed:
+        ui = re.search(r"(?im)^UI Verification:[ \t]+(.*)$", last["body"])
+        require(
+            ui and ui[1].strip().lower() not in ("", "none", "n/a", "없음", "-"),
+            "missing UI Verification summary for web/ changes",
+        )
     return errors
 
 

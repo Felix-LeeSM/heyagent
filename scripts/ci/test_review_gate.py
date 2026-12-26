@@ -54,11 +54,25 @@ Independent review""")
             lambda: self.pr["labels"].pop(),
             lambda: self.pr["labels"][0].update(name="risk:low"),
             lambda: self.reviews.append(dict(user={"id": 1}, state="CHANGES_REQUESTED")),
+            lambda: self.files.append(dict(filename="web/src/routes/+page.svelte")),
         ):
             with self.subTest(change=change):
                 self.setUp()
                 change()
                 self.assertTrue(self.errors())
+
+    def test_web_ui_verification(self):
+        self.files.append(dict(filename="web/src/routes/+page.svelte"))
+        self.pr["changed_files"] = len(self.files)
+        self.pr["labels"].append({"name": "area:web"})
+        self.assertTrue(self.errors())
+        self.comments[0]["body"] += "\n\nUI Verification: none"
+        self.assertTrue(self.errors())
+        self.comments[0]["body"] = self.comments[0]["body"].replace(
+            "UI Verification: none",
+            "UI Verification: checked prototype parity, marginTop >= 8px, 360px/1280px",
+        )
+        self.assertEqual(self.errors(), [])
 
 
 if __name__ == "__main__":

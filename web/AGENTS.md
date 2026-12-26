@@ -38,7 +38,10 @@ There is no separate frontend server in production. In development,
 - Style components only with Tailwind classes. An inline `style=` may only
   pass a CSS custom property for a runtime value (`style="--w: {pct}%"` with
   `w-(--w)`), because Tailwind generates CSS only for class names written
-  verbatim in source. `scripts/ci/tailwind.sh` enforces this.
+  verbatim in source. In `web/src/routes/layout.css`, place element resets
+  inside `@layer base` and reusable classes (`.w-card`, `.pp-*`) inside
+  `@layer components` so they never override Tailwind `@layer utilities`.
+  `scripts/ci/tailwind.sh` enforces both rules.
 - Render every photo with `web/src/lib/components/ui/Photo.svelte`, and give
   it a `class` that fixes the box before the image loads: a fixed size
   (`size-*`, or `w-*` with `h-*`) or an aspect ratio (`aspect-4/3`). Reviews

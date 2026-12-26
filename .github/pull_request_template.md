@@ -26,4 +26,5 @@ Closes #
 - Area labels:
 - Risk label:
 - Subagent review comment:
+- UI verification (required for area:web):
 - Special attention:

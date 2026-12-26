@@ -28,6 +28,18 @@ body:
         - [ ] ...
     validations:
       required: true
+  - type: textarea
+    id: ui-baseline
+    attributes:
+      label: Prototype & UI Contract
+      description: For web/UI issues, name reference files (`web/src/routes/prototype/penpal/...`), elements kept vs intentionally removed, viewport targets (`320px/150%`, `360px`, desktop `1280px`), motion/reduced-motion, toast, and `404` fallback contracts. Write `none` for non-UI issues.
+      placeholder: |
+        - Baseline:
+        - Keep:
+        - Remove:
+        - Viewports/Motion/Fallback:
+    validations:
+      required: false
   - type: checkboxes
     id: affected-areas
     attributes:
@@ -55,7 +67,7 @@ body:
     id: test-plan
     attributes:
       label: Test Plan
-      description: What checks should prove the issue is done?
+      description: What checks should prove the issue is done? Include `scripts/ci/browser.sh` and computed-style checks for UI changes.
     validations:
       required: true
   - type: textarea
