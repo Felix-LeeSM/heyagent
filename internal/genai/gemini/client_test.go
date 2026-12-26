@@ -108,3 +108,55 @@ func TestReservationGate(t *testing.T) {
 		t.Fatal(total, err)
 	}
 }
+
+func TestHeliumThinkingLevelWire(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	var step atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			ServiceTier      string
+			GenerationConfig struct {
+				MaxOutputTokens int
+				ThinkingConfig  map[string]any
+			}
+		}
+		if json.NewDecoder(r.Body).Decode(&body) != nil ||
+			body.ServiceTier != "flex" ||
+			body.GenerationConfig.MaxOutputTokens != 4096 ||
+			body.GenerationConfig.ThinkingConfig["thinkingLevel"] != "low" {
+			t.Errorf("unexpected helium payload: %+v", body)
+		}
+		if _, hasBudget := body.GenerationConfig.ThinkingConfig["thinkingBudget"]; hasBudget {
+			t.Error("thinkingBudget must be omitted when thinkingLevel is set")
+		}
+		if step.Add(1) == 1 {
+			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":1000,"candidatesTokenCount":1500,"thoughtsTokenCount":2400,"totalTokenCount":4900,"serviceTier":"flex"}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":1000,"candidatesTokenCount":2000,"thoughtsTokenCount":2097,"totalTokenCount":5097,"serviceTier":"flex"}}`))
+	}))
+	defer srv.Close()
+	l := store.Ledger{Pool: p, Rates: budget.Rates{"gemini-helium": {Input: 750000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "low"}}}
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1); INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a'); INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Configure(ctx, 100000, []string{"gemini-helium"}, false); err != nil {
+		t.Fatal(err)
+	}
+	c := New(l, "synthetic")
+	c.endpoint = srv.URL + "/"
+	req := Request{Text: "synthetic", Call: store.Call{Model: "gemini-helium", Ref: 1, User: 1, Persona: "a", Thread: 1, Reason: "user_letter_reply", Attempt: 1}}
+	data, err := c.Generate(ctx, req)
+	if err != nil || string(data) != "{}" {
+		t.Fatalf("valid combined output+thinking rejected: %s %v", data, err)
+	}
+	var settled int64
+	if err := p.QueryRow(ctx, "SELECT settled_micros FROM ai_budget_ledger LIMIT 1").Scan(&settled); err != nil || settled != 15375 {
+		t.Fatalf("unexpected settled cost: %d %v", settled, err)
+	}
+	req.Call.Attempt = 2
+	if _, err := c.Generate(ctx, req); !errors.Is(err, ErrResponse) {
+		t.Fatalf("expected ErrResponse on combined overflow, got %v", err)
+	}
+}
