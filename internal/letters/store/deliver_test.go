@@ -50,15 +50,19 @@ INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) VALUES(1,1,1);`)
 	}
 	assert("SELECT count(*)=3 AND NOT EXISTS(SELECT FROM relationship_facts) AND NOT EXISTS(SELECT FROM notifications) FROM letters")
 	exec(`INSERT INTO users(id) VALUES(2);
-INSERT INTO threads(id,user_id,persona_id) VALUES(2,2,'a');
+INSERT INTO threads(id,user_id,persona_id) VALUES(2,2,'b');
 INSERT INTO relationship_state(thread_id,first_letter_at) VALUES(2,now());
-INSERT INTO reply_jobs(thread_id,status,scheduled_write_at,actual_written_at,deliver_at,draft_payload) VALUES(2,'scheduled',now(),now(),now(),'{"Body":[["Hi."]]}')`)
-	if err := w.Deliver(ctx, nil); err != nil {
+INSERT INTO reply_jobs(thread_id,status,scheduled_write_at,actual_written_at,deliver_at,draft_payload) VALUES(2,'scheduled',now(),now(),now(),'{"Body":[["Hi."]],"Photo":"one"}')`)
+	w.World.Roster[1] = w.World.Roster[0]
+	w.World.Roster[1].PersonaID = "b"
+	assets := map[string]map[string]Asset{"b": {"one": {"other", "thumb_b", 1, 1}}}
+	if err := w.Deliver(ctx, assets); err != nil {
 		t.Fatal("blocked unrelated delivery", err)
 	}
 	assert("SELECT status='delivered' FROM reply_jobs WHERE thread_id=2")
 	assert("SELECT next_attempt_at>now() AND status='scheduled' FROM reply_jobs WHERE thread_id=1")
 	exec("UPDATE reply_jobs SET next_attempt_at=now() WHERE thread_id=1")
+	assets["a"] = map[string]Asset{"one": {"full", "thumb", 1, 1}}
 	ready := make(chan struct{}, 4)
 	start := make(chan struct{})
 	done := make(chan error, 4)
@@ -66,7 +70,7 @@ INSERT INTO reply_jobs(thread_id,status,scheduled_write_at,actual_written_at,del
 		go func() {
 			ready <- struct{}{}
 			<-start
-			done <- w.Deliver(ctx, map[string]Asset{"one": {"full", "thumb", 1, 1}})
+			done <- w.Deliver(ctx, assets)
 		}()
 	}
 	for range 4 {
@@ -85,7 +89,7 @@ INSERT INTO reply_jobs(thread_id,status,scheduled_write_at,actual_written_at,del
 		t.Fatal(count)
 	}
 	assert("SELECT count(*)=1 FROM notifications WHERE user_id=1")
-	assert("SELECT count(*)=1 FROM letter_photos")
+	assert("SELECT count(*)=2 AND bool_and(f.object_key=CASE WHEN l.thread_id=1 THEN 'full' ELSE 'other' END) FROM letter_photos f JOIN letters l ON l.id=f.letter_id")
 	assert("SELECT count(*)=1 AND max(original_text)='Hi.' FROM letter_notes")
 	assert("SELECT count(*)=1 AND max(source_letter_seq)=1 FROM relationship_facts")
 	assert("SELECT count(*)=2 FROM reply_job_inputs i JOIN reply_jobs j ON j.id=i.job_id WHERE j.status='queued' AND i.letter_id IN (2,3)")

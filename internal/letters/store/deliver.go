@@ -38,7 +38,7 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())`, j.Thread, target, kind, n.Paragra
 	return err
 }
 
-func (w Worker) Deliver(ctx context.Context, assets map[string]Asset) error {
+func (w Worker) Deliver(ctx context.Context, assets map[string]map[string]Asset) error {
 	var selected int64
 	err := pgx.BeginFunc(ctx, w.World.Pool, func(tx pgx.Tx) error {
 		var j Job
@@ -66,7 +66,7 @@ SELECT $1,coalesce(max(seq),0)+1,'persona',$2,$3,$4,$5,$4,$6,now(),$7 FROM lette
 			return err
 		}
 		if r.Photo != "" {
-			a, ok := assets[r.Photo]
+			a, ok := assets[j.Persona][r.Photo]
 			if !ok {
 				return ErrLost
 			}
