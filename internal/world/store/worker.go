@@ -95,7 +95,7 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		if err != nil {
 			return err
 		}
-		r.density = world.Density(uint64((now.Unix()/302400+int64(s.DensitySeed))%100 + 100))
+		r.density = density(now.Unix()/302400, s.DensitySeed)
 		base := fmt.Sprintf("Write fictional public daily life in %s. JSON string keys Status, Goal, Meal, Commute, Detail, Episode. Each under 100 characters. Never invent a recommender. Date %s. Summarize gap: %t. Seed %s. Previous %s %s %s.\n%s", s.Profile.PrimaryLanguage, r.date, t.Catchup, r.density, status, goal, anchors, s.WorldPrompt())
 		r.prompt = base
 		for _, event := range events {
@@ -207,4 +207,8 @@ func (w Worker) Run(ctx context.Context) {
 		case <-ticks.C:
 		}
 	}
+}
+
+func density(slot int64, seed int) string {
+	return world.Density(uint64((slot*37+int64(seed)*17)%100 + 100))
 }
