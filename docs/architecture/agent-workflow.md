@@ -25,7 +25,7 @@ adapted from Flick (`Felix-LeeSM/flick-drop`, `docs/architecture/agent-workflow.
 ```text
 user request
   -> inspect current repository and GitHub state
-  -> find or create the milestone (M1-M4 in docs/plans/heyagent.md)
+  -> find or create the milestone (M1-M5 in docs/plans/heyagent.md)
   -> find or create the issue
   -> define acceptance criteria
   -> create a linked worktree from origin/main

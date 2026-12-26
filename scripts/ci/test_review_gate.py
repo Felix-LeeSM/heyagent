@@ -54,7 +54,6 @@ Independent review""")
             lambda: self.pr["labels"].pop(),
             lambda: self.pr["labels"][0].update(name="risk:low"),
             lambda: self.reviews.append(dict(user={"id": 1}, state="CHANGES_REQUESTED")),
-            lambda: self.files.append(dict(filename="web/src/routes/+page.svelte")),
         ):
             with self.subTest(change=change):
                 self.setUp()
@@ -62,17 +61,33 @@ Independent review""")
                 self.assertTrue(self.errors())
 
     def test_web_ui_verification(self):
-        self.files.append(dict(filename="web/src/routes/+page.svelte"))
-        self.pr["changed_files"] = len(self.files)
-        self.pr["labels"].append({"name": "area:web"})
-        self.assertTrue(self.errors())
-        self.comments[0]["body"] += "\n\nUI Verification: none"
-        self.assertTrue(self.errors())
-        self.comments[0]["body"] = self.comments[0]["body"].replace(
-            "UI Verification: none",
-            "UI Verification: checked prototype parity, marginTop >= 8px, 360px/1280px",
-        )
-        self.assertEqual(self.errors(), [])
+        for entry in (
+            dict(filename="web/src/routes/+page.svelte"),
+            dict(filename="docs/moved.md", previous_filename="web/src/old.svelte"),
+        ):
+            with self.subTest(entry=entry):
+                self.setUp()
+                self.files.append(entry)
+                self.pr["changed_files"] = len(self.files)
+                self.pr["labels"].append({"name": "area:web"})
+                if entry["filename"].startswith("docs/"):
+                    self.pr["labels"].append({"name": "area:docs"})
+                self.assertTrue(self.errors())
+                base = self.comments[0]["body"]
+                for bad in ("", "none", "n/a", "없음", "-"):
+                    self.comments[0]["body"] = base + f"\n\nUI Verification: {bad}"
+                    self.assertTrue(self.errors())
+                self.comments[0]["body"] = (
+                    base
+                    + "\n\nUI Verification: checked prototype parity"
+                    + "\nUI Verification: none"
+                )
+                self.assertTrue(self.errors())
+                self.comments[0]["body"] = (
+                    base
+                    + "\n\nUI Verification: checked prototype parity, marginTop >= 8px, 360px/1280px"
+                )
+                self.assertEqual(self.errors(), [])
 
 
 if __name__ == "__main__":

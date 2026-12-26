@@ -86,11 +86,15 @@ def validate(pr, sha, files, comments, events, reviews):
         for f in files
     )
     if web_changed:
-        ui = re.search(r"(?im)^UI Verification:[ \t]+(.*)$", last["body"])
-        require(
-            ui and ui[1].strip().lower() not in ("", "none", "n/a", "없음", "-"),
-            "missing UI Verification summary for web/ changes",
-        )
+        ui_lines = [line for line in lines[3:] if re.match(r"(?i)^UI Verification:", line)]
+        if len(ui_lines) != 1:
+            errors.append("require exactly one UI Verification line for web/ changes")
+        else:
+            value = re.sub(r"(?i)^UI Verification:[ \t]*", "", ui_lines[0]).strip()
+            require(
+                value.lower() not in ("", "none", "n/a", "없음", "-"),
+                "missing UI Verification summary for web/ changes",
+            )
     return errors
 
 

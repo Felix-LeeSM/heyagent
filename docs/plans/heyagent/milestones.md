@@ -1,14 +1,14 @@
 ---
 type: Plan
 title: heyagent 마일스톤과 검증 기준
-description: M0 대표 6인 실험부터 M1 기반 전환, M2 인증·예산, M3 왕복·16인 확장·UI 전환, M4 운영·배포까지 PR 단위 작업과 verify 명령.
+description: M0 대표 6인 실험부터 M1 기반 전환, M2 인증·예산, M3 왕복·16인 확장·UI 전환, M4 운영·배포, M5 시안 정합성·리뷰 게이트 복구까지 PR 단위 작업과 verify 명령.
 tags: [plan, heyagent, milestones, verification]
 status: draft
 ---
 
 # 마일스톤과 검증 기준 <a id="milestones"></a>
 
-`M0`은 로컬 시안 실험 단계이고, `M1~M4`는 GitHub 마일스톤과 1:1로 대응하는 프로덕션 구현 단계다. 각 항목은 원칙적으로 PR 1개(변경 10파일·500줄 이내, 초기 스캐폴드·시안 자산 승격·16인 YAML 시트 일괄 추가처럼 불가피한 경우 PR 본문에 `Size exception:` 명시)로 쪼개며, 모든 PR은 서브에이전트 리뷰 게이트와 아래 `verify` 명령을 통과해야 머지한다.
+`M0`은 로컬 시안 실험 단계이고, `M1~M5`는 GitHub 마일스톤과 1:1로 대응하는 프로덕션 구현 단계다. 각 항목은 원칙적으로 PR 1개(변경 10파일·500줄 이내, 초기 스캐폴드·시안 자산 승격·16인 YAML 시트 일괄 추가처럼 불가피한 경우 PR 본문에 `Size exception:` 명시)로 쪼개며, 모든 PR은 서브에이전트 리뷰 게이트와 아래 `verify` 명령을 통과해야 머지한다.
 
 ## M0. 대표 6인 월드·단일 호출 프롬프트 실험 (로컬 검증) <a id="m0"></a>
 
