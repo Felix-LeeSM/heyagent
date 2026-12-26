@@ -3,7 +3,7 @@ import type { VariantProps } from 'tailwind-variants';
 import { tv } from '#lib/ui/cn.ts';
 
 export const cardVariants = tv({
-	base: 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-[20px] p-3',
+	base: 'grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 rounded-[1.25rem] p-3',
 	variants: {
 		variant: {
 			surface: 'bg-card text-card-foreground',

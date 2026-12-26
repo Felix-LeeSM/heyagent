@@ -110,7 +110,7 @@
 		--muted: var(--tile);
 		--muted-foreground: var(--ink-3);
 		--destructive: var(--error-ink);
-		--destructive-foreground: #ffffff;
+		--destructive-foreground: var(--on-accent);
 		--border: var(--hairline);
 		--input: var(--hairline);
 		--ring: var(--accent);

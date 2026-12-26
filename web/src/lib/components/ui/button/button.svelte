@@ -55,6 +55,7 @@ let {
 	href = undefined,
 	type = 'button',
 	disabled,
+	onclick,
 	children,
 	...restProps
 }: Props = $props();
@@ -68,6 +69,13 @@ let {
 		href={disabled ? undefined : href}
 		aria-disabled={disabled}
 		tabindex={disabled ? -1 : undefined}
+		onclick={(event) => {
+			if (disabled) {
+				event.preventDefault();
+				return;
+			}
+			onclick?.(event);
+		}}
 		{...restProps}
 	>
 		{@render children?.()}
@@ -79,6 +87,7 @@ let {
 		class={cn(buttonVariants({ variant, size }), className)}
 		{type}
 		{disabled}
+		{onclick}
 		{...restProps}
 	>
 		{@render children?.()}

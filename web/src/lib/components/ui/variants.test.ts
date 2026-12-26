@@ -8,6 +8,7 @@ describe('ui variants', () => {
 		const primary = buttonVariants();
 		expect(primary).toContain('bg-primary');
 		expect(primary).toContain('text-primary-foreground');
+		expect(primary).toContain('text-caption');
 		expect(primary).not.toContain('soft-cta');
 
 		const soft = buttonVariants({ variant: 'soft', size: 'mini' });

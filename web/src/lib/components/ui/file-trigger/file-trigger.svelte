@@ -46,12 +46,14 @@ function handleChange(event: Event): void {
 		{accept}
 		{multiple}
 		{disabled}
+		tabindex="-1"
+		aria-hidden="true"
 		class="sr-only"
-		aria-label={ariaLabel}
 		onchange={handleChange}
 	/>
 	<button
 		type="button"
+		aria-label={ariaLabel}
 		{disabled}
 		class={cn(buttonVariants({ variant, size }), className)}
 		onclick={() => inputEl?.click()}

@@ -7,23 +7,31 @@ interface Props {
 	text: string | null;
 	seq: number;
 	raiseKey: unknown;
+	position?: 'top' | 'bottom';
 }
 
-let { text, seq, raiseKey }: Props = $props();
+let { text, seq, raiseKey, position = 'top' }: Props = $props();
 </script>
 
 <ToastLayer {raiseKey}>
 	{#if text}
 		{#key seq}
 			<div
-				data-slot="toast-host"
-				role="status"
-				aria-live="polite"
-				class="pointer-events-none fixed inset-x-4 bottom-20 z-50 mx-auto max-w-sm rounded-panel bg-toast-card-bg px-3.5 py-2.5 text-center text-caption font-bold text-toast-card-ink shadow-toast"
-				in:fly={{ y: 12, duration: motionDuration(180) }}
-				out:fly={{ y: 8, duration: motionDuration(140) }}
+				class="pointer-events-none absolute inset-x-0 z-50 flex justify-center px-4 {position ===
+				'top'
+					? 'top-3'
+					: 'bottom-20'}"
 			>
-				{text}
+				<div
+					data-slot="toast-host"
+					role="status"
+					aria-live="polite"
+					class="max-w-sm rounded-panel bg-toast-card-bg px-3.5 py-2.5 text-center text-caption font-bold text-toast-card-ink shadow-toast"
+					in:fly={{ y: position === 'top' ? -12 : 12, duration: motionDuration(180) }}
+					out:fly={{ y: position === 'top' ? -8 : 8, duration: motionDuration(140) }}
+				>
+					{text}
+				</div>
 			</div>
 		{/key}
 	{/if}
