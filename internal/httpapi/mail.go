@@ -29,7 +29,7 @@ func (m Mail) Register(mux *http.ServeMux) {
 	for path, handler := range map[string]func(http.ResponseWriter, *http.Request, auth.Account){
 		"GET /api/people": m.people, "GET /api/people/{id}": m.people,
 		"PUT /api/people/{id}/favourite": m.favourite, "DELETE /api/people/{id}/favourite": m.favourite,
-		"GET /api/inbox": m.inbox, "GET /api/threads/{id}": m.thread, "POST /api/threads/{id}": m.send,
+		"PUT /api/threads/{id}/read/{letter}": m.read, "GET /api/inbox": m.inbox, "GET /api/threads/{id}": m.thread, "POST /api/threads/{id}": m.send,
 	} {
 		mux.HandleFunc(path, m.Guard(false, func(w http.ResponseWriter, r *http.Request, a auth.Account) {
 			var ids public.Population
@@ -222,7 +222,7 @@ const pendingJob = ` LEFT JOIN reply_jobs j ON j.thread_id=t.id AND j.status NOT
 func (m Mail) inbox(w http.ResponseWriter, r *http.Request, a auth.Account) {
 	rows, err := m.Accounts.Pool.Query(r.Context(), `SELECT t.persona_id,t.unread_count,`+progress+`,
 coalesce((SELECT left(original_text,120) FROM letters WHERE thread_id=t.id AND delivered_at IS NOT NULL ORDER BY seq DESC LIMIT 1),'')
-FROM threads t`+pendingJob+`WHERE t.user_id=$1 ORDER BY t.last_activity_at DESC,t.id`, a.ID)
+FROM threads t`+pendingJob+`WHERE t.user_id=$1 ORDER BY (t.unread_count>0) DESC,t.last_activity_at DESC,t.id`, a.ID)
 	if err != nil {
 		unavailable(w)
 		return
@@ -263,12 +263,6 @@ WHERE t.user_id=$1 AND t.persona_id=$2 FOR UPDATE OF t`, a.ID, s.PersonaID).Scan
 		if err != nil {
 			return err
 		}
-		if _, err = tx.Exec(ctx, "UPDATE threads SET unread_count=0 WHERE id=$1", id); err != nil {
-			return err
-		}
-		if _, err = tx.Exec(ctx, "UPDATE letters SET read_at=now() WHERE thread_id=$1 AND sender='persona' AND delivered_at IS NOT NULL AND read_at IS NULL", id); err != nil {
-			return err
-		}
 		rows, err := tx.Query(ctx, `SELECT jsonb_build_object('id',l.id::text,'from',l.sender,'body',l.paragraphs,'sent',l.sent_at,'read',l.read_at,
 'photos',ARRAY(SELECT id::text FROM letter_photos WHERE letter_id=l.id ORDER BY id),
 'notes',ARRAY(SELECT jsonb_build_object('id',id::text,'paragraph',paragraph_index,'sentence',sentence_index) FROM letter_notes WHERE letter_id=l.id AND visible_at<=now()))
@@ -287,4 +281,24 @@ FROM letters l WHERE l.thread_id=$1 AND l.delivered_at IS NOT NULL ORDER BY l.se
 		list = []map[string]any{}
 	}
 	respond(w, map[string]any{"state": state, "due": due, "letters": list})
+}
+
+func (m Mail) read(w http.ResponseWriter, r *http.Request, a auth.Account) {
+	ctx := r.Context()
+	err := pgx.BeginFunc(ctx, m.Accounts.Pool, func(tx pgx.Tx) error {
+		var thread, through int64
+		if err := tx.QueryRow(ctx, `SELECT t.id,l.seq FROM threads t JOIN letters l ON l.thread_id=t.id WHERE t.user_id=$1 AND t.persona_id=$2 AND l.id::text=$3 AND l.delivered_at IS NOT NULL FOR UPDATE OF t`, a.ID, r.PathValue("id"), r.PathValue("letter")).Scan(&thread, &through); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE letters SET read_at=now() WHERE thread_id=$1 AND seq<=$2 AND sender='persona' AND delivered_at IS NOT NULL AND read_at IS NULL`, thread, through); err != nil {
+			return err
+		}
+		_, err := tx.Exec(ctx, `UPDATE threads SET unread_count=(SELECT count(*) FROM letters WHERE thread_id=$1 AND sender='persona' AND delivered_at IS NOT NULL AND read_at IS NULL) WHERE id=$1`, thread)
+		return err
+	})
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }

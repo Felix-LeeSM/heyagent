@@ -3,12 +3,17 @@ package httpapi
 import (
 	"bytes"
 	"encoding/base64"
+	"image"
+	"image/jpeg"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Felix-LeeSM/heyagent/internal/photos/objectstore"
 
 	"github.com/Felix-LeeSM/heyagent/internal/auth"
 	"github.com/Felix-LeeSM/heyagent/internal/auth/store"
@@ -74,5 +79,89 @@ INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',c
 		if !strings.Contains(own, "private2") || strings.Contains(other, "private") || strings.Contains(own+other, "secret") || strings.Contains(own+other, "E_PRIVATE") {
 			t.Fatal("scope", path)
 		}
+	}
+	if _, err := p.Exec(ctx, `UPDATE threads SET unread_count=1,last_activity_at=now()-interval '2 hours';
+INSERT INTO threads(user_id,persona_id) VALUES(1,'b');
+INSERT INTO letters(thread_id,seq,sender,paragraphs,original_text,deliver_at,delivered_at) SELECT id,3,'persona','[["visible"]]','visible',now(),now() FROM threads WHERE persona_id='a'`); err != nil {
+		t.Fatal(err)
+	}
+	list := call(1, "GET", "inbox", "", 200)
+	if strings.Index(list, "visible") > strings.Index(list, `"personaId":"b"`) {
+		t.Error("unread ordering")
+	}
+	call(1, "GET", "threads/a", "", 200)
+	call(1, "HEAD", "threads/a", "", 200)
+	if !strings.Contains(call(1, "GET", "inbox", "", 200), `"unread":1`) {
+		t.Error("GET changed read state")
+	}
+	call(1, "PUT", "threads/a/read/3", "", 204)
+	if strings.Contains(call(1, "GET", "inbox", "", 200), `"unread":1`) {
+		t.Fatal("not marked read")
+	}
+}
+
+type localStorage struct {
+	dest *url.URL
+	http.RoundTripper
+}
+
+func (l localStorage) RoundTrip(r *http.Request) (*http.Response, error) {
+	req := r.Clone(r.Context())
+	req.URL.Scheme, req.URL.Host, req.Host = l.dest.Scheme, l.dest.Host, l.dest.Host
+	return l.RoundTripper.RoundTrip(req)
+}
+
+func TestLetterPhotoUpload(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	if _, err := p.Exec(ctx, "INSERT INTO users(id) VALUES(1)"); err != nil {
+		t.Fatal(err)
+	}
+	token := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,1,now(),now()+interval '1 hour')", auth.Digest(token)); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
+	defer srv.Close()
+	dest, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := http.DefaultTransport
+	http.DefaultTransport = localStorage{dest, srv.Client().Transport}
+	defer func() { http.DefaultTransport = old }()
+	bucket, err := objectstore.New("synthetic", "test", "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := Mail{API: API{Accounts: store.Store{Pool: p}}, Bucket: &bucket, Clock: func() time.Time { return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC) }}
+	m.Roster[0] = persona.Sheet{PersonaID: "a", Profile: persona.Profile{TimeZone: "Asia/Tokyo", ReplyTempo: "hours_to_day", ScheduleProfile: "weekday_office"}}
+	mux := http.NewServeMux()
+	m.Register(mux)
+	for _, n := range []int{3, 2} {
+		var buf bytes.Buffer
+		form := multipart.NewWriter(&buf)
+		for range n {
+			part, e := form.CreateFormFile("photos", "test.jpg")
+			if e != nil || jpeg.Encode(part, image.NewRGBA(image.Rect(0, 0, 10, 10)), nil) != nil {
+				t.Fatal("photo")
+			}
+		}
+		if form.Close() != nil {
+			t.Fatal("body")
+		}
+		req := httptest.NewRequestWithContext(ctx, "POST", "/api/threads/a", &buf)
+		req.Header.Set("Origin", auth.Origin)
+		req.Header.Set("Cookie", sessionCookie+"="+token)
+		req.Header.Set("Content-Type", form.FormDataContentType())
+		res := httptest.NewRecorder()
+		Protect(mux).ServeHTTP(res, req)
+		if n == 3 && res.Code != 400 || n == 2 && res.Code != 200 {
+			t.Fatal(n, res.Code)
+		}
+	}
+	var ok bool
+	if err = p.QueryRow(ctx, "SELECT count(*)=2 AND count(DISTINCT l.id)=1 AND bool_and(t.user_id=1 AND l.original_text='') FROM letter_photos f JOIN letters l ON f.letter_id=l.id JOIN threads t ON l.thread_id=t.id").Scan(&ok); err != nil || !ok {
+		t.Fatal(err)
 	}
 }
