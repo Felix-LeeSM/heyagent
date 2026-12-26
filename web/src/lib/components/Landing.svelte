@@ -36,7 +36,7 @@ let {
 					<ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" />
 				</button>
 			{/if}
-			<span class="pp-serif text-base font-bold tracking-wide text-ink-1">Hey Agent</span>
+			<span class="pp-serif text-base font-bold tracking-wide text-ink-1">heyagent</span>
 		</div>
 	</header>
 

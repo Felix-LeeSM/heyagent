@@ -79,7 +79,6 @@ function presentPopover(el: HTMLDivElement): () => void {
 }
 
 const isWaiting = $derived(thread?.state === 'scheduled' || thread?.state === 'sending');
-const timeDiff = $derived(formatTimeDiffFromSeoul(zone));
 const metaLine = $derived(
 	[city, distance ? `${distance.toLocaleString()}km` : '', formatLocalTime(zone)]
 		.filter(Boolean)
@@ -120,8 +119,9 @@ function local(date: string, timeZone?: string): string {
 
 function partnerLocalLabel(date: string): string {
 	const formatted = local(date, zone);
+	const diff = formatTimeDiffFromSeoul(zone, date);
 	const prefix = city ? `${city} 현지 ` : '현지 ';
-	return `${prefix}${formatted}${timeDiff ? ` (${timeDiff})` : ''}`;
+	return `${prefix}${formatted}${diff ? ` (${diff})` : ''}`;
 }
 
 function dayLabel(date: string): string {
@@ -250,7 +250,7 @@ onDestroy(() => {
 			<div class="grid min-w-0 flex-1">
 				<span class="truncate text-body font-bold text-ink-1" title={name}>{name}</span>
 				<span class="truncate text-micro text-ink-3 tnum" title={metaLine || zone}>
-					{metaLine || `현지 시각 ${local(new Date().toISOString(), zone)}`}
+					{metaLine || zone}
 				</span>
 			</div>
 		</button>
@@ -368,31 +368,19 @@ onDestroy(() => {
 								lang={langAttr}
 								class="pp-letter-font text-sm leading-7 text-ink-1 [overflow-wrap:anywhere]"
 							>
-								{#each paragraph as sentence, j}{@const marks = letter.notes.filter((n) => n.paragraph === i + 1 && n.sentence === j + 1)}{@const space = j < paragraph.length - 1 ? joinSpace(sentence) : ''}{#if marks.length > 0}{@const first = marks[0]}<button
+								{#each paragraph as sentence, j}{@const marks = letter.notes.filter((n) => n.paragraph === i + 1 && n.sentence === j + 1)}{@const space = j < paragraph.length - 1 ? joinSpace(sentence) : ''}{#if marks.length > 0}{#each marks as mark (mark.id)}<button
 											type="button"
-											class="inline cursor-pointer rounded-sm text-left text-inherit transition-colors hover:bg-tile/80"
-											aria-label={first.kind === 'nuance' ? '어감 노트' : '표현 노트'}
+											class="relative {j > 0 ? 'ml-0.5 ' : ''}mr-1 inline-flex cursor-pointer items-center justify-center rounded-full align-middle after:absolute after:-inset-2 hover:bg-tile/80"
+											aria-label={mark.kind === 'nuance' ? '어감 노트' : '표현 노트'}
 											onclick={() => {
-												selectedNote = first.id;
+												selectedNote = mark.id;
 											}}
 										><span
-											class="{j > 0 ? 'ml-0.5 ' : ''}mr-1 inline-block size-1.5 -translate-y-0.5 rounded-full align-middle {first.kind === 'nuance'
+											class="inline-block size-1.5 -translate-y-0.5 rounded-full {mark.kind === 'nuance'
 												? 'bg-info-ink'
 												: 'bg-accent'}"
 											aria-hidden="true"
-										></span>{sentence}</button>{#each marks.slice(1) as extra (extra.id)}<button
-												type="button"
-												class="ml-0.5 inline-flex cursor-pointer items-center justify-center rounded-full p-1 align-middle hover:bg-tile/80"
-												aria-label={extra.kind === 'nuance' ? '어감 노트' : '표현 노트'}
-												onclick={() => {
-													selectedNote = extra.id;
-												}}
-											><span
-												class="inline-block size-1.5 rounded-full {extra.kind === 'nuance'
-													? 'bg-info-ink'
-													: 'bg-accent'}"
-												aria-hidden="true"
-											></span></button>{/each}{space}{:else}{sentence}{space}{/if}{/each}
+										></span></button>{/each}{sentence}{space}{:else}{sentence}{space}{/if}{/each}
 							</p>
 						{/each}
 					</div>

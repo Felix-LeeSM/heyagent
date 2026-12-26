@@ -894,7 +894,7 @@ def main() -> int:
                     )
                     heading = page.get_by_role("heading", name="AI와 천천히 펜팔하며 일본어 · 영어 익히기", exact=True)
                     assert heading.is_visible(), f"Missing landing heading at {url}"
-                    assert page.get_by_text("heyagent", exact=True).first.is_visible()
+                    assert page.locator("header").get_by_text("heyagent", exact=True).is_visible()
                     assert page.get_by_text("AI 펜팔", exact=False).first.is_visible()
                     margin_top = page.get_by_text("바로바로 답장할 필요 없이", exact=False).first.evaluate(
                         "el => parseFloat(getComputedStyle(el).marginTop)"

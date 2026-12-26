@@ -164,7 +164,7 @@ const langOptions = [
 							photo={{ src: `/api/avatars/${person.id}` }}
 							fallback={person.name}
 							alt=""
-							class="size-14 shrink-0 rounded-panel border border-hairline sm:size-16"
+							class="size-16 shrink-0 rounded-panel border border-hairline"
 						/>
 						<div class="grid min-w-0 flex-1 gap-1">
 							<div class="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
