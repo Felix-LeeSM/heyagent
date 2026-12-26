@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount } from 'svelte';
+import { slots } from '#lib/domain/timeline.ts';
 import { api } from '#lib/session.ts';
 
 type Call = {
@@ -55,6 +56,7 @@ type Report = {
 		status: string;
 		error: string;
 		due: string;
+		next: string;
 		attempt: number;
 	}[];
 };
@@ -166,10 +168,10 @@ const field = 'min-w-0 rounded-tile border border-hairline bg-card p-2';
 <p class="my-3 text-sm">{data.lastActive?'휴면까지 '+idle+'일':'첫 로그인 대기'}</p>
 <progress class="w-full" aria-label="휴면까지 남은 일수" max="14" value={idle}></progress>
 <p>{data.paused?'호출 정지':spent+held>=data.limit?'예산 보류':data.scheduler==='active'&&Number.isFinite(next)?'다음 예정까지 '+Math.max(0,Math.ceil((next-now)/60000))+'분':'일정 대기'}</p>
-<h3 class="mt-3 font-semibold">7일 일정 · UTC</h3>
+<h3 class="mt-3 font-semibold">7일 일정 · 예정은 UTC, 완료는 현지 날짜</h3>
 {#each [0,1,2,3,4,5,6] as n}
 {@const d=day(data.time,n)}
-<p class="py-1 text-sm">{d.slice(5)} · {data.people.filter(p=>p.status!=='paused'&&utc(p.retry||p.next).slice(0,10)===d).map(p=>p.id+' ('+stage(p,now)+')').join(', ')||'일정 없음'}</p>
+<p class="py-1 text-sm">{d.slice(5)} · {data.people.flatMap(p=>slots(p,d,stage(p,now)).map(label=>p.id+' ('+label+')')).join(', ')||'일정 없음'}</p>
 {/each}
 <p class="my-3">최근 사건 유형</p>
 {@const events=data.people.flatMap(person=>person.episodes)}
@@ -187,7 +189,13 @@ const field = 'min-w-0 rounded-tile border border-hairline bg-card p-2';
 </details>
 {/each}
 <h2 class="my-4 text-lg font-bold">답장 작업 {data.queue.length}건</h2>
-{#each data.queue as job}<p class="my-2">#{job.id} · {job.persona} · {job.status} · {job.error||when(job.due)}</p>{/each}
+{#each [...new Set(data.queue.map(j=>j.status))] as state}
+<p>{state} · {data.queue.filter(j=>j.status===state).length}건</p>
+{/each}
+{#each data.queue as job}
+<p class="my-2">#{job.id} · {job.persona} · 사용자 #{job.user} · {job.status} · 시도 {job.attempt}회</p>
+<p class="text-sm">{job.error||'오류 없음'} · 배달 예정 {when(job.due)} · {job.status==='queued'?'다음 시도 '+when(job.next):job.status.endsWith('_hold')?'재개 대기 · 기록 시각 '+when(job.next):'자동 재시도 없음'}</p>
+{/each}
 <h2 class="my-4 text-lg font-bold">호출 감사 · {filtered.length}건</h2>
 <div class="grid grid-cols-2 gap-2">
 <select aria-label="사용자" class={field} bind:value={user}><option value="">사용자 전체</option>{#each data.users as u}<option value={u.id}>{u.name||u.id}</option>{/each}</select>
