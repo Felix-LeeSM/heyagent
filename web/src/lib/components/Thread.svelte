@@ -20,6 +20,7 @@ type Thread = { state: string; due: string | null; letters: Letter[] };
 let { id, name, zone, close }: { id: string; name: string; zone: string; close: () => void } =
 	$props();
 let thread = $state<Thread>();
+let viewing = $state('');
 let writing = $state(false);
 let text = $state('');
 let photos = $state<{ blob: Blob; src: string }[]>([]);
@@ -144,7 +145,7 @@ async function send() {
 {/each}
 {#if letter.photos.length}
 <div class="grid grid-cols-2 gap-2">{#each letter.photos as photo}
-<Photo photo={{src:'/api/photos/'+photo+'?size=thumb'}} alt="편지에 첨부된 사진" class="aspect-4/3 w-full rounded-tile"/>
+<button aria-label="첨부 사진 크게 보기" onclick={()=>viewing=photo}><Photo photo={{src:'/api/photos/'+photo+'?size=thumb'}} alt="편지에 첨부된 사진" class="aspect-4/3 w-full rounded-tile"/></button>
 {/each}</div>
 {/if}
 {#if letter.from==='user'}<p class="mt-2 text-right text-caption text-ink-2">{letter.read?'읽음':'보냄'}</p>{/if}
@@ -169,3 +170,9 @@ async function send() {
 <button class={button} disabled={busy||count>2000||(!text.trim()&&!photos.length)} onclick={send}><Send aria-hidden="true"/>{busy?'처리 중…':'편지 보내기'}</button>
 </div>
 </ModalDialog>
+
+<ModalDialog open={!!viewing} label="첨부 사진" placement="center" onClose={()=>viewing=''}>
+<div class="grid max-h-[90dvh] min-w-0 gap-3 overflow-auto rounded-panel bg-card p-3">
+{#if viewing}<Photo photo={{src:'/api/photos/'+viewing+'?size=full'}} alt="첨부 사진" class="max-h-[72dvh] max-w-full rounded-tile !object-contain"/>{/if}
+<button class="min-h-11 text-accent" onclick={()=>viewing=''}>닫기</button>
+</div></ModalDialog>
