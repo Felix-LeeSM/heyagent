@@ -130,7 +130,43 @@ func (n *NaturalText) UnmarshalYAML(node *yaml.Node) error {
 	return nil
 }
 
+func validTypes(n *yaml.Node) bool {
+	if n.Kind == yaml.AliasNode {
+		return false
+	}
+	if n.Kind == yaml.ScalarNode {
+		switch n.ShortTag() {
+		case "!!str", "!!int", "!!timestamp":
+			return true
+		}
+		return false
+	}
+	for i, child := range n.Content {
+		if n.Kind == yaml.MappingNode && i%2 == 0 {
+			key, value := child.Value, n.Content[i+1]
+			switch key {
+			case "version", "density_seed", "distance_km", "display_age", "min_tone_stage":
+				if value.ShortTag() != "!!int" {
+					return false
+				}
+			default:
+				if value.ShortTag() == "!!int" {
+					return false
+				}
+			}
+		}
+		if !validTypes(child) {
+			return false
+		}
+	}
+	return true
+}
+
 func Load(data []byte) (Sheet, error) {
+	var root yaml.Node
+	if yaml.Unmarshal(data, &root) != nil || !validTypes(&root) {
+		return Sheet{}, errInvalid
+	}
 	var doc struct {
 		Sheet   `yaml:",inline"`
 		Trusted []TrustedFact `yaml:"trusted"`
@@ -208,7 +244,7 @@ func (s Sheet) valid() bool {
 	if !complete(p.DisplayName, p.Hometown, p.CurrentCity, p.Country, p.ReplyPaceLabel, p.ShortQuote, p.AboutMe, p.HometownNote, p.VisualBrief,
 		w.CurrentStatus, w.ActiveGoalNote, a.MealNote, a.CommuteNote, a.SmallDetail, b.UpbringingAndHabit, b.EducationAndWork, b.WeekdayAndWeekendRoutine,
 		b.MoneyContradiction.UsualBehavior, b.MoneyContradiction.ExceptionAndTrigger, v.RegisterAndProgression, v.LengthRhythmAndPunctuation, v.HumorAndEmojiPolicy) ||
-		!complete(p.Interests...) || !complete(p.Dislikes...) || !complete(v.Avoids...) || !complete(s.Boundaries...) || utf8.RuneCountInString(w.CurrentStatus.Text) > 25 {
+		!complete(p.Interests...) || !complete(p.Dislikes...) || !complete(v.Avoids...) || !complete(s.Boundaries...) || w.CurrentStatus.Lang != "ko" || utf8.RuneCountInString(w.CurrentStatus.Text) > 25 {
 		return false
 	}
 	l := v.SampleLetters

@@ -101,3 +101,24 @@ func TestInvalid(t *testing.T) {
 		}
 	}
 }
+
+func TestStrictSheet(t *testing.T) {
+	t.Parallel()
+	for from, to := range map[string]string{"min_tone_stage: 2": "min_tone_stage: 2.9", "lang: ko, text: 산책 중": "lang: ja, text: 산책 중", "version: 1": "version: 1.9"} {
+		if _, err := Load([]byte(strings.Replace(example, from, to, 1))); err == nil {
+			t.Error(from)
+		}
+	}
+	raw := strings.Replace(example, "text: I saw a robin.", `text: "I saw a robin.\nIt flew home."`, 1)
+	s, err := Load([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, stage := range []int{1, 2, 3} {
+		for _, text := range []string{"I saw a robin.\nIt flew home.", "Welcome back.", "I would rather walk."} {
+			if !strings.Contains(s.Prompt(stage), text) {
+				t.Fatal(stage, text)
+			}
+		}
+	}
+}
