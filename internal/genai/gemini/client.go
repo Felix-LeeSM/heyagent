@@ -21,7 +21,7 @@ var (
 	ErrResponse  = errors.New("invalid model response")
 	ErrConfig    = errors.New("model unavailable")
 	ErrTemporary = errors.New("transient model failure")
-	keyValue     = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+	keyValue     = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 	modelID      = regexp.MustCompile(`^gemini-[a-z0-9.-]+$`)
 )
 
