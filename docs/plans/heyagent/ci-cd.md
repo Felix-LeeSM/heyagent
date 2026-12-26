@@ -29,7 +29,7 @@ PR과 main의 CI는 `scripts/ci/all.sh`와 `scripts/image.sh`로 내장 웹, Go 
 
 ## 검증 <a id="checks"></a>
 
-`mise install` 후 `scripts/ci/all.sh`와 `scripts/image.sh "$(git rev-parse HEAD)"`를 실행한다. Ruby, Python 3, jq와 Docker Buildx가 필요하다. 실서비스 접속 없이 검증한다.
+`mise install` 후 `scripts/ci/all.sh`와 `scripts/image.sh "$(git rev-parse HEAD)"`를 실행한다. Python 3, jq와 Docker Buildx가 필요하다. 실서비스 접속 없이 검증한다.
 
 ## 리뷰 <a id="review"></a>
 

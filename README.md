@@ -17,7 +17,7 @@ tags: [heyagent]
 
 ## 로컬 검증
 
-Docker, Ruby, Python 3, jq와 mise를 준비합니다. 아래 검사는 임시 PostgreSQL과 합성 데이터로 실행할 수 있습니다. 외부 API 키는 필요 없습니다.
+Docker, Python 3, jq와 mise를 준비합니다. 아래 검사는 임시 PostgreSQL과 합성 데이터로 실행할 수 있습니다. 외부 API 키는 필요 없습니다.
 
 ```bash
 mise install
