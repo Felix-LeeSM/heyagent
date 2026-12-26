@@ -83,6 +83,14 @@ def assert_no_horizontal_overflow(page: Page, label: str) -> None:
 
 
 class QuietHandler(http.server.SimpleHTTPRequestHandler):
+    def do_GET(self) -> None:
+        raw_path, sep, query = self.path.partition("?")
+        if raw_path == "/admin":
+            self.path = f"/admin.html{sep}{query}"
+        elif raw_path == "/admin/world":
+            self.path = f"/admin/world.html{sep}{query}"
+        super().do_GET()
+
     def log_message(self, format: str, *args) -> None:
         pass
 
@@ -323,6 +331,7 @@ def check_admin(browser, base, width, scale):
     name = "x" * 200
     report = {
         "time": "2026-01-01T08:00:00Z", "limit": 0, "paused": True, "models": [],
+        "workerEnabled": False,
         "scheduler": "active", "people": [], "queue": [], "languages": {},
         "users": [{"id": "1", "name": name, "handle": "a"}],
     }
@@ -337,6 +346,433 @@ def check_admin(browser, base, width, scale):
     page.locator("p").filter(has_text=name).first.wait_for()
     assert_no_horizontal_overflow(page, "admin")
     page.close()
+
+
+def check_css_and_motion(browser, base: str) -> None:
+    for reduced in (False, True):
+        context = browser.new_context(
+            viewport={"width": 390, "height": 844},
+            reduced_motion="reduce" if reduced else "no-preference",
+        )
+        page = context.new_page()
+        page.set_default_timeout(5000)
+        errors: list[str] = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+
+        def handle(route):
+            path = route.request.url.split("/api/")[-1]
+            if path.startswith("avatars/"):
+                route.fulfill(status=404)
+                return
+            route.fulfill(
+                json={
+                    "session": {"id": 1, "admin": False},
+                    "inbox": [],
+                    "people": [
+                        {
+                            "id": "a",
+                            "name": "Aya",
+                            "city": "Tokyo",
+                            "language": "ja",
+                            "traits": ["반말"],
+                            "status": "Hi",
+                            "about": "Hello",
+                            "favourite": False,
+                        }
+                    ],
+                }.get(path, {})
+            )
+
+        page.route("**/api/**", handle)
+        page.goto(base, wait_until="networkidle")
+        empty_copy = page.get_by_text("나와 취향이 맞는 펜팔을 찾아보세요.", exact=False)
+        empty_copy.wait_for()
+        margins = empty_copy.evaluate(
+            "el => { const s = getComputedStyle(el); return [parseFloat(s.marginTop), parseFloat(s.marginBottom)]; }"
+        )
+        assert margins[0] >= 8 and margins[1] >= 16, f"inbox margins overridden: {margins}"
+
+        semibold_el = page.locator(".font-semibold").first
+        weight = semibold_el.evaluate("el => getComputedStyle(el).fontWeight")
+        assert weight == "600", f"font-semibold overridden: {weight}"
+
+        if not reduced:
+            dur = page.evaluate(
+                "() => getComputedStyle(document.querySelector('nav button')).transitionDuration"
+            )
+            seconds = float(dur.split(",")[0].strip().rstrip("s"))
+            assert seconds > 0.05, f"expected nav button transition under normal motion: {dur}"
+        else:
+            dur = page.evaluate(
+                "() => getComputedStyle(document.querySelector('nav button')).transitionDuration"
+            )
+            seconds = float(dur.split(",")[0].strip().rstrip("s"))
+            assert seconds <= 0.001, f"reduced-motion not applied: {dur}"
+
+        def indicator_x() -> float:
+            box = page.locator("[data-nav-indicator]").bounding_box()
+            assert box is not None, "BottomNav indicator missing"
+            return box["x"]
+
+        x_inbox = indicator_x()
+        nav_width = page.locator("nav[aria-label='주 메뉴']").bounding_box()["width"]
+        page.get_by_role("navigation", name="주 메뉴").get_by_role("button", name="펜팔 찾기", exact=True).click()
+        if reduced:
+            page.wait_for_timeout(40)
+            x_pool = indicator_x()
+            assert x_pool > x_inbox + nav_width * 0.2, (
+                f"reduced-motion indicator did not jump immediately: {x_inbox} -> {x_pool}"
+            )
+        else:
+            page.wait_for_timeout(360)
+            x_pool = indicator_x()
+        page.get_by_role("navigation", name="주 메뉴").get_by_role("button", name="내 프로필", exact=True).click()
+        page.wait_for_timeout(40 if reduced else 360)
+        x_profile = indicator_x()
+        assert x_inbox < x_pool < x_profile, (
+            f"BottomNav indicator geometry did not advance: {x_inbox}, {x_pool}, {x_profile}"
+        )
+
+        # BottomSheet/ModalDialog slide motion and ToastLayer smoke
+        page.get_by_role("navigation", name="주 메뉴").get_by_role("button", name="펜팔 찾기", exact=True).click()
+        page.get_by_role("button", name="성향 선택").click()
+        sheet_panel = page.get_by_role("dialog").locator("[role='presentation']")
+        sheet_panel.wait_for(state="visible")
+        if not reduced:
+            # Confirm an active fly/transform animation starts on sheet open
+            page.wait_for_timeout(40)
+            has_motion = sheet_panel.evaluate(
+                "el => el.getAnimations().length > 0 || getComputedStyle(el).transform !== 'none'"
+            )
+            assert has_motion, "bottom sheet opened without transition/animation"
+        page.keyboard.press("Escape")
+        page.get_by_role("dialog").wait_for(state="detached")
+
+        page.get_by_text("Aya", exact=True).click()
+        page.get_by_role("button", name="즐겨찾기", exact=True).click()
+        toast = page.locator("[popover] [role='status']").first
+        toast.wait_for(state="visible")
+        assert "담았어요" in toast.inner_text(), toast.inner_text()
+        assert not errors, errors
+        context.close()
+
+
+def check_avatar_fallback_and_notes(browser, base: str) -> None:
+    page = browser.new_page(viewport={"width": 320, "height": 568})
+    page.set_default_timeout(5000)
+    errors: list[str] = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    notes_state = [
+        {
+            "id": "10",
+            "persona": "p1",
+            "language": "ja",
+            "kind": "correction",
+            "original": "昨日は楽しかった",
+            "context": "昨日は楽しかった。また話そう。",
+            "suggestion": "昨日はとても楽しかった",
+            "alternative": "",
+            "tone": "자연스럽게",
+            "explanation": "강조를 덧붙이면 더 좋아요.",
+            "saved": True,
+        }
+    ]
+
+    def handle(route):
+        path = route.request.url.split("/api/")[-1]
+        if path.startswith("avatars/"):
+            route.fulfill(status=404)
+            return
+        if path == "notes/10" and route.request.method == "DELETE":
+            notes_state.clear()
+            route.fulfill(status=204)
+            return
+        route.fulfill(
+            json={
+                "session": {"id": 1, "admin": False},
+                "inbox": [],
+                "notes": notes_state,
+                "people": [
+                    {
+                        "id": "p1",
+                        "name": "はるか",
+                        "city": "도쿄",
+                        "language": "ja",
+                        "zone": "Asia/Tokyo",
+                        "traits": ["담백함"],
+                        "status": "필름 인화 중",
+                        "about": "사진을 찍어요",
+                        "favourite": True,
+                    },
+                    {
+                        "id": "p2",
+                        "name": "Aya",
+                        "city": "오사카",
+                        "language": "ja",
+                        "zone": "Asia/Tokyo",
+                        "traits": ["담백함"],
+                        "status": "산책",
+                        "about": "커피를 좋아해요",
+                        "favourite": False,
+                    },
+                    {
+                        "id": "p3",
+                        "name": "Ben",
+                        "city": "런던",
+                        "language": "en",
+                        "zone": "Europe/London",
+                        "traits": ["담백함"],
+                        "status": "독서",
+                        "about": "책을 읽어요",
+                        "favourite": False,
+                    },
+                ],
+                "threads/p1": {
+                    "state": "delivered",
+                    "letters": [
+                        {
+                            "id": "1",
+                            "sent": "2026-01-01T01:00:00Z",
+                            "from": "persona",
+                            "body": [["First sentence.", "Second sentence."]],
+                            "notes": [
+                                {"id": "10", "kind": "correction", "paragraph": 1, "sentence": 1},
+                                {"id": "11", "kind": "nuance", "paragraph": 1, "sentence": 2},
+                            ],
+                            "photos": [],
+                        }
+                    ],
+                },
+                "notes/11": {
+                    "id": "11",
+                    "persona": "p1",
+                    "language": "ja",
+                    "kind": "nuance",
+                    "original": "Second sentence.",
+                    "context": "First sentence. Second sentence.",
+                    "suggestion": "Another nuance.",
+                    "alternative": "",
+                    "tone": "부드럽게",
+                    "explanation": "어감 설명",
+                    "saved": False,
+                },
+            }.get(path, {})
+        )
+
+    page.route("**/api/**", handle)
+    page.goto(base, wait_until="networkidle")
+    page.evaluate("document.documentElement.style.fontSize = '150%'")
+
+    # P1 list and P2 grid distinct 404 avatar initial fallbacks
+    page.get_by_role("navigation", name="주 메뉴").get_by_role("button", name="펜팔 찾기", exact=True).click()
+    for mode_label in ("리스트 보기", "2열 보기"):
+        page.get_by_role("button", name=mode_label, exact=True).click()
+        badges = page.locator("[data-photo-fallback='initial']")
+        badges.nth(2).wait_for(state="visible")
+        assert badges.count() >= 3, f"expected >=3 initial fallbacks in {mode_label}"
+        texts = [badges.nth(i).inner_text().strip() for i in range(badges.count())]
+        assert len(set(texts)) >= 3, f"avatar fallbacks not distinct: {texts}"
+        assert all("✉" not in t for t in texts), f"unexpected mail icon fallback: {texts}"
+
+    # PartnerProfile favourite=true at 320px/150% keeps open-thread button unclipped
+    page.get_by_role("button", name="はるか").first.click()
+    open_btn = page.get_by_role("button", name="편지함 열기", exact=True)
+    open_btn.wait_for()
+    box = open_btn.bounding_box()
+    svg_box = open_btn.locator("svg").bounding_box()
+    assert box and box["width"] >= 140, f"편지함 열기 squeezed: {box}"
+    assert svg_box and svg_box["width"] >= 8, f"편지함 열기 icon collapsed: {svg_box}"
+    assert_no_horizontal_overflow(page, "PartnerProfile 320/150 fav=true")
+
+    # Thread typography (.pp-letter-font sans), note dot kinds, and popover tooltip
+    open_btn.click()
+    prose = page.locator(".pp-letter-font").first
+    prose.wait_for()
+    font_family = prose.evaluate("el => getComputedStyle(el).fontFamily")
+    assert "Mincho" not in font_family and "Georgia" not in font_family, font_family
+    corr_dot_color = (
+        page.get_by_role("button", name="표현 노트", exact=True)
+        .locator("span[aria-hidden='true']")
+        .evaluate("el => getComputedStyle(el).backgroundColor")
+    )
+    nuance_dot_color = (
+        page.get_by_role("button", name="어감 노트", exact=True)
+        .locator("span[aria-hidden='true']")
+        .evaluate("el => getComputedStyle(el).backgroundColor")
+    )
+    assert corr_dot_color != nuance_dot_color, (
+        f"correction and nuance note dots share backgroundColor: {corr_dot_color}"
+    )
+
+    info_btn = page.get_by_role("button", name="답장 리듬 안내", exact=True)
+    info_btn.click()
+    popover = page.locator("[popover]:has([role='tooltip'])")
+    popover.wait_for(state="attached")
+    assert popover.evaluate("el => el.matches(':popover-open')"), "tooltip not in top layer"
+    assert info_btn.evaluate("el => el === document.activeElement"), "tooltip stole focus"
+    page.keyboard.press("Escape")
+    popover.wait_for(state="detached")
+
+    # Saved-note deletion focus fallback to heading
+    page.get_by_role("button", name="돌아가기", exact=True).click()
+    page.get_by_role("navigation", name="주 메뉴").get_by_role("button", name="표현 노트", exact=True).click()
+    page.get_by_text("昨日はとても楽しかった", exact=True).click()
+    page.get_by_role("dialog").wait_for()
+    page.get_by_role("button", name="보관함에서 삭제", exact=True).click()
+    page.get_by_text("아직 저장한 표현이 없어요", exact=True).wait_for()
+    page.keyboard.press("Escape")
+    page.get_by_role("dialog").wait_for(state="detached")
+    page.wait_for_function(
+        "() => document.activeElement?.tagName === 'H2' && document.activeElement?.textContent?.trim() === '표현 노트'"
+    )
+    assert not errors, errors
+    page.close()
+
+
+def check_admin_and_world_desktop(browser, base: str) -> None:
+    def make_report(paused: bool, worker_enabled: bool, long_text: bool = False):
+        filler = "z" * 200 if long_text else "사진 현상소"
+        return {
+            "time": "2026-12-02T09:00:00Z",
+            "limit": 5_000_000,
+            "paused": paused,
+            "workerEnabled": worker_enabled,
+            "models": ["test-model"],
+            "scheduler": "active",
+            "lastActive": "2026-12-01T09:00:00Z",
+            "languages": {"p1": "ja", "p2": "en"},
+            "users": [{"id": "1", "name": "y" * 200 if long_text else "Alice", "handle": "alice"}],
+            "queue": [],
+            "people": [
+                {
+                    "id": "p1",
+                    "name": "はるか",
+                    "city": "도쿄",
+                    "country": "일본",
+                    "language": "ja",
+                    "job": filler,
+                    "zone": "Asia/Tokyo",
+                    "status": "ok",
+                    "catchup": False,
+                    "headline": filler,
+                    "goal": filler,
+                    "next": "2026-12-04T09:00:00Z",
+                    "retry": None,
+                    "lease": None,
+                    "pending": 1,
+                    "completed": 2,
+                    "anchors": {"meal": "카레", "commute": "자전거", "detail": "노을"},
+                    "episodes": [
+                        {"date": "2026-12-01", "kind": "routine_variation", "text": "평온한 하루"},
+                        {"date": "2026-11-28", "kind": "goal_progress_or_hiccup", "text": "필름 스캔"},
+                        {"date": "2026-11-25", "kind": "unexpected_happening", "text": "작은 전시"},
+                    ],
+                    "events": [{"date": "2026-12-01", "workId": "film-1", "kind": "watched"}],
+                },
+                {
+                    "id": "p2",
+                    "name": "Ben",
+                    "city": "런던",
+                    "country": "영국",
+                    "language": "en",
+                    "job": "서점원",
+                    "zone": "Europe/London",
+                    "status": "paused",
+                    "catchup": False,
+                    "headline": "책 정리",
+                    "goal": "서평 쓰기",
+                    "next": "2026-12-05T09:00:00Z",
+                    "retry": None,
+                    "lease": None,
+                    "pending": 0,
+                    "completed": 1,
+                    "anchors": {"meal": "스프", "commute": "도보", "detail": "빗소리"},
+                    "episodes": [],
+                    "events": [],
+                },
+            ],
+        }
+
+    for badge, headline, paused, worker_enabled in (
+        ("호출 중지", "유료 호출 일시중지 · 자동 진행 정지", True, True),
+        ("워커 비활성", "유료 워커 비활성 · 자동 진행 정지", False, False),
+    ):
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        page.set_default_timeout(5000)
+        errors: list[str] = []
+        page.on("pageerror", lambda err: errors.append(str(err)))
+        rep = make_report(paused=paused, worker_enabled=worker_enabled)
+        page.route(
+            "**/api/**",
+            lambda route: route.fulfill(
+                json={
+                    "session": {"id": 1, "admin": True},
+                    "admin/world-status": rep,
+                    "admin/llm-calls": [],
+                }.get(route.request.url.split("/api/")[-1], [])
+            ),
+        )
+        page.goto(base.rstrip("/") + "/admin", wait_until="networkidle")
+        page.get_by_text(headline, exact=True).wait_for()
+        page.get_by_text(badge, exact=True).first.wait_for()
+        main_box = page.locator("main").bounding_box()
+        assert main_box and main_box["width"] >= 900, f"/admin too narrow: {main_box}"
+        assert page.locator("progress").count() <= 2
+        assert page.locator("details").count() <= 4
+        assert not errors, errors
+        page.close()
+
+    # /admin/world wide desktop check + content checks
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page.set_default_timeout(5000)
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    rep = make_report(paused=False, worker_enabled=False)
+    page.route(
+        "**/api/**",
+        lambda route: route.fulfill(
+            json={
+                "session": {"id": 1, "admin": True},
+                "admin/world-status": rep,
+                "admin/llm-calls": [],
+            }.get(route.request.url.split("/api/")[-1], [])
+        ),
+    )
+    page.goto(base.rstrip("/") + "/admin/world", wait_until="networkidle")
+    main_box = page.locator("main").bounding_box()
+    assert main_box and main_box["width"] >= 900, f"/admin/world too narrow: {main_box}"
+    assert page.locator("table").is_visible(), "world timeline table missing"
+    for text in ("평온", "진전", "해프닝", "오늘의 장면", "식사", "출근길", "일상 단서", "지나온 시간"):
+        page.get_by_text(text, exact=False).first.wait_for()
+    assert page.locator("article svg[viewBox='0 0 240 120']").count() == 1, "scenic hero SVG missing"
+    assert "`" not in page.locator("main").inner_text(), "literal backtick in world view"
+    assert not errors, errors
+    page.close()
+
+    # Mobile overflow check on /admin and /admin/world with 200-char strings
+    for route_path in ("/admin", "/admin/world"):
+        for width, scale in ((360, 100), (320, 150)):
+            page = browser.new_page(viewport={"width": width, "height": 640})
+            page.set_default_timeout(5000)
+            mobile_errors: list[str] = []
+            page.on("pageerror", lambda err: mobile_errors.append(str(err)))
+            rep_long = make_report(paused=True, worker_enabled=False, long_text=True)
+            page.route(
+                "**/api/**",
+                lambda route: route.fulfill(
+                    json={
+                        "session": {"id": 1, "admin": True},
+                        "admin/world-status": rep_long,
+                        "admin/llm-calls": [],
+                    }.get(route.request.url.split("/api/")[-1], [])
+                ),
+            )
+            page.goto(base.rstrip("/") + route_path, wait_until="networkidle")
+            page.evaluate("s => document.documentElement.style.fontSize = s + '%'", scale)
+            page.wait_for_timeout(150)
+            assert_no_horizontal_overflow(page, f"{route_path} {width}/{scale}")
+            assert not mobile_errors, mobile_errors
+            page.close()
 
 
 def main() -> int:
@@ -373,11 +809,14 @@ def main() -> int:
                     assert not errors, errors
                     page.close()
             check_signup(browser, base_url)
+            check_css_and_motion(browser, base_url)
+            check_avatar_fallback_and_notes(browser, base_url)
+            check_admin_and_world_desktop(browser, base_url)
             for width, scale in ((360, 100), (320, 150)):
                 check_admin(browser, base_url, width, scale)
                 check_composer(browser, base_url.rstrip("/"), width, scale)
             browser.close()
-        print("browser_layout_test: PASS (HTTP, file, 320px/150%, 360px, long heading)")
+        print("browser_layout_test: PASS (HTTP, file, CSS, motion, fallback, wide admin/world)")
         return 0
     finally:
         if static_srv is not None:

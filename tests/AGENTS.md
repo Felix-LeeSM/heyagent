@@ -20,7 +20,24 @@ tests stay beside the components under `web/src/`.
     `document.documentElement.scrollWidth <= window.innerWidth` at `360px`+
     on the landing page;
   - the heyagent heading and AI disclosure render at 320px with 150% text
-    and at 360px, both over HTTP and from `prototype/index.html` via `file://`.
+    and at 360px, both over HTTP and from `prototype/index.html` via `file://`;
+  - CSS cascade and typography hold (`mt-*`/`mb-*` non-zero computed margins,
+    `font-semibold` == `600`, `.pp-letter-font` sans-serif prose);
+  - `BottomNav` indicator geometry advances across tabs under both normal
+    motion and `reduced_motion="reduce"` (with `nav button` transition collapsing
+    to `<= 0.001s`), `BottomSheet` animates on open, `ToastLayer` shows
+    `[popover] [role="status"]`, and the `Thread` reply-pace `popover` opens in
+    the top layer and dismisses on `Escape`;
+  - `/api/avatars/*` `404` renders distinct `[data-photo-fallback="initial"]`
+    badges in `펜팔 찾기` (`P1`/`P2`) without `✉`, `PartnerProfile` keeps
+    `편지함 열기` unclipped at `320px/150%` when `favourite=true`, and deleting a
+    saved note returns focus to the `표현 노트` heading;
+  - at `1280×800`, `/admin` and `/admin/world` render wide layouts (`main`
+    width `>= 900px`), Admin keeps `<progress> <= 2` and `<details> <= 4`,
+    `scheduler="active"` with `paused=true` or `workerEnabled=false` renders the
+    stopped banner, `/admin/world` renders the timeline table, density chips,
+    scenic SVG, `오늘의 장면`, and `지나온 시간`, and both routes hold zero
+    horizontal overflow at `360px/100%` and `320px/150%`.
 - Run locally after UI changes: `pnpm -C web build && pnpm -C web build:prototype && HEYAGENT_PREVIEW_DIR=web/build python3 tests/browser_layout_test.py`.
 - When another session may rebuild `web/build`, copy the
   build and pass the copy: `cp -R web/build /tmp/heyagent-snap &&
