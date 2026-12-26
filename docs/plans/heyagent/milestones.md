@@ -39,4 +39,4 @@ status: draft
 ## M4. 보조 화면·OCI 사진 프록시·Admin 제어·배포 (PR 11~12) <a id="m4"></a>
 
 1. 표현 노트 상세 시트 저장·보관함 화면, 내 프로필·수정 화면(어학 숙련도 3단계·관심사 편집), 알림함 화면, OCI Object Storage(`heyagent-photos`) 기반 3종 권한 사진 프록시(`GET /api/photos/{id}?size=thumb|full`, `ETag`/`304`), **Admin 관측·감사·수동 제어 화면**([Admin 설계](architecture.md#admin-observability): 예산·목적/유저별 비용, 사유·관여 유저·캐릭터 필터 LLM 호출 감사 로그, 14일 휴면 카운트다운·향후 7일 틱 타임라인·16인 진행률/밀도 분포 스트립·공용 에피소드 보드, 초대·복구 코드 발급/예산 변경/`failed_hold` 재시도·포기/월드 틱 수동 실행·일시정지 4종 제어와 `world_tick_manual` 감사 표시; 편지·기억 본문·사용자 첨부 사진 미포함)을 연결하고 전체 UI 게이트를 검증한다 → verify: `bash scripts/ci/all.sh` 및 Playwright 360px(200자 무공백 오버플로 0)·320px(글자 크기 150% 레이아웃 유지) 테스트 통과
-2. 비공개 운영 PR로 전용 Postgres 볼륨과 제한된 네트워크 정책, 사진 동기화, 공유 Traefik과 Alloy 연동을 확인한다. HTTPS 상태와 Grafana 로그에서 카나리 문자열 누출 0건을 검증한다.
+2. 비공개 운영 PR로 공유 PostgreSQL 17의 전용 논리 DB·역할, 서비스 간 교차 접속 거부와 제한된 네트워크 정책, 사진 동기화, 공유 Traefik과 Alloy 연동을 확인한다. HTTPS 상태와 Grafana 로그에서 카나리 문자열 누출 0건을 검증한다.

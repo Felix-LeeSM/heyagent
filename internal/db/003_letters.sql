@@ -34,7 +34,7 @@ CREATE TABLE letters (
     original_text text NOT NULL, sent_at timestamptz NOT NULL DEFAULT now(),
     scheduled_write_at timestamptz, actual_written_at timestamptz,
     deliver_at timestamptz NOT NULL, delivered_at timestamptz, read_at timestamptz,
-    reply_job_id bigint UNIQUE,
+    reply_job_id bigint UNIQUE CHECK (sender = 'persona' OR reply_job_id IS NULL),
     FOREIGN KEY (reply_job_id, thread_id) REFERENCES reply_jobs(id, thread_id),
     UNIQUE (thread_id, seq), UNIQUE (id, sender), UNIQUE (id, thread_id, sender),
     UNIQUE (id, thread_id, sender, seq)
@@ -42,7 +42,7 @@ CREATE TABLE letters (
 CREATE TABLE reply_job_inputs (
     job_id bigint, thread_id bigint NOT NULL, letter_id bigint,
     sender text GENERATED ALWAYS AS ('user') STORED,
-    PRIMARY KEY (job_id, letter_id),
+    PRIMARY KEY (letter_id),
     FOREIGN KEY (job_id, thread_id) REFERENCES reply_jobs(id, thread_id),
     FOREIGN KEY (letter_id, thread_id, sender) REFERENCES letters(id, thread_id, sender)
 );

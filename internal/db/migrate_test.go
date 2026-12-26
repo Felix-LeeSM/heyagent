@@ -71,9 +71,15 @@ func TestMigrate(t *testing.T) {
 	p := database(t)
 	ctx := t.Context()
 	done := make(chan error, 4)
+	ready := make(chan struct{}, cap(done))
+	start := make(chan struct{})
 	for range cap(done) {
-		go func() { done <- Migrate(ctx, p) }()
+		go func() { ready <- struct{}{}; <-start; done <- Migrate(ctx, p) }()
 	}
+	for range cap(done) {
+		<-ready
+	}
+	close(start)
 	for range cap(done) {
 		if err := <-done; err != nil {
 			t.Fatal(err)
@@ -124,7 +130,7 @@ func TestOwnership(t *testing.T) {
  INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,reply_job_id) VALUES
  (1,10,1,'user','[["x"]]','x',now(),null),(2,20,1,'user','[["x"]]','x',now(),null),
  (3,10,2,'persona','[["x"]]','x',now(),5),(4,10,3,'user','[["x"]]','x',now(),null);
- INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) VALUES(5,10,1);
+ INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) VALUES(5,10,1),(5,10,4);
  INSERT INTO letter_notes(id,thread_id,letter_id,kind,paragraph_index,sentence_index,original_text,suggestion,explanation,visible_at)
  VALUES(8,10,1,'correction',1,1,'x','y','z',now());
  INSERT INTO saved_notes(user_id,thread_id,letter_note_id) VALUES(1,10,8)`)
@@ -158,6 +164,8 @@ func TestOwnership(t *testing.T) {
 		rejectDuplicate(t, p, "unfinished_reply", "INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(6,10,now(),now())")
 	}
 	execute(t, p, "UPDATE reply_jobs SET status='delivered';"+job+";UPDATE reply_jobs SET status='abandoned';"+job)
+	reject(t, p, "23505", "INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) SELECT id,thread_id,1 FROM reply_jobs WHERE status='queued'")
+	reject(t, p, "23514", "UPDATE letters SET reply_job_id=(SELECT id FROM reply_jobs WHERE status='queued') WHERE id=1")
 }
 
 func TestWorld(t *testing.T) {
