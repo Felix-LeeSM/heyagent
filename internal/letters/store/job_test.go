@@ -70,7 +70,7 @@ INSERT INTO letter_photos(letter_id,source,object_key,width,height) SELECT i,'us
 		}
 	}
 	assert("SELECT count(*)=2 AND count(read_at)=0 FROM letters JOIN reply_job_inputs ON id=letter_id")
-	if err = l.Configure(ctx, 16048, []string{"a"}, false); err != nil {
+	if err = l.Configure(ctx, 18144, []string{"a"}, false); err != nil {
 		t.Fatal(err)
 	}
 	assert("SELECT status='queued' AND attempt_count=0 FROM reply_jobs")
