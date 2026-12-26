@@ -7,10 +7,12 @@ import {
 	Inbox,
 	KeyRound,
 	Mail,
-	Send
+	Send,
+	UserRound
 } from '@lucide/svelte';
 import { onMount } from 'svelte';
 import Notebook from '#lib/components/Notebook.svelte';
+import Profile from '#lib/components/Profile.svelte';
 import Thread from '#lib/components/Thread.svelte';
 import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
@@ -53,7 +55,8 @@ let threads = $state<InboxThread[]>([]);
 const tabs = [
 	{ label: '우편함', icon: Inbox },
 	{ label: '펜팔 찾기', icon: Compass },
-	{ label: '표현 노트', icon: BookOpen }
+	{ label: '표현 노트', icon: BookOpen },
+	{ label: '내 프로필', icon: UserRound }
 ];
 const traits = ['이모지 적음', '담백함', '장난기', '플러팅 가능', '답장 며칠', '반말'];
 let pool = $derived(
@@ -162,6 +165,8 @@ async function favourite(p: Penpal) {
 </div>
 {:else if tab==='표현 노트'&&!current}
 <Notebook/>
+{:else if tab==='내 프로필'&&!current}
+<Profile/>
 {:else if current}
 <Thread id={current.id} name={current.name} zone={current.zone} close={()=>{current=undefined;void load()}}/>
 {:else if tab==='우편함'}
@@ -194,7 +199,7 @@ async function favourite(p: Penpal) {
 {/if}
 </section>
 {#if account}
-<nav class="sticky bottom-0 grid grid-cols-3 border-t border-hairline bg-card py-3" aria-label="주 메뉴">
+<nav class="sticky bottom-0 grid grid-cols-4 border-t border-hairline bg-card py-3" aria-label="주 메뉴">
 {#each tabs as item}
 <button aria-current={tab===item.label?'page':undefined} class="grid justify-items-center gap-1 text-caption text-ink-2 aria-[current=page]:font-bold aria-[current=page]:text-accent" onclick={()=>{current=undefined;tab=item.label;void load()}}><item.icon aria-hidden="true"/>{item.label}</button>
 {/each}</nav>
