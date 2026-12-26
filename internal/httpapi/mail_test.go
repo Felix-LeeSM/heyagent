@@ -38,7 +38,30 @@ INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',c
 	}
 	mux := http.NewServeMux()
 	m := Mail{API: API{Accounts: store.Store{Pool: p}}, Clock: func() time.Time { return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC) }}
-	m.Roster[0] = persona.Sheet{PersonaID: "a", Profile: persona.Profile{CurrentCity: persona.NaturalText{Text: "도쿄"}, TimeZone: "Asia/Tokyo", DistanceKm: 1160, ReplyTempo: "hours_to_day", ScheduleProfile: "weekday_office", PrimaryLanguage: "ja", Traits: []string{"담백함"}}}
+	m.Roster[0] = persona.Sheet{
+		PersonaID: "a",
+		Profile: persona.Profile{
+			DisplayName:     persona.NaturalText{Text: "はるか"},
+			Handle:          "@haruka",
+			DisplayAge:      27,
+			Gender:          "female",
+			Hometown:        persona.NaturalText{Text: "도쿄"},
+			CurrentCity:     persona.NaturalText{Text: "도쿄"},
+			Country:         persona.NaturalText{Text: "일본"},
+			HometownNote:    persona.NaturalText{Text: "오래된 사진관 골목"},
+			ShortQuote:      persona.NaturalText{Text: "帰りにポストの影を撮った。"},
+			TimeZone:        "Asia/Tokyo",
+			DistanceKm:      1160,
+			ReplyTempo:      "hours_to_day",
+			ScheduleProfile: "weekday_office",
+			PrimaryLanguage: "ja",
+			Traits:          []string{"담백함"},
+			Interests:       []persona.NaturalText{{Text: "필름 사진"}},
+			Dislikes:        []persona.NaturalText{{Text: "SECRET_DISLIKE"}},
+			VisualBrief:     persona.NaturalText{Text: "SECRET_VISUAL_BRIEF"},
+		},
+		Boundaries: []persona.NaturalText{{Text: "SECRET_BOUNDARY"}},
+	}
 	m.Register(mux)
 	call := func(id int, method, path, text string, code int) string {
 		t.Helper()
@@ -60,8 +83,18 @@ INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',c
 	}
 	call(0, "GET", "inbox", "", 401)
 	call(1, "PUT", "people/a/favourite", "", 200)
-	if !strings.Contains(call(1, "GET", "people?language=ja", "", 200), `"favourite":true`) {
-		t.Fatal("missing favourite")
+	for _, path := range []string{"people?language=ja", "people/a"} {
+		peopleBody := call(1, "GET", path, "", 200)
+		for _, want := range []string{`"favourite":true`, `"handle":"@haruka"`, `"age":27`, `"gender":"female"`, `"hometown":"도쿄"`, `"country":"일본"`, `"hometownNote":"오래된 사진관 골목"`, `"quote":"帰りにポストの影を撮った。"`, `"interests":["필름 사진"]`} {
+			if !strings.Contains(peopleBody, want) {
+				t.Fatalf("%s missing %s in %s", path, want, peopleBody)
+			}
+		}
+		for _, secret := range []string{"SECRET_BOUNDARY", "SECRET_DISLIKE", "SECRET_VISUAL_BRIEF", "author_notes", "boundaries", "trusted", "dislikes", "visualBrief"} {
+			if strings.Contains(peopleBody, secret) {
+				t.Fatalf("%s leaked private field %s", path, secret)
+			}
+		}
 	}
 	call(1, "POST", "threads/a", "", 400)
 	call(1, "POST", "threads/a", "private1", 200)
