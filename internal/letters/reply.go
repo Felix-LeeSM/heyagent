@@ -1,0 +1,150 @@
+package letters
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/Felix-LeeSM/heyagent/internal/memory"
+)
+
+type Source struct {
+	Thread, Sender string
+	Seq            int
+	Body           Paragraphs
+}
+
+type Scope struct {
+	Thread, Language string
+	Inputs           map[string]Source
+	Works, Photos    map[string]bool
+	State            memory.State
+}
+
+type Note struct {
+	Target      string `json:"target_letter_id"`
+	Paragraph   int    `json:"paragraph_index"`
+	Sentence    int    `json:"sentence_index"`
+	Suggestion  string `json:"suggestion"`
+	Alternative string `json:"alt_suggestion"`
+	Explanation string `json:"explanation"`
+	Tone        string `json:"tone_label"`
+	Original    string `json:"-"`
+}
+
+type Reply struct {
+	Body               Paragraphs
+	Correction, Nuance *Note
+	Works              []string
+	Photo              string
+	Memory             memory.Change
+}
+
+func field[T any](data json.RawMessage) T {
+	var v T
+	if json.Unmarshal(data, &v) != nil {
+		var empty T
+		return empty
+	}
+	return v
+}
+
+func list[T any](data json.RawMessage) []T {
+	var out []T
+	for _, item := range field[[]json.RawMessage](data) {
+		var value T
+		if json.Unmarshal(item, &value) == nil {
+			out = append(out, value)
+		}
+	}
+	return out
+}
+
+func text(s string) bool { return strings.TrimSpace(s) != "" && !strings.ContainsRune(s, 0) }
+
+func validBody(p Paragraphs, lang string) bool {
+	latin, japanese, korean := 0, 0, 0
+	for _, para := range p {
+		if len(para) == 0 {
+			return false
+		}
+		for _, sentence := range para {
+			if !text(sentence) {
+				return false
+			}
+			for _, c := range sentence {
+				switch {
+				case unicode.In(c, unicode.Hiragana, unicode.Katakana, unicode.Han):
+					japanese++
+				case unicode.Is(unicode.Latin, c):
+					latin++
+				case unicode.Is(unicode.Hangul, c):
+					korean++
+				}
+			}
+		}
+	}
+	return lang == "ja" && japanese > max(latin, korean) || lang == "en" && latin > max(japanese, korean)
+}
+
+func (s Scope) source(id string) Source {
+	v := s.Inputs[id]
+	if id == "" || s.Thread == "" || v.Thread != s.Thread || v.Sender != "user" || v.Seq <= 0 {
+		return Source{}
+	}
+	return v
+}
+
+func (s Scope) note(data json.RawMessage, body Paragraphs) *Note {
+	n := field[Note](data)
+	if body == nil {
+		body = s.source(n.Target).Body
+	} else {
+		n.Target = ""
+	}
+	n.Original = body.At(n.Paragraph, n.Sentence)
+	if !text(n.Original) || !text(n.Explanation) || !text(n.Suggestion) || strings.ContainsRune(n.Tone+n.Alternative, 0) {
+		return nil
+	}
+	return &n
+}
+
+func (s Scope) Parse(raw []byte) (Reply, error) {
+	fields := field[map[string]json.RawMessage](raw)
+	r := Reply{Body: field[Paragraphs](fields["reply_paragraphs"])}
+	if !validBody(r.Body, s.Language) {
+		return Reply{}, errors.New("invalid reply")
+	}
+	r.Correction = s.note(fields["correction_note"], nil)
+	r.Nuance = s.note(fields["nuance_note"], r.Body)
+	if photo := field[string](fields["attach_photo_id"]); s.Photos[photo] {
+		r.Photo = photo
+	}
+	for _, work := range list[string](fields["recommended_work_ids"]) {
+		if s.Works[work] && !slices.Contains(r.Works, work) {
+			r.Works = append(r.Works, work)
+		}
+		if len(r.Works) == 2 {
+			break
+		}
+	}
+	s.State.Sources = map[string]int{}
+	for id := range s.Inputs {
+		s.State.Sources[id] = s.source(id).Seq
+	}
+	m := field[map[string]json.RawMessage](fields["memory_patch"])
+	loops := list[memory.Entry](m["add_open_loops"])
+	for i, v := range loops {
+		if !s.Works[v.Work] {
+			loops[i].Work = ""
+		}
+	}
+	r.Memory = s.State.Filter(memory.Patch{
+		Facts: list[memory.Fact](m["upsert_facts"]), Loops: loops,
+		Resolve: list[string](m["resolve_open_loop_ids"]), Moments: list[memory.Entry](m["add_shared_moments"]),
+		Used: list[string](m["used_shared_moment_ids"]), Stage: field[int](m["requested_tone_stage"]),
+	})
+	return r, nil
+}
