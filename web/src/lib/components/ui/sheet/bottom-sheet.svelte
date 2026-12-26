@@ -2,10 +2,10 @@
 import { X } from '@lucide/svelte';
 import type { Snippet } from 'svelte';
 import { fly } from 'svelte/transition';
+import { Button } from '#lib/components/ui/button/index.ts';
 import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import { motionDuration } from '#lib/ui/motion.ts';
 
-// title 을 주면 시트가 제목과 닫기 버튼을 위에 고정해 그린다. label 만 주는 방식은 제목 줄을 직접 그리는 시트용이다
 type Heading = { title: string; label?: never } | { label: string; title?: never };
 
 type Props = Heading & {
@@ -16,7 +16,6 @@ type Props = Heading & {
 	fallbackFocus?: HTMLElement;
 	onClose: () => void;
 	badge?: Snippet;
-	/** 저장·보내기 같은 주 동작. 시트 아래에 고정돼 본문이 길어도 보인다 */
 	actions?: Snippet;
 	children: Snippet;
 };
@@ -102,6 +101,7 @@ function handleEnd(): void {
 	placement="bottom"
 >
 	<div
+		data-slot="sheet"
 		class="sheet-panel relative flex max-h-[86%] w-full min-w-0 translate-y-(--drag-y) touch-pan-y flex-col overflow-hidden rounded-t-sheet bg-card {dragY > 0
 			? 'transition-none'
 			: ''}"
@@ -132,15 +132,16 @@ function handleEnd(): void {
 							<p class="truncate text-micro text-ink-3 tnum">{subtitle}</p>
 						{/if}
 					</div>
-					<button
-						type="button"
-						class="icon-btn -mr-2 shrink-0 disabled:cursor-default disabled:opacity-45"
+					<Button
+						variant="ghost"
+						size="icon"
+						class="-mr-2 shrink-0"
 						aria-label={closeLabel ?? `${title} 닫기`}
 						disabled={busy}
 						onclick={onClose}
 					>
 						<X size={18} strokeWidth={2.2} aria-hidden="true" />
-					</button>
+					</Button>
 				</div>
 			{/if}
 		</div>

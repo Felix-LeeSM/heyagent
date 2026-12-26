@@ -33,6 +33,7 @@ okf_version: "0.3"
 * [Persona Guide](internal/persona/AGENTS.md) - Validate static character sheets and restrict prompt disclosure.
 * [Database Guide](internal/db/AGENTS.md) - Forward migrations and isolated PostgreSQL tests for Hey Agent.
 * [web Guide](web/AGENTS.md) - SvelteKit static frontend for heyagent, covering build output, Biome, svelte-check, and Vitest gates, UI rules, the pure domain layer, and web testing specifics.
+* [UI Primitives Guide](web/src/lib/components/ui/AGENTS.md) - Domain-blind shadcn-svelte primitive catalog, data-slot and Cool Sage token rules, and ModalDialog ownership under web/src/lib/components/ui/.
 
 # Subdirectories
 

@@ -1,7 +1,7 @@
 <script lang="ts">
 import { Bell, Bookmark, BookmarkCheck, Trash2 } from '@lucide/svelte';
 import { onMount } from 'svelte';
-import BottomSheet from '#lib/components/sheets/BottomSheet.svelte';
+import { BottomSheet } from '#lib/components/ui/sheet/index.ts';
 import { api } from '#lib/session.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
 

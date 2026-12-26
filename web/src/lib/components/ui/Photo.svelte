@@ -44,6 +44,7 @@ let tone = $derived(toneOf(photo.src || badge));
 <!-- 크기는 class(size-* 또는 aspect-*)로만 정해 사진이 오기 전에 칸이 잡힌다 (web/AGENTS.md#ui-rules) -->
 {#if failed === photo.src}
 	<span
+		data-slot="photo"
 		data-photo-fallback={badge ? 'initial' : 'mail'}
 		role={alt ? 'img' : undefined}
 		aria-label={alt || undefined}
@@ -56,6 +57,7 @@ let tone = $derived(toneOf(photo.src || badge));
 	</span>
 {:else}
 	<img
+		data-slot="photo"
 		onerror={() => {
 			failed = photo.src;
 		}}

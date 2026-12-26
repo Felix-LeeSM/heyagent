@@ -32,6 +32,22 @@
 	--color-toast-card-bg: var(--toast-card-bg);
 	--color-toast-card-ink: var(--toast-card-ink);
 	--color-toast-card-sub: var(--toast-card-sub);
+	--color-background: var(--background);
+	--color-foreground: var(--foreground);
+	--color-card-foreground: var(--card-foreground);
+	--color-popover: var(--popover);
+	--color-popover-foreground: var(--popover-foreground);
+	--color-primary: var(--primary);
+	--color-primary-foreground: var(--primary-foreground);
+	--color-secondary: var(--secondary);
+	--color-secondary-foreground: var(--secondary-foreground);
+	--color-muted: var(--muted);
+	--color-muted-foreground: var(--muted-foreground);
+	--color-destructive: var(--destructive);
+	--color-destructive-foreground: var(--destructive-foreground);
+	--color-border: var(--border);
+	--color-input: var(--input);
+	--color-ring: var(--ring);
 	--shadow-toast: var(--toast-card-shadow);
 }
 
@@ -81,6 +97,24 @@
 		--primary-ink: var(--on-accent);
 		--primary-line: transparent;
 		--primary-hover-bg: var(--accent-hover);
+		/* shadcn-svelte 시맨틱 토큰을 Cool Sage 팔레트에 매핑한다 (--accent 자체는 #166b5b 유지). */
+		--background: var(--canvas);
+		--foreground: var(--ink-1);
+		--card-foreground: var(--ink-1);
+		--popover: var(--card);
+		--popover-foreground: var(--ink-1);
+		--primary: var(--accent);
+		--primary-foreground: var(--on-accent);
+		--secondary: var(--tile);
+		--secondary-foreground: var(--ink-1);
+		--muted: var(--tile);
+		--muted-foreground: var(--ink-3);
+		--destructive: var(--error-ink);
+		--destructive-foreground: #ffffff;
+		--border: var(--hairline);
+		--input: var(--hairline);
+		--ring: var(--accent);
+		--radius: 0.875rem;
 	}
 
 	:root,

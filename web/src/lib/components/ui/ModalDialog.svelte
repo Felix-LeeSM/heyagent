@@ -49,6 +49,7 @@ function handleClick(event: MouseEvent): void {
 	<!-- 키보드 닫기는 dialog의 cancel(Escape)이 맡고, click은 배경 탭 닫기만 처리한다. -->
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 	<dialog
+		data-slot="modal-dialog"
 		class="modal-dialog"
 		aria-labelledby={labelledBy}
 		aria-label={labelledBy ? undefined : label}
