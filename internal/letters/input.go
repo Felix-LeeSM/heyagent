@@ -55,16 +55,16 @@ func Split(text string) Paragraphs {
 		}
 		chars := []rune(line)
 		start := 0
-		for i, c := range chars {
-			last := i+1 == len(chars)
-			if !last {
-				next := chars[i+1]
-				closes := strings.ContainsRune("。！？!?」”’", next)
-				end := strings.ContainsRune("。！？!?", c) || c == '.' && unicode.IsSpace(next)
-				if i > 0 && strings.ContainsRune("」”’", c) && strings.ContainsRune("。！？!? .", chars[i-1]) {
-					end = true
+		for i := 0; i < len(chars); i++ {
+			c := chars[i]
+			if i+1 < len(chars) {
+				if !strings.ContainsRune("。！？!?.", c) {
+					continue
 				}
-				if closes || !end {
+				for i+1 < len(chars) && strings.ContainsRune(`。！？!?.」』”’"'`, chars[i+1]) {
+					i++
+				}
+				if c == '.' && i+1 < len(chars) && !unicode.IsSpace(chars[i+1]) {
 					continue
 				}
 			}

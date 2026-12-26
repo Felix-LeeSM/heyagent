@@ -59,3 +59,17 @@ func TestBudget(t *testing.T) {
 		t.Fatal("world budget")
 	}
 }
+
+func TestQuotes(t *testing.T) {
+	t.Parallel()
+	for _, first := range []string{`"Hi!"`, `"Hi."`, "「そう？」", "“Sure!”"} {
+		p := Split(first + " Next.")
+		if p.At(1, 1) != first || p.At(1, 2) != "Next." || p.At(1, 3) != "" {
+			t.Error(p)
+		}
+	}
+	w, err := Fit(Window{History: 1, Episodes: 1, Moments: 1, Letters: 1}, false, func(w Window) int { return 11998 + w.History + w.Moments + w.Episodes })
+	if err != nil || w != (Window{Episodes: 1, Moments: 1, Letters: 1}) {
+		t.Fatal(w, err)
+	}
+}
