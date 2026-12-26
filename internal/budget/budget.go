@@ -9,6 +9,9 @@ type Price struct {
 	Input, Output, Thinking, Cap int64
 	Level                        string
 }
+
+const PhotoInputTokens = 2048
+
 type Rates map[string]Price
 type Usage struct{ Input, Output, Thinking int64 }
 
@@ -37,7 +40,7 @@ func (p Price) Maximum(world bool, photos int) (int64, error) {
 	if world {
 		return p.Cost(Usage{4000, 800, p.Cap})
 	}
-	return p.Cost(Usage{12000 + 1000*int64(photos), 2048, p.Cap})
+	return p.Cost(Usage{12000 + PhotoInputTokens*int64(photos), 2048, p.Cap})
 }
 
 func (r Rates) Allows(available int64, model string, world bool, photos int) bool {

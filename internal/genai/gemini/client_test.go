@@ -134,7 +134,7 @@ func TestHeliumThinkingLevelWire(t *testing.T) {
 			t.Error("thinkingBudget must be omitted when thinkingLevel is set")
 		}
 		if step.Add(1) == 1 {
-			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":1000,"candidatesTokenCount":1500,"thoughtsTokenCount":2400,"totalTokenCount":4900,"serviceTier":"flex"}}`))
+			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":14048,"candidatesTokenCount":1500,"thoughtsTokenCount":2400,"totalTokenCount":17948,"serviceTier":"flex"}}`))
 			return
 		}
 		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":1000,"candidatesTokenCount":2000,"thoughtsTokenCount":2097,"totalTokenCount":5097,"serviceTier":"flex"}}`))
@@ -149,13 +149,13 @@ func TestHeliumThinkingLevelWire(t *testing.T) {
 	}
 	c := New(l, "synthetic")
 	c.endpoint = srv.URL + "/"
-	req := Request{Text: "synthetic", Call: store.Call{Model: "gemini-helium", Ref: 1, User: 1, Persona: "a", Thread: 1, Reason: "user_letter_reply", Attempt: 1}}
+	req := Request{Text: "synthetic", Images: [][]byte{{1}}, Call: store.Call{Photos: 1, Model: "gemini-helium", Ref: 1, User: 1, Persona: "a", Thread: 1, Reason: "user_letter_reply", Attempt: 1}}
 	data, err := c.Generate(ctx, req)
 	if err != nil || string(data) != "{}" {
 		t.Fatalf("valid combined output+thinking rejected: %s %v", data, err)
 	}
 	var settled int64
-	if err := p.QueryRow(ctx, "SELECT settled_micros FROM ai_budget_ledger LIMIT 1").Scan(&settled); err != nil || settled != 15375 {
+	if err := p.QueryRow(ctx, "SELECT settled_micros FROM ai_budget_ledger LIMIT 1").Scan(&settled); err != nil || settled != 25161 {
 		t.Fatalf("unexpected settled cost: %d %v", settled, err)
 	}
 	req.Call.Attempt = 2

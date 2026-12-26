@@ -104,7 +104,7 @@ func (c Client) GenerateWith(ctx context.Context, r Request, claim func(pgx.Tx) 
 	}
 	if usage != nil {
 		rate := c.ledger.Rates[r.Call.Model]
-		inCap, outCap := int64(12000)+int64(r.Call.Photos)*1000, int64(2048)
+		inCap, outCap := int64(12000)+int64(r.Call.Photos)*budget.PhotoInputTokens, int64(2048)
 		if r.Call.World {
 			inCap, outCap = 4000, 800
 		}

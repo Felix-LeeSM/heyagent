@@ -18,7 +18,7 @@ func TestReservations(t *testing.T) {
 	if err := Migrate(ctx, p); err != nil {
 		t.Fatal(err)
 	}
-	execute(t, p, `UPDATE app_settings SET ai_calls_paused=false,monthly_limit_micros=2305,allowed_models='{a}';
+	execute(t, p, `UPDATE app_settings SET ai_calls_paused=false,monthly_limit_micros=2724,allowed_models='{a}';
  INSERT INTO users(id) VALUES(1);
  INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a');
  INSERT INTO reply_jobs(id,thread_id,status,scheduled_write_at,deliver_at) VALUES(1,1,'budget_hold',now(),now())`)
@@ -64,7 +64,7 @@ func TestReservations(t *testing.T) {
 	if err := p.QueryRow(ctx, "SELECT settled_micros=490 AND involved_user_id IS NULL AND trigger_reason='world_tick_manual' FROM ai_budget_ledger").Scan(&ok); err != nil || !ok {
 		t.Fatal(err)
 	}
-	execute(t, p, "UPDATE app_settings SET monthly_limit_micros=2105")
+	execute(t, p, "UPDATE app_settings SET monthly_limit_micros=2315")
 	if err := l.Resume(ctx, func(context.Context, pgx.Tx, int64) (string, int, error) { return "a", 2, nil }); err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ INSERT INTO reply_jobs(id,thread_id,status,scheduled_write_at,deliver_at) VALUES
 	}
 	const ready = "SELECT status='queued' FROM reply_jobs"
 	const hold = "UPDATE reply_jobs SET status='budget_hold'"
-	if err := l.Configure(ctx, 18496, []string{"a"}, false); err != nil {
+	if err := l.Configure(ctx, 20492, []string{"a"}, false); err != nil {
 		t.Fatal(err)
 	}
 	assert(ready)
@@ -128,7 +128,7 @@ INSERT INTO reply_jobs(id,thread_id,status,scheduled_write_at,deliver_at) VALUES
 	assert(ready)
 	id = reserve()
 	execute(t, p, hold)
-	if err := l.Configure(ctx, 18519, []string{"a"}, false); err != nil {
+	if err := l.Configure(ctx, 20515, []string{"a"}, false); err != nil {
 		t.Fatal(err)
 	}
 	assert("SELECT status='budget_hold' FROM reply_jobs")
@@ -137,11 +137,11 @@ INSERT INTO reply_jobs(id,thread_id,status,scheduled_write_at,deliver_at) VALUES
 	}
 	assert("SELECT settled_micros=23 AND input_tokens=10 AND output_tokens=2 AND thinking_tokens=3 FROM ai_budget_ledger WHERE status='settled'")
 	assert(ready)
-	if err := l.Settle(ctx, reserve(), &budget.Usage{Input: 19000}); err != nil {
+	if err := l.Settle(ctx, reserve(), &budget.Usage{Input: 20493}); err != nil {
 		t.Fatal(err)
 	}
 	assert("SELECT ai_calls_paused FROM app_settings")
-	assert("SELECT max(settled_micros)=19000 FROM ai_budget_ledger")
+	assert("SELECT max(settled_micros)=20493 FROM ai_budget_ledger")
 	execute(t, p, "UPDATE app_settings SET monthly_limit_micros=999999")
 	if _, err := l.Reserve(ctx, call); !errors.Is(err, budget.ErrLimit) {
 		t.Fatal(err)
