@@ -45,12 +45,13 @@ export function formatLocalTime(zone?: string): string {
 	}
 }
 
-export function formatTimeDiffFromSeoul(zone?: string): string {
+export function formatTimeDiffFromSeoul(zone?: string, atIso?: string): string {
 	if (!zone) {
 		return '';
 	}
 	try {
-		const now = new Date();
+		const ref = atIso ? new Date(atIso) : new Date();
+		const now = Number.isNaN(ref.getTime()) ? new Date() : ref;
 		const asOffset = (tz: string): number => {
 			const parts = new Intl.DateTimeFormat('en-US', {
 				timeZone: tz,

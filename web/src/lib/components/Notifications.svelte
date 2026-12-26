@@ -95,7 +95,7 @@ async function markAllRead(): Promise<void> {
 }
 </script>
 
-<div class="flex min-h-0 flex-1 flex-col bg-canvas">
+<div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
 	<header class="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-hairline bg-card px-2 py-1.5">
 		<div class="flex min-w-0 items-center gap-1">
 			<button
@@ -113,34 +113,35 @@ async function markAllRead(): Promise<void> {
 		</span>
 	</header>
 
-	<div class="flex shrink-0 items-center gap-1.5 border-b border-hairline bg-card px-3 py-2" role="group" aria-label="알림 필터">
-		<button
-			type="button"
-			class="min-h-8 cursor-pointer rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors {filter === 'all'
-				? 'bg-day-active-bg text-day-active-fg'
-				: 'bg-tile text-ink-2 hover:text-ink-1'}"
-			aria-pressed={filter === 'all'}
-			onclick={() => {
-				filter = 'all';
-			}}
-		>
-			전체 <span class="tnum">{items.length}</span>
-		</button>
-		<button
-			type="button"
-			class="min-h-8 cursor-pointer rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors {filter === 'unread'
-				? 'bg-day-active-bg text-day-active-fg'
-				: 'bg-tile text-ink-2 hover:text-ink-1'}"
-			aria-pressed={filter === 'unread'}
-			onclick={() => {
-				filter = 'unread';
-			}}
-		>
-			읽지 않음 <span class="tnum">{unreadCount}</span>
-		</button>
-	</div>
+	<div class="min-h-0 flex-1 overflow-y-auto">
+		<div class="flex items-center gap-1.5 border-b border-hairline bg-card px-3 py-2" role="group" aria-label="알림 필터">
+			<button
+				type="button"
+				class="min-h-8 cursor-pointer rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors {filter === 'all'
+					? 'bg-day-active-bg text-day-active-fg'
+					: 'bg-tile text-ink-2 hover:text-ink-1'}"
+				aria-pressed={filter === 'all'}
+				onclick={() => {
+					filter = 'all';
+				}}
+			>
+				전체 <span class="tnum">{items.length}</span>
+			</button>
+			<button
+				type="button"
+				class="min-h-8 cursor-pointer rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors {filter === 'unread'
+					? 'bg-day-active-bg text-day-active-fg'
+					: 'bg-tile text-ink-2 hover:text-ink-1'}"
+				aria-pressed={filter === 'unread'}
+				onclick={() => {
+					filter = 'unread';
+				}}
+			>
+				읽지 않음 <span class="tnum">{unreadCount}</span>
+			</button>
+		</div>
 
-	<div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-2 overflow-y-auto px-3 pt-3 pb-4">
+		<div class="grid grid-cols-[minmax(0,1fr)] content-start gap-2 px-3 pt-3 pb-4">
 		{#if error}
 			<p role="alert" class="rounded-tile bg-error-bg px-3 py-2 text-caption text-error-ink">{error}</p>
 		{/if}
@@ -185,7 +186,7 @@ async function markAllRead(): Promise<void> {
 					<div class="grid min-w-0 flex-1 gap-0.5">
 						<div class="flex min-w-0 items-start justify-between gap-2">
 							<p class="min-w-0 text-caption leading-snug text-ink-1 [overflow-wrap:anywhere] {item.read ? 'font-semibold' : 'font-bold'}">
-								{item.persona ? `${personaNames[item.persona] ?? item.persona} · ` : ''}{delivered ? '답장이 도착했어요' : '답장이 평소보다 조금 늦어지고 있어요'}
+								{item.persona ? `${personaNames[item.persona] ?? item.persona}님의 ` : ''}{delivered ? '답장이 도착했어요' : '답장이 평소보다 조금 늦어지고 있어요'}
 							</p>
 							<span class="shrink-0 text-micro text-ink-3 tnum">{formatDate(item.created)}</span>
 						</div>
@@ -196,9 +197,14 @@ async function markAllRead(): Promise<void> {
 				</button>
 			{/each}
 		{/if}
+		</div>
 	</div>
 
-	<div class="shrink-0 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]">
+	<div
+		role="group"
+		aria-label="알림 하단 작업"
+		class="flex shrink-0 items-center gap-2 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]"
+	>
 		<button
 			type="button"
 			class="inline-flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-tile bg-accent px-4 text-sm font-bold whitespace-nowrap text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-default disabled:bg-tile disabled:text-ink-3"

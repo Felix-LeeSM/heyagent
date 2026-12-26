@@ -113,6 +113,7 @@ with sync_playwright() as pw:
     p.get_by_text("test-unique-canary", exact=True).wait_for()
     check()
     click("돌아가기")
+    click("우편함")
     click("관리")
     p.get_by_text("운영 설정", exact=True).click()
     check()

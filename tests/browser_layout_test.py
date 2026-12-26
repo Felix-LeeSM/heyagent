@@ -405,6 +405,7 @@ def check_compose_draft_persistence(browser, base):
     assert p4.get_by_role("button").filter(has_text="haruka").count() == 1
     assert p4.get_by_text("작성 중", exact=True).count() == 0
     assert_no_horizontal_overflow(p4, "existing thread draft badge 320/150")
+    p4.get_by_role("navigation", name="주 메뉴").get_by_role("button", name="내 프로필", exact=True).click()
     p4.get_by_role("button", name="로그아웃", exact=True).click()
     p4.get_by_role("button", name="패스키로 로그인").wait_for()
     assert p4.evaluate("Object.keys(localStorage).filter(k => k.startsWith('heyagent:draft:'))") == []
@@ -474,6 +475,10 @@ def check_css_and_motion(browser, base: str) -> None:
         page.goto(base, wait_until="networkidle")
         empty_copy = page.get_by_text("나와 취향이 맞는 펜팔을 찾아보세요.", exact=False)
         empty_copy.wait_for()
+        canvas_bg = page.locator("[data-tone='T1']").first.evaluate(
+            "el => getComputedStyle(el).backgroundColor"
+        )
+        assert canvas_bg == "rgb(239, 244, 242)", f"Cool Sage --canvas missing: {canvas_bg}"
         margins = empty_copy.evaluate(
             "el => { const s = getComputedStyle(el); return [parseFloat(s.marginTop), parseFloat(s.marginBottom)]; }"
         )
@@ -522,6 +527,10 @@ def check_css_and_motion(browser, base: str) -> None:
 
         # BottomSheet/ModalDialog slide motion and ToastLayer smoke
         page.get_by_role("navigation", name="주 메뉴").get_by_role("button", name="펜팔 찾기", exact=True).click()
+        all_lang_bg = page.get_by_role("group", name="언어 필터").get_by_role("button", name="전체", exact=True).evaluate(
+            "el => getComputedStyle(el).backgroundColor"
+        )
+        assert all_lang_bg == "rgb(22, 107, 91)", f"active filter pill should be teal accent: {all_lang_bg}"
         page.get_by_role("button", name="성향 선택").click()
         sheet_panel = page.get_by_role("dialog").locator("[role='presentation']")
         sheet_panel.wait_for(state="visible")
@@ -883,10 +892,11 @@ def main() -> int:
                         "scale => document.documentElement.style.fontSize = scale",
                         f"{scale}%",
                     )
-                    heading = page.get_by_role("heading", name="Hey Agent", exact=True)
-                    assert heading.is_visible(), f"Missing heyagent heading at {url}"
+                    heading = page.get_by_role("heading", name="AI와 천천히 펜팔하며 일본어 · 영어 익히기", exact=True)
+                    assert heading.is_visible(), f"Missing landing heading at {url}"
+                    assert page.locator("header").get_by_text("heyagent", exact=True).is_visible()
                     assert page.get_by_text("AI 펜팔", exact=False).first.is_visible()
-                    margin_top = page.get_by_text("AI 펜팔", exact=False).first.evaluate(
+                    margin_top = page.get_by_text("바로바로 답장할 필요 없이", exact=False).first.evaluate(
                         "el => parseFloat(getComputedStyle(el).marginTop)"
                     )
                     assert margin_top >= 8, f"Tailwind margin utility overridden: {margin_top}px at {url}"

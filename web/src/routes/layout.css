@@ -85,15 +85,15 @@
 
 	:root,
 	[data-tone="T1"] {
-		--canvas: #f2f4f6;
+		--canvas: #eff4f2;
 		--card: #ffffff;
-		--tile: #f5f6f8;
-		--hairline: #eff1f4;
-		--ink-1: #191f28;
-		--ink-2: #4e5968;
-		--ink-3: #616c79;
-		--day-active-bg: #191f28;
-		--day-active-fg: #ffffff;
+		--tile: var(--accent-soft);
+		--hairline: #dfe9e5;
+		--ink-1: #192c27;
+		--ink-2: #4c605a;
+		--ink-3: #5d706a;
+		--day-active-bg: var(--accent);
+		--day-active-fg: var(--on-accent);
 		--accent: #166b5b;
 		--accent-hover: #115649;
 		--accent-soft: #f1f7f5;
@@ -108,7 +108,7 @@
 		--info-ink: #0f5d94;
 		--ok-bg: #eef6ef;
 		--ok-ink: #2e6634;
-		--shadow-ink: #191f28;
+		--shadow-ink: #192c27;
 	}
 
 	body {
