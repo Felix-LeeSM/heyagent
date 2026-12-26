@@ -170,5 +170,7 @@ status: draft
 }
 ```
 
+`internal/letters/reply.go#Parse`는 서버가 확정한 현재 입력과 관계별 ID, 활성 작품·미전송 사진 목록만 받는다. 본문의 주된 문자군(가나·한자 또는 라틴 문자)을 검사한다. `internal/memory/change.go#Filter`에는 활성 사실을 마지막 참조가 오래된 순서로 전달하고, 결과는 배달 직전 최신 관계로 재검증한다.
+
 - **관계 검증**: `correction_note.target_letter_id`는 이번 확정 `input_letter_ids`에 포함된 동일 스레드의 `sender=user` 편지여야 한다. 해당 편지에서 문단·문장 범위를 확인하고 원문을 서버가 가져온다. 약속·공유 기억 ID도 같은 관계에 속해야 한다. `attach_photo_id`는 현재 캐릭터의 동봉 가능 카탈로그 ID만 허용한다. 검증 실패 시 해당 항목만 폐기한다.
 - **인덱스 규약과 부분 실패 격리**: `paragraph_index`·`sentence_index`는 모두 **1-based**이며 `correction_note`는 명시된 `target_letter_id` 내부의 순번, `nuance_note`는 `reply_paragraphs` 내부의 순번을 가리킨다. `reply_paragraphs`가 비어 있거나 캐릭터 언어 검증에 실패할 때만 호출 실패(재시도 대상)로 처리한다. 노트 인덱스가 범위를 벗어나거나, `recommended_work_ids`에 카탈로그 밖 ID가 섞이거나, `attach_photo_id`가 이미 보낸 사진이거나, `memory_patch` 개별 항목이 출처 편지 소유권·크기·`tone_stage` 상한 검증에 실패하면 **유효한 답장 본문은 그대로 살리고 해당 부적격 하위 항목만 버린 뒤** 경고 코드만 로그에 남긴다.
