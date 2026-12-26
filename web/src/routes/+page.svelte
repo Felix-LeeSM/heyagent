@@ -176,7 +176,7 @@ async function favourite(p: Penpal) {
 </main>
 
 <ModalDialog open={filtering} placement="bottom" label="성향 선택" onClose={()=>filtering=false}>
-<div class="rounded-t-sheet bg-card p-5"><h2 class="mb-4 text-xl font-bold">성향 선택</h2>
+<div class="max-h-[85dvh] w-full overflow-y-auto rounded-t-sheet bg-card p-5"><h2 class="mb-4 text-xl font-bold">성향 선택</h2>
 {#each ['',...traits] as value}
 <button class="flex min-h-12 w-full justify-between py-3" onclick={()=>{trait=value;filtering=false}}>{value||'전체'}{#if trait===value}<Check aria-hidden="true"/>{/if}</button>
 {/each}</div></ModalDialog>
