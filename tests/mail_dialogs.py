@@ -110,7 +110,7 @@ with sync_playwright() as pw:
             assert button.evaluate("b=>b===document.activeElement"), title
             assert not errors, errors
 
-        page.get_by_text("편지 쓰기", exact=True).click()
+        page.get_by_role("button", name="편지 쓰기", exact=True).click()
         field = page.get_by_label("편지 내용")
         field.fill("synthetic unsent")
         page.get_by_text("편지 보내기", exact=True).click()
@@ -119,7 +119,7 @@ with sync_playwright() as pw:
         assert not errors, errors
         page.keyboard.press("Escape")
         page.get_by_role("dialog").wait_for(state="detached")
-        page.get_by_text("돌아가기", exact=True).click()
+        page.get_by_role("button", name="돌아가기", exact=True).click()
         thread.wait_for()
         thread.get_by_text("1", exact=True).wait_for(state="detached")
         page.close()

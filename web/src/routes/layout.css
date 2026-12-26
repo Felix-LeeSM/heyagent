@@ -419,4 +419,41 @@
 		background: var(--error-bg);
 		color: var(--error-ink);
 	}
+
+	.popover-layer {
+		position: fixed;
+		inset: 0;
+		width: auto;
+		height: auto;
+		margin: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		color: inherit;
+		overflow: hidden;
+		pointer-events: none;
+	}
+
+	.popover-layer[data-framed] {
+		inset: auto;
+		top: var(--clip-top);
+		left: var(--clip-left);
+		width: var(--clip-width);
+		height: var(--clip-height);
+		border-radius: var(--clip-radius);
+	}
+
+	.popover-layer-area {
+		position: absolute;
+		inset: 0;
+		pointer-events: none;
+	}
+
+	[data-framed] .popover-layer-area {
+		inset: auto;
+		top: var(--area-top);
+		left: var(--area-left);
+		width: var(--area-width);
+		height: var(--area-height);
+	}
 }

@@ -479,6 +479,23 @@ function openThreadById(personaId: string): void {
 					}}
 					onToggleFavourite={favourite}
 				/>
+			{:else if current}
+				<Thread
+					id={current.id}
+					name={current.name}
+					zone={current.zone}
+					city={current.city}
+					distance={current.distance}
+					pace={current.pace}
+					language={current.language}
+					onOpenProfile={() => {
+						selected = current;
+					}}
+					close={() => {
+						current = undefined;
+						void load();
+					}}
+				/>
 			{:else}
 				<header class="flex min-h-13 shrink-0 items-center justify-between gap-2 border-b border-hairline bg-card px-4 py-1.5">
 					<h1 class="pp-serif min-w-0 truncate text-lg font-bold tracking-wide text-accent">Hey Agent</h1>
@@ -519,21 +536,26 @@ function openThreadById(personaId: string): void {
 					{/if}
 
 					{#if tab === '표현 노트' && !current}
-						<Notebook />
+						<Notebook {personaNames} />
 					{:else if tab === '내 프로필' && !current}
-						<Profile />
+						<Profile
+							admin={account.admin}
+							{unreadNotices}
+							onOpenAlerts={() => {
+								alertsOpen = true;
+							}}
+							onOpenNotes={() => {
+								selectTab('표현 노트');
+							}}
+							onOpenAdmin={() => {
+								current = undefined;
+								alertsOpen = false;
+								tab = '운영 현황';
+							}}
+							onLogout={logout}
+						/>
 					{:else if account.admin && tab === '운영 현황' && !current}
 						<Admin />
-					{:else if current}
-						<Thread
-							id={current.id}
-							name={current.name}
-							zone={current.zone}
-							close={() => {
-								current = undefined;
-								void load();
-							}}
-						/>
 					{:else if tab === '우편함'}
 						<div class="mb-3 flex items-center justify-between gap-2">
 							<h2 class="text-lg font-bold tracking-tight text-ink-1">우편함</h2>

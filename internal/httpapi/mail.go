@@ -310,7 +310,7 @@ WHERE t.user_id=$1 AND t.persona_id=$2 FOR UPDATE OF t`, a.ID, s.PersonaID).Scan
 		}
 		rows, err := tx.Query(ctx, `SELECT jsonb_build_object('id',l.id::text,'from',l.sender,'body',l.paragraphs,'sent',l.sent_at,'read',l.read_at,
 'photos',ARRAY(SELECT id::text FROM letter_photos WHERE letter_id=l.id ORDER BY id),
-'notes',ARRAY(SELECT jsonb_build_object('id',id::text,'paragraph',paragraph_index,'sentence',sentence_index) FROM letter_notes WHERE letter_id=l.id AND visible_at<=now()))
+'notes',ARRAY(SELECT jsonb_build_object('id',id::text,'kind',kind,'paragraph',paragraph_index,'sentence',sentence_index) FROM letter_notes WHERE letter_id=l.id AND visible_at<=now()))
 FROM letters l WHERE l.thread_id=$1 AND l.delivered_at IS NOT NULL ORDER BY l.seq`, id)
 		if err != nil {
 			return err

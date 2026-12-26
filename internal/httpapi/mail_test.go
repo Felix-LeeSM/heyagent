@@ -3,6 +3,7 @@ package httpapi
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"image"
 	"image/jpeg"
 	"mime/multipart"
@@ -135,6 +136,31 @@ SELECT id,'persona_catalog','a-snap-1','personas/a/a-snap-1/test.jpg',10,10 FROM
 		t.Error("inbox missing hasPhoto=true for latest letter with photo")
 	}
 	call(1, "GET", "threads/a", "", 200)
+	if _, err := p.Exec(ctx, `INSERT INTO letter_notes(thread_id,letter_id,kind,paragraph_index,sentence_index,original_text,suggestion,explanation,visible_at)
+SELECT t.id,l.id,'nuance',1,1,'visible','alt','tip',now() FROM threads t JOIN letters l ON l.thread_id=t.id WHERE t.persona_id='a' AND l.sender='persona' LIMIT 1`); err != nil {
+		t.Fatal(err)
+	}
+	threadBody := call(1, "GET", "threads/a", "", 200)
+	var parsedThread struct {
+		Letters []struct {
+			From  string `json:"from"`
+			Notes []struct {
+				Kind string `json:"kind"`
+			} `json:"notes"`
+		} `json:"letters"`
+	}
+	if err := json.Unmarshal([]byte(threadBody), &parsedThread); err != nil {
+		t.Fatalf("decode thread: %v (%s)", err, threadBody)
+	}
+	foundNuance := false
+	for _, letter := range parsedThread.Letters {
+		if letter.From == "persona" && len(letter.Notes) > 0 && letter.Notes[0].Kind == "nuance" {
+			foundNuance = true
+		}
+	}
+	if !foundNuance {
+		t.Errorf("thread persona letter notes missing kind=nuance in %s", threadBody)
+	}
 	call(1, "HEAD", "threads/a", "", 200)
 	if !strings.Contains(call(1, "GET", "inbox", "", 200), `"unread":1`) {
 		t.Error("GET changed read state")
