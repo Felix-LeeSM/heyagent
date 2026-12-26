@@ -1,6 +1,7 @@
 <script lang="ts">
 import { ArrowUpRight, Check, Compass, Inbox, KeyRound, Mail, Send } from '@lucide/svelte';
 import { onMount } from 'svelte';
+import Thread from '#lib/components/Thread.svelte';
 import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
 import { type Account, api, passkey } from '#lib/session.ts';
@@ -9,13 +10,20 @@ type Penpal = {
 	id: string;
 	name: string;
 	city: string;
+	zone: string;
 	language: string;
 	status: string;
 	traits: string[];
 	about: string;
 	favourite: boolean;
 };
-type Thread = { personaId: string; name: string; preview: string; unread: number; state: string };
+type InboxThread = {
+	personaId: string;
+	name: string;
+	preview: string;
+	unread: number;
+	state: string;
+};
 let account = $state<Account>();
 let code = $state('');
 let recovery = $state(false);
@@ -26,9 +34,10 @@ let tab = $state('우편함');
 let language = $state('');
 let trait = $state('');
 let filtering = $state(false);
+let current = $state<Penpal>();
 let selected = $state<Penpal>();
 let people = $state<Penpal[]>([]);
-let threads = $state<Thread[]>([]);
+let threads = $state<InboxThread[]>([]);
 const tabs = [
 	{ label: '우편함', icon: Inbox },
 	{ label: '펜팔 찾기', icon: Compass }
@@ -43,7 +52,7 @@ const primary =
 	'flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-accent px-4 py-3 font-semibold text-on-accent hover:bg-accent-hover disabled:opacity-60';
 async function load() {
 	try {
-		const [list, mail] = await Promise.all([api<Penpal[]>('people'), api<Thread[]>('inbox')]);
+		const [list, mail] = await Promise.all([api<Penpal[]>('people'), api<InboxThread[]>('inbox')]);
 		people = list ?? [];
 		threads = mail ?? [];
 	} catch {
@@ -138,6 +147,8 @@ async function favourite(p: Penpal) {
 <button class="mt-8 {primary}" disabled={!ready||pending} onclick={login}><KeyRound aria-hidden="true"/>{pending?'확인 중…':code?(recovery?'이 기기에 패스키 추가':'패스키로 가입하기'):'패스키로 로그인'}</button>
 {#if !code}<p class="mt-4 text-center text-caption text-ink-2">처음이라면 초대 링크를 열어 주세요.</p>{/if}
 </div>
+{:else if current}
+<Thread id={current.id} name={current.name} zone={current.zone} close={()=>{current=undefined;void load()}}/>
 {:else if tab==='우편함'}
 <h1 class="text-2xl font-bold">우편함</h1>
 {#if !threads.length}
@@ -145,7 +156,7 @@ async function favourite(p: Penpal) {
 <button class={primary} onclick={()=>tab='펜팔 찾기'}>펜팔 찾기<ArrowUpRight aria-hidden="true"/></button></div>
 {/if}
 {#each threads as thread (thread.personaId)}
-<button class="flex w-full items-center gap-3 border-b border-hairline py-4 text-left" onclick={()=>selected=people.find(p=>p.id===thread.personaId)}>
+<button class="flex w-full items-center gap-3 border-b border-hairline py-4 text-left" onclick={()=>current=people.find(p=>p.id===thread.personaId)}>
 <Photo photo={{src:'/api/avatars/'+thread.personaId}} alt="" class="size-14 rounded-full"/>
 <div class="min-w-0 flex-1"><strong>{thread.name}</strong><p class="truncate text-sm text-ink-2" title={thread.preview}>{thread.preview||'사진 편지'}</p></div>
 {#if thread.unread}<span class="rounded-full bg-accent px-2 text-on-accent">{thread.unread}</span>{/if}
@@ -170,7 +181,7 @@ async function favourite(p: Penpal) {
 {#if account}
 <nav class="sticky bottom-0 grid grid-cols-2 border-t border-hairline bg-card py-3" aria-label="주 메뉴">
 {#each tabs as item}
-<button aria-current={tab===item.label?'page':undefined} class="grid justify-items-center gap-1 text-caption text-ink-2 aria-[current=page]:font-bold aria-[current=page]:text-accent" onclick={()=>tab=item.label}><item.icon aria-hidden="true"/>{item.label}</button>
+<button aria-current={tab===item.label?'page':undefined} class="grid justify-items-center gap-1 text-caption text-ink-2 aria-[current=page]:font-bold aria-[current=page]:text-accent" onclick={()=>{current=undefined;tab=item.label;void load()}}><item.icon aria-hidden="true"/>{item.label}</button>
 {/each}</nav>
 {/if}
 </main>
@@ -186,7 +197,8 @@ async function favourite(p: Penpal) {
 <div class="grid max-h-[85dvh] gap-4 overflow-y-auto rounded-t-sheet bg-card p-6 [overflow-wrap:anywhere]">
 <Photo photo={{src:'/api/avatars/'+p.id}} alt="" class="size-24 rounded-full"/>
 <h2 class="text-xl font-bold">{p.name} · {p.city}</h2><p>{p.about}</p>
-<button class={primary} disabled={saving} onclick={()=>favourite(p)}>{p.favourite?'즐겨찾기 해제':'즐겨찾기'}</button>
+<button class={primary} onclick={()=>{current=p;selected=undefined}}>편지함 열기</button>
+<button class="min-h-11 text-accent" disabled={saving} onclick={()=>favourite(p)}>{p.favourite?'즐겨찾기 해제':'즐겨찾기'}</button>
 <button onclick={()=>selected=undefined}>닫기</button></div>
 {/if}
 </ModalDialog>

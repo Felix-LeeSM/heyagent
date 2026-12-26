@@ -28,12 +28,32 @@ def launch_browser(pw):
     return pw.chromium.launch(**kwargs)
 
 
-def open_app(browser, base_url: str, *, width: int, height: int, page_errors: list[str] | None = None) -> Page:
+def open_app(
+    browser,
+    base_url: str,
+    *,
+    width: int,
+    height: int,
+    page_errors: list[str] | None = None,
+) -> Page:
     """앱을 열고, 같은 출처 리소스(CSS·JS·이미지)가 하나라도 실패하면 레이아웃 단언 전에 원인을 그대로 보고한다."""
     page = browser.new_page(viewport={"width": width, "height": height})
     failed: list[str] = []
-    page.on("requestfailed", lambda req: req.url.startswith(base_url) and failed.append(f"{req.url} {req.failure}"))
-    page.on("response", lambda res: res.url.startswith(base_url) and res.url != base_url + "api/session" and res.status >= 400 and failed.append(f"{res.url} HTTP {res.status}"))
+    page.on(
+        "requestfailed",
+        lambda req: (
+            req.url.startswith(base_url) and failed.append(f"{req.url} {req.failure}")
+        ),
+    )
+    page.on(
+        "response",
+        lambda res: (
+            res.url.startswith(base_url)
+            and res.url != base_url + "api/session"
+            and res.status >= 400
+            and failed.append(f"{res.url} HTTP {res.status}")
+        ),
+    )
     if page_errors is not None:
         page.on("pageerror", lambda err: page_errors.append(str(err)))
     page.route("**/api/session", lambda route: route.fulfill(status=401))
@@ -91,17 +111,34 @@ def check_signup(browser, base):
             writes.append(route)
             return
         if path == "auth/codes/preview":
-            route.fulfill(json={"recovery": route.request.post_data_json["code"] == "recover"})
+            route.fulfill(
+                json={"recovery": route.request.post_data_json["code"] == "recover"}
+            )
             return
-        route.fulfill(json={
-            "session": {"id": 1, "admin": False},
-            "inbox": [],
-            "people": [{"id": "a", "name": "Aya", "city": "Tokyo", "language": "ja",
-                        "traits": ["반말"], "status": "Hi", "about": "Hello", "favourite": False}],
-        }.get(path, {}))
+        route.fulfill(
+            json={
+                "session": {"id": 1, "admin": False},
+                "inbox": [],
+                "people": [
+                    {
+                        "id": "a",
+                        "name": "Aya",
+                        "city": "Tokyo",
+                        "language": "ja",
+                        "traits": ["반말"],
+                        "status": "Hi",
+                        "about": "Hello",
+                        "favourite": False,
+                    }
+                ],
+            }.get(path, {})
+        )
 
     page.route("**/api/**", handle)
-    for token, label in [("invite", "패스키로 가입하기"), ("recover", "이 기기에 패스키 추가")]:
+    for token, label in [
+        ("invite", "패스키로 가입하기"),
+        ("recover", "이 기기에 패스키 추가"),
+    ]:
         page.goto(base + "?flow=" + token + "#code=" + token)
         page.get_by_text(label).wait_for()
         assert "#" not in page.url
@@ -135,6 +172,94 @@ def check_signup(browser, base):
     page.close()
 
 
+def check_composer(browser, base, width, scale):
+    page = browser.new_page(viewport={"width": width, "height": 820})
+    page.set_default_timeout(4500)
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+
+    def api(route):
+        path = route.request.url.split("/api/")[-1]
+        route.fulfill(
+            json={
+                "session": {"id": 1, "admin": False},
+                "auth/codes/preview": {"recovery": False},
+                "inbox": [],
+                "people": [
+                    {
+                        "name": "haruka",
+                        "id": "haruka",
+                        "language": "ja",
+                        "zone": "Asia/Tokyo",
+                        "traits": ["반말"],
+                        "city": "Tokyo",
+                        "status": "a" * 200,
+                        "about": "b" * 200,
+                    }
+                ],
+                "threads/haruka": {"letters": None, "state": "empty"},
+            }.get(path, {})
+        )
+
+    page.route("**/api/**", api)
+
+    def check():
+        page.evaluate("s=>document.documentElement.style.fontSize=s+'%'", scale)
+        page.wait_for_timeout(300)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (
+            page.evaluate("document.documentElement.scrollWidth")
+        )
+
+    page.goto(base + "/#code=synthetic")
+    page.get_by_text("패스키로 가입하기").wait_for()
+    assert "#" not in page.url
+    check()
+    page.goto(base + "/?test")
+    page.get_by_text("첫 편지를 보내 볼까요?").wait_for()
+    check()
+    page.get_by_text("펜팔 찾기").first.click()
+    page.get_by_text("haruka", exact=True).first.wait_for()
+    check()
+    page.get_by_text("haruka", exact=True).first.click()
+    page.get_by_role("dialog").wait_for()
+    check()
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(450)
+    assert page.evaluate("document.activeElement.innerText.includes('haruka')")
+    page.get_by_text("haruka", exact=True).first.click()
+    page.get_by_text("편지함 열기").click()
+    page.get_by_text("첫 편지에 오늘", exact=False).wait_for()
+    page.get_by_text("편지 쓰기").click()
+    field = page.get_by_label("편지 내용")
+    field.fill("가" * 2001)
+    send = page.get_by_role("button", name="편지 보내기")
+    assert send.is_disabled()
+    field.fill("가" * 2000)
+    assert send.is_enabled()
+    check()
+    field.fill("")
+    assert send.is_disabled()
+    jpg = page.evaluate(
+        """()=>{let c=document.createElement('canvas'); c.width=1600; c.height=900; return c.toDataURL('image/jpeg').split(',')[1]}"""
+    )
+    import base64
+
+    file = {
+        "name": "test.jpg",
+        "mimeType": "image/jpeg",
+        "buffer": base64.b64decode(jpg),
+    }
+    page.locator("input[type=file]").set_input_files([file, file])
+    page.get_by_label("2번째 사진 삭제").wait_for()
+    assert send.is_enabled()
+    assert page.locator("input[type=file]").is_disabled()
+    check()
+    send.click()
+    page.get_by_role("dialog").wait_for(state="hidden")
+    assert not errors, errors
+    page.close()
+
+
 def main() -> int:
     static_srv = None
     base_url = os.environ.get("HEYAGENT_PREVIEW_URL")
@@ -149,8 +274,13 @@ def main() -> int:
             for url in (base_url, (ROOT / "prototype/index.html").as_uri()):
                 for width, scale in ((360, 100), (320, 150)):
                     errors = []
-                    page = open_app(browser, url, width=width, height=720, page_errors=errors)
-                    page.evaluate("scale => document.documentElement.style.fontSize = scale", f"{scale}%")
+                    page = open_app(
+                        browser, url, width=width, height=720, page_errors=errors
+                    )
+                    page.evaluate(
+                        "scale => document.documentElement.style.fontSize = scale",
+                        f"{scale}%",
+                    )
                     heading = page.get_by_role("heading", name="Hey Agent", exact=True)
                     assert heading.is_visible(), f"Missing heyagent heading at {url}"
                     assert page.get_by_text("AI 펜팔", exact=False).first.is_visible()
@@ -160,6 +290,8 @@ def main() -> int:
                     assert not errors, errors
                     page.close()
             check_signup(browser, base_url)
+            for width, scale in ((360, 100), (320, 150)):
+                check_composer(browser, base_url.rstrip("/"), width, scale)
             browser.close()
         print("browser_layout_test: PASS (HTTP, file, 320px/150%, 360px, long heading)")
         return 0
