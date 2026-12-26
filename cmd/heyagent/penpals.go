@@ -82,7 +82,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	}
 	api.RegisterAudit(mux, languages)
 	api.RegisterAlerts(mux)
-	api.RegisterNotes(mux)
+	api.RegisterNotes(mux, languages)
 	httpapi.Media{API: api, Avatars: avatars, Get: worker.Get}.Register(mux)
 
 	go func(worker mail.Worker) {

@@ -8,6 +8,7 @@ import { toast } from '#lib/ui/toast.svelte.ts';
 type Entry = {
 	id: string;
 	persona: string;
+	language?: string;
 	kind: string;
 	original: string;
 	context?: string;
@@ -30,6 +31,10 @@ let saved = $state<Entry[]>([]);
 let entry = $state<Entry>();
 let busy = $state(false);
 let error = $state('');
+
+function langAttr(language?: string): 'ja' | 'en' | undefined {
+	return language === 'ja' || language === 'en' ? language : undefined;
+}
 
 function labelOf(personaId: string): string {
 	return personaNames[personaId] ?? personaId;
@@ -149,7 +154,7 @@ function handleClose(): void {
 					>
 						<div class="grid gap-0.5 rounded-tile bg-tile px-2.5 py-2">
 							<span class="text-micro font-bold text-ink-3">원문</span>
-							<p class="pp-letter-font text-caption font-medium text-ink-1 [overflow-wrap:anywhere]">
+							<p lang={langAttr(note.language)} class="pp-letter-font text-caption font-medium text-ink-1 [overflow-wrap:anywhere]">
 								{note.original}
 							</p>
 						</div>
@@ -158,7 +163,7 @@ function handleClose(): void {
 							<span class="text-micro font-bold text-accent">
 								{note.kind === 'correction' ? '다듬은 표현' : '비슷한 뜻'}
 							</span>
-							<p class="pp-letter-font text-body font-bold text-ink-1 [overflow-wrap:anywhere]">
+							<p lang={langAttr(note.language)} class="pp-letter-font text-body font-bold text-ink-1 [overflow-wrap:anywhere]">
 								{note.suggestion}
 							</p>
 						</div>
@@ -166,7 +171,7 @@ function handleClose(): void {
 						{#if note.context && note.context !== note.original}
 							<div class="grid gap-0.5 border-t border-hairline pt-2">
 								<span class="text-micro font-bold text-ink-3">편지 원문 문맥</span>
-								<p class="pp-letter-font line-clamp-2 text-micro leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+								<p lang={langAttr(note.language)} class="pp-letter-font line-clamp-2 text-micro leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
 									{note.context}
 								</p>
 							</div>
@@ -189,7 +194,7 @@ function handleClose(): void {
 			<p class="text-micro font-bold text-ink-3">
 				{note.kind === 'correction' ? '원문 · 내가 보낸 말' : '원문 · 상대가 쓴 표현'}
 			</p>
-			<p class="pp-letter-font mt-1 text-body font-medium text-ink-1 [overflow-wrap:anywhere]">
+			<p lang={langAttr(note.language)} class="pp-letter-font mt-1 text-body font-medium text-ink-1 [overflow-wrap:anywhere]">
 				{note.original}
 			</p>
 		</div>
@@ -197,7 +202,7 @@ function handleClose(): void {
 		{#if note.context && note.context !== note.original}
 			<div class="rounded-panel border border-hairline bg-card p-3">
 				<p class="text-micro font-bold text-ink-3">편지 원문 문맥</p>
-				<p class="pp-letter-font mt-1 text-caption leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+				<p lang={langAttr(note.language)} class="pp-letter-font mt-1 text-caption leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
 					{note.context}
 				</p>
 			</div>
@@ -212,11 +217,11 @@ function handleClose(): void {
 					<span class="text-micro font-medium text-ink-2">{note.tone}</span>
 				{/if}
 			</div>
-			<p class="pp-letter-font mt-1 text-body font-bold text-ink-1 [overflow-wrap:anywhere]">
+			<p lang={langAttr(note.language)} class="pp-letter-font mt-1 text-body font-bold text-ink-1 [overflow-wrap:anywhere]">
 				{note.suggestion}
 			</p>
 			{#if note.alternative}
-				<p class="pp-letter-font mt-1.5 border-t border-hairline pt-1.5 text-caption text-ink-2 [overflow-wrap:anywhere]">
+				<p lang={langAttr(note.language)} class="pp-letter-font mt-1.5 border-t border-hairline pt-1.5 text-caption text-ink-2 [overflow-wrap:anywhere]">
 					조금 다른 버전: {note.alternative}
 				</p>
 			{/if}

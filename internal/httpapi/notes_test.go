@@ -31,7 +31,7 @@ VALUES(1,1,'correction',1,1,'private','fix','note',now()),(1,1,'correction',1,1,
 	}
 	a := API{Accounts: store.Store{Pool: p}}
 	mux := http.NewServeMux()
-	a.RegisterNotes(mux)
+	a.RegisterNotes(mux, map[string]string{"a": "ja"})
 	call := func(user int, method, path string, code int) string {
 		t.Helper()
 		req := httptest.NewRequestWithContext(ctx, method, "/api/notes"+path, nil)
@@ -50,8 +50,8 @@ VALUES(1,1,'correction',1,1,'private','fix','note',now()),(1,1,'correction',1,1,
 	call(1, "PUT", "/1", 204)
 	call(1, "PUT", "/1", 404)
 	savedBody := call(1, "GET", "", 200)
-	if strings.Count(savedBody, "private") != 2 || !strings.Contains(savedBody, `"context":"first private sentence"`) || strings.Contains(call(2, "GET", "", 200), "private") {
-		t.Fatalf("owner scope or context: %s", savedBody)
+	if strings.Count(savedBody, "private") != 2 || !strings.Contains(savedBody, `"context":"first private sentence"`) || !strings.Contains(savedBody, `"language":"ja"`) || strings.Contains(call(2, "GET", "", 200), "private") {
+		t.Fatalf("owner scope, context, or language: %s", savedBody)
 	}
 	call(2, "DELETE", "/1", 404)
 	call(1, "DELETE", "/1", 204)

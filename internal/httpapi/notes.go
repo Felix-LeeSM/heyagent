@@ -8,18 +8,21 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-func (a API) RegisterNotes(mux *http.ServeMux) {
-	mux.HandleFunc("GET /api/notes", a.Guard(false, a.notes))
-	mux.HandleFunc("GET /api/notes/{id}", a.Guard(false, a.notes))
-	mux.HandleFunc("PUT /api/notes/{id}", a.Guard(false, a.notes))
-	mux.HandleFunc("DELETE /api/notes/{id}", a.Guard(false, a.notes))
+func (a API) RegisterNotes(mux *http.ServeMux, languages map[string]string) {
+	handler := a.Guard(false, func(w http.ResponseWriter, r *http.Request, user auth.Account) {
+		a.notes(w, r, user, languages)
+	})
+	mux.HandleFunc("GET /api/notes", handler)
+	mux.HandleFunc("GET /api/notes/{id}", handler)
+	mux.HandleFunc("PUT /api/notes/{id}", handler)
+	mux.HandleFunc("DELETE /api/notes/{id}", handler)
 }
 
 const ownedNotes = ` FROM letter_notes n JOIN threads t ON t.id=n.thread_id JOIN letters l ON l.id=n.letter_id
 LEFT JOIN saved_notes s ON s.letter_note_id=n.id AND s.user_id=t.user_id
 WHERE t.user_id=$1 AND n.visible_at<=now() AND l.delivered_at<=now() `
 
-func (a API) notes(w http.ResponseWriter, r *http.Request, user auth.Account) {
+func (a API) notes(w http.ResponseWriter, r *http.Request, user auth.Account, languages map[string]string) {
 	ctx := r.Context()
 	p := a.Accounts.Pool
 	var id int64
@@ -60,6 +63,13 @@ func (a API) notes(w http.ResponseWriter, r *http.Request, user auth.Account) {
 	if err != nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
+	}
+	for _, note := range notes {
+		if personaID, ok := note["persona"].(string); ok {
+			if lang := languages[personaID]; lang != "" {
+				note["language"] = lang
+			}
+		}
 	}
 	if id > 0 {
 		if len(notes) != 1 {
