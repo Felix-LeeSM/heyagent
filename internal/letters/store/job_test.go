@@ -132,19 +132,22 @@ INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,
 INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) SELECT i,1,i FROM generate_series(2,10)i;
 INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,delivered_at,reply_job_id) SELECT 100+i,1,100+i,'persona',jsonb_build_array(jsonb_build_array('past_reply_'||i)),'past',now(),now(),i FROM generate_series(2,10)i;
 INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary) VALUES('a',1,current_date-1,'routine','public_past'),('a',2,current_date+1,'routine','public_future');
-INSERT INTO relationship_shared_moments(thread_id,summary) VALUES(1,'recent_memory');`)
+INSERT INTO relationship_shared_moments(thread_id,summary) VALUES(1,'recent_memory');
+INSERT INTO relationship_shared_moments(thread_id,summary,cooldown_until_reply_seq) SELECT 1,'hidden_memory',10 FROM generate_series(1,9);
+UPDATE letters SET paragraphs='[["old city"]]' WHERE id=8;
+INSERT INTO relationship_facts(user_id,persona_id,thread_id,fact_key,value,source_letter_seq,source_letter_id) VALUES(1,'a',1,'city','corrected city',9,9);`)
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		raw, e := io.ReadAll(req.Body)
 		text := string(raw)
-		if e != nil || !strings.Contains(text, "past_reply_10") || !strings.Contains(text, "past_input_3") || strings.Contains(text, "past_reply_2") || !strings.Contains(text, "public_past") || strings.Contains(text, "public_future") || !strings.Contains(text, "recent_memory") {
+		if e != nil || !strings.Contains(text, "past_reply_10") || !strings.Contains(text, "past_input_3") || strings.Contains(text, "past_reply_2") || !strings.Contains(text, "public_past") || strings.Contains(text, "public_future") || !strings.Contains(text, "recent_memory") || strings.Contains(text, "hidden_memory") || !strings.Contains(text, "old city") || !strings.Contains(text, "corrected city") || !strings.Contains(text, "Facts override conflicting history") || !strings.Contains(text, "Tone stage 1") {
 			t.Error("incorrect history")
 		}
 		if calls.Add(1) <= 5 {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		_, _ = fmt.Fprintf(w, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":%q}]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"totalTokenCount":50,"serviceTier":"flex"}}`, `{"reply_paragraphs":[["Good morning."]],"recommended_work_ids":["book","book"]}`)
+		_, _ = fmt.Fprintf(w, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":%q}]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"totalTokenCount":50,"serviceTier":"flex"}}`, `{"reply_paragraphs":[["Good morning."]],"recommended_work_ids":["book","book"],"memory_patch":{"add_shared_moments":[{"summary":"extra_memory"}]}}`)
 	}))
 	defer srv.Close()
 	dest, err := url.Parse(srv.URL)
@@ -186,7 +189,7 @@ INSERT INTO relationship_shared_moments(thread_id,summary) VALUES(1,'recent_memo
 	if err = w.Once(ctx); err != nil {
 		t.Fatal(err)
 	}
-	assert("SELECT status='scheduled' AND draft_payload IS NOT NULL AND deliver_at>now()+interval '23 hours' FROM reply_jobs WHERE id=1")
+	assert("SELECT status='scheduled' AND draft_payload IS NOT NULL AND draft_payload::text NOT LIKE '%extra_memory%' AND deliver_at>now()+interval '23 hours' FROM reply_jobs WHERE id=1")
 	assert("SELECT count(*)=1 FROM persona_schedules")
 	assert("SELECT count(*)=6 AND count(settled_micros)=6 FROM ai_budget_ledger")
 	assert("SELECT count(*)=1 AND max(read_at)<(SELECT actual_written_at FROM reply_jobs WHERE id=1) FROM letters WHERE id=1")
