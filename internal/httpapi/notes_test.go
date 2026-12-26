@@ -18,7 +18,7 @@ func TestSavedNotes(t *testing.T) {
 	ctx := t.Context()
 	if _, err := p.Exec(ctx, `INSERT INTO users(id,is_admin) VALUES(1,false),(2,true);
 INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a');
-INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,delivered_at) VALUES(1,1,1,'user','[]','',now(),now());
+INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,delivered_at) VALUES(1,1,1,'user','[["first","private sentence"]]','',now(),now());
 INSERT INTO letter_notes(thread_id,letter_id,kind,paragraph_index,sentence_index,original_text,suggestion,explanation,visible_at)
 VALUES(1,1,'correction',1,1,'private','fix','note',now()),(1,1,'correction',1,1,'future','fix','note',now()+interval '1 day')`); err != nil {
 		t.Fatal(err)
@@ -49,8 +49,9 @@ VALUES(1,1,'correction',1,1,'private','fix','note',now()),(1,1,'correction',1,1,
 	call(2, "PUT", "/1", 404)
 	call(1, "PUT", "/1", 204)
 	call(1, "PUT", "/1", 404)
-	if strings.Count(call(1, "GET", "", 200), "private") != 1 || strings.Contains(call(2, "GET", "", 200), "private") {
-		t.Fatal("owner scope")
+	savedBody := call(1, "GET", "", 200)
+	if strings.Count(savedBody, "private") != 2 || !strings.Contains(savedBody, `"context":"first private sentence"`) || strings.Contains(call(2, "GET", "", 200), "private") {
+		t.Fatalf("owner scope or context: %s", savedBody)
 	}
 	call(2, "DELETE", "/1", 404)
 	call(1, "DELETE", "/1", 204)

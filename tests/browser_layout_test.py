@@ -267,7 +267,7 @@ def check_composer(browser, base, width, scale):
     page.get_by_role("heading", name="haruka 프로필", exact=True).wait_for()
     page.get_by_text("편지함 열기").click()
     page.get_by_text("첫 편지에 오늘", exact=False).wait_for()
-    page.get_by_text("편지 쓰기").click()
+    page.get_by_role("button", name="편지 쓰기", exact=True).click()
     field = page.get_by_label("편지 내용")
     field.fill("가" * 2001)
     send = page.get_by_role("button", name="편지 보내기")
@@ -280,7 +280,8 @@ def check_composer(browser, base, width, scale):
     send.click()
     page.get_by_text("sent", exact=True).wait_for()
     assert page.evaluate("window.payloads[0]") == [draft, 0], "multiline"
-    page.get_by_text("편지 쓰기").click()
+    page.get_by_role("dialog").wait_for(state="hidden")
+    page.get_by_role("button", name="편지 쓰기", exact=True).click()
     field.fill("")
     assert send.is_disabled()
     jpg = page.evaluate(
@@ -301,7 +302,7 @@ def check_composer(browser, base, width, scale):
     send.click()
     page.get_by_role("dialog").wait_for(state="hidden")
     assert page.evaluate("window.payloads[1]") == ["", 2]
-    page.get_by_text("돌아가기").click()
+    page.get_by_role("button", name="돌아가기", exact=True).click()
     page.get_by_text("haruka", exact=True).first.wait_for()
     assert pending
     pending[0].fulfill(

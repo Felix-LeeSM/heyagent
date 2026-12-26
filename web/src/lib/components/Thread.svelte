@@ -1,16 +1,14 @@
 <script lang="ts">
-import Notebook from '#lib/components/Notebook.svelte';
-
-let selectedNote = $state<string>();
-
-import { ArrowLeft, Paperclip, PenLine, Send, X } from '@lucide/svelte';
+import { ChevronLeft, Clock3, Info, Mail } from '@lucide/svelte';
 import { onDestroy, onMount, tick } from 'svelte';
-import { downsize } from '#lib/attachments.ts';
+import ComposeSheet from '#lib/components/ComposeSheet.svelte';
+import Notebook from '#lib/components/Notebook.svelte';
 import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
+import { formatLocalTime } from '#lib/penpal.ts';
 import { api } from '#lib/session.ts';
 
-type Mark = { id: string; paragraph: number; sentence: number };
+type Mark = { id: string; kind?: string; paragraph: number; sentence: number };
 type Letter = {
 	id: string;
 	from: string;
@@ -20,20 +18,55 @@ type Letter = {
 	photos: string[];
 	notes: Mark[];
 };
-type Thread = { state: string; due: string | null; letters: Letter[] };
-let { id, name, zone, close }: { id: string; name: string; zone: string; close: () => void } =
-	$props();
-let thread = $state<Thread>();
+type ThreadData = { state: string; due: string | null; letters: Letter[] };
+
+interface Props {
+	id: string;
+	name: string;
+	zone: string;
+	city?: string;
+	distance?: number;
+	pace?: string;
+	language?: string;
+	close: () => void;
+	onOpenProfile?: () => void;
+}
+
+let {
+	id,
+	name,
+	zone,
+	city = '',
+	distance = 0,
+	pace = '',
+	language = '',
+	close,
+	onOpenProfile
+}: Props = $props();
+
+let thread = $state<ThreadData>();
+let selectedNote = $state<string>();
 let viewing = $state('');
 let writing = $state(false);
-let text = $state('');
-let photos = $state<{ blob: Blob; src: string }[]>([]);
 let error = $state('');
-let busy = $state(false);
-let count = $derived(Array.from(text).length);
-const button =
-	'inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-accent px-5 font-semibold text-on-accent disabled:opacity-50';
-function local(date: string, timeZone?: string) {
+let infoOpen = $state(false);
+let there = $state(false);
+let version = 0;
+
+const metaLine = $derived(
+	[city, distance ? `${distance.toLocaleString()}km` : '', formatLocalTime(zone)]
+		.filter(Boolean)
+		.join(' · ')
+);
+const paceText = $derived(
+	pace
+		? pace.startsWith('보통 ')
+			? `${pace} 걸려요.`
+			: `보통 ${pace} 걸려요.`
+		: '반나절에서 며칠 뒤에 도착해요.'
+);
+
+function local(date: string, timeZone?: string): string {
 	return new Intl.DateTimeFormat('ko-KR', {
 		timeZone,
 		month: 'short',
@@ -42,12 +75,20 @@ function local(date: string, timeZone?: string) {
 		minute: '2-digit'
 	}).format(new Date(date));
 }
-let version = 0;
-let there = $state(false);
-async function load() {
+
+function dayLabel(date: string, timeZone?: string): string {
+	return new Intl.DateTimeFormat('ko-KR', {
+		timeZone,
+		month: 'short',
+		day: 'numeric',
+		weekday: 'short'
+	}).format(new Date(date));
+}
+
+async function load(): Promise<void> {
 	const request = ++version;
 	try {
-		const result = await api<Thread>(`threads/${id}`);
+		const result = await api<ThreadData>(`threads/${id}`);
 		if (request !== version) {
 			return;
 		}
@@ -68,117 +109,257 @@ async function load() {
 		error = '편지를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.';
 	}
 }
+
 onMount(() => {
 	void load();
 });
-function remove(src: string) {
-	URL.revokeObjectURL(src);
-	photos = photos.filter((p) => p.src !== src);
-}
-function clear() {
-	for (const p of photos) {
-		URL.revokeObjectURL(p.src);
-	}
-	photos = [];
-}
+
 onDestroy(() => {
 	version++;
-	clear();
 });
-async function select(input: HTMLInputElement) {
-	const files = Array.from(input.files ?? []);
-	input.value = '';
-	if (files.length + photos.length > 2) {
-		error = '사진은 두 장까지 첨부할 수 있어요.';
-		return;
-	}
-	busy = true;
-	error = '';
-	try {
-		for (const f of files) {
-			const blob = await downsize(f);
-			photos.push({ blob, src: URL.createObjectURL(blob) });
-		}
-	} catch {
-		error = '사진을 열지 못했어요. 20MB 이하, 가로세로 비율 4대1 이내의 사진을 골라 주세요.';
-	} finally {
-		busy = false;
-	}
-}
-async function send() {
-	if (busy || count > 2000 || (!text.trim() && !photos.length)) {
-		return;
-	}
-	busy = true;
-	error = '';
-	const body = new FormData();
-	body.set('text', new Blob([text], { type: 'text/plain' }), 'letter.txt');
-	for (const p of photos) {
-		body.append('photos', p.blob, 'attachment.jpg');
-	}
-	try {
-		await api(`threads/${id}`, 'POST', body);
-		clear();
-		text = '';
-		writing = false;
-		await load();
-	} catch {
-		error = '전송을 확인하지 못했어요. 우편함을 확인한 뒤 다시 시도해 주세요.';
-	} finally {
-		busy = false;
-	}
-}
 </script>
 
-<div class="flex flex-wrap items-center justify-between gap-3">
-<button class="inline-flex min-h-11 items-center gap-2 text-ink-2" onclick={close}><ArrowLeft aria-hidden="true"/>돌아가기</button>
-<button class={button} onclick={()=>{error='';writing=true}}><PenLine aria-hidden="true"/>편지 쓰기</button>
+<div class="flex min-h-0 flex-1 flex-col bg-canvas">
+	<header class="relative flex min-h-14 shrink-0 items-center gap-1 border-b border-hairline bg-card px-2 py-1.5">
+		<button
+			type="button"
+			class="icon-btn shrink-0"
+			aria-label="돌아가기"
+			onclick={close}
+		>
+			<ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" />
+		</button>
+
+		<button
+			type="button"
+			class="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-tile px-1 py-1 text-left transition-colors hover:bg-tile"
+			onclick={() => onOpenProfile?.()}
+			disabled={!onOpenProfile}
+		>
+			<Photo
+				photo={{ src: `/api/avatars/${id}` }}
+				fallback={name}
+				alt=""
+				class="size-9 shrink-0 rounded-full border border-hairline"
+			/>
+			<div class="grid min-w-0 flex-1">
+				<span class="truncate text-body font-bold text-ink-1" title={name}>{name}</span>
+				<span class="truncate text-micro text-ink-3 tnum" title={metaLine || zone}>
+					{metaLine || `현지 시각 ${local(new Date().toISOString(), zone)}`}
+				</span>
+			</div>
+		</button>
+
+		<button
+			type="button"
+			class="icon-btn shrink-0"
+			aria-label="답장 리듬 안내"
+			aria-expanded={infoOpen}
+			onclick={() => {
+				infoOpen = !infoOpen;
+			}}
+		>
+			<Info size={18} strokeWidth={2} aria-hidden="true" />
+		</button>
+
+		{#if infoOpen}
+			<div
+				role="tooltip"
+				class="absolute top-full right-2 z-40 mt-1 w-56 rounded-panel border border-hairline bg-card px-3 py-2.5 text-micro leading-relaxed text-ink-2 shadow-toast"
+			>
+				<div class="flex items-center gap-1.5 font-bold text-ink-1">
+					<Clock3 size={13} class="text-accent" aria-hidden="true" />
+					<span>{thread?.state === 'scheduled' || thread?.state === 'sending' ? '답장 기다리는 중' : '답장 리듬'}</span>
+				</div>
+				<p class="mt-1">{paceText}</p>
+			</div>
+		{/if}
+	</header>
+
+	<div class="flex shrink-0 items-center justify-end border-b border-hairline bg-card px-3 py-1">
+		<button
+			type="button"
+			class="min-h-8 cursor-pointer rounded-full px-2.5 text-micro font-bold text-accent hover:bg-accent-soft"
+			aria-pressed={there}
+			onclick={() => {
+				there = !there;
+			}}
+		>
+			{there ? '내 시각으로 보기' : '상대 시각으로 보기'}
+		</button>
+	</div>
+
+	<div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-4">
+		{#if error}
+			<p role="alert" class="rounded-tile bg-error-bg px-3 py-2 text-caption font-semibold text-error-ink">
+				{error}
+			</p>
+		{/if}
+
+		{#if thread}
+			{#each thread.letters as letter, idx (letter.id)}
+				{@const isMe = letter.from === 'user'}
+				{@const currentDay = dayLabel(letter.sent, there ? zone : undefined)}
+				{@const prevDay = idx > 0 ? dayLabel(thread.letters[idx - 1].sent, there ? zone : undefined) : ''}
+				{#if currentDay !== prevDay}
+					<div class="flex items-center justify-center pt-1">
+						<span class="rounded-full bg-tile px-3 py-0.5 text-micro font-semibold text-ink-3 tnum">
+							{currentDay}
+						</span>
+					</div>
+				{/if}
+
+				<article
+					class="grid min-w-0 gap-2.5 rounded-panel border p-3.5 {isMe
+						? 'ml-3 border-accent/20 bg-accent-soft'
+						: 'border-hairline border-l-[3px] border-l-accent bg-card'}"
+				>
+					<header class="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-hairline pb-2">
+						<div class="flex min-w-0 items-center gap-2">
+							{#if !isMe}
+								<Photo
+									photo={{ src: `/api/avatars/${id}` }}
+									fallback={name}
+									alt=""
+									class="size-6 shrink-0 rounded-full border border-hairline"
+								/>
+							{/if}
+							<strong class="truncate text-caption font-bold text-ink-1">
+								{isMe ? '나' : name}
+							</strong>
+						</div>
+						<span class="inline-flex shrink-0 items-center gap-1.5 text-micro text-ink-3 tnum">
+							<time datetime={letter.sent}>{local(letter.sent, there ? zone : undefined)}</time>
+							{#if isMe}
+								<span class="rounded-full px-1.5 py-0.5 font-bold {letter.read ? 'bg-ok-bg text-ok-ink' : 'bg-tile text-ink-2'}">
+									{letter.read ? '읽음' : '보냄'}
+								</span>
+							{:else if !letter.read}
+								<span class="rounded-full bg-accent-soft px-1.5 py-0.5 font-bold text-accent">
+									새 편지
+								</span>
+							{/if}
+						</span>
+					</header>
+
+					<div class="grid min-w-0 gap-2">
+						{#each letter.body as paragraph, i}
+							<p
+								lang={language === 'ja' ? 'ja' : language === 'en' ? 'en' : undefined}
+								class="pp-letter-font text-sm leading-7 text-ink-1 [overflow-wrap:anywhere]"
+							>
+								{#each paragraph as sentence, j}{#each letter.notes.filter((n) => n.paragraph === i + 1 && n.sentence === j + 1) as mark (mark.id)}<button
+											type="button"
+											class="mr-1 inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded-full align-middle {mark.kind === 'nuance' ? 'text-info-ink hover:bg-info-bg' : 'text-accent hover:bg-accent-soft'}"
+											aria-label={mark.kind === 'nuance' ? '뉘앙스 노트' : '표현 노트'}
+											onclick={() => {
+												selectedNote = mark.id;
+											}}
+										><span class="size-2 rounded-full {mark.kind === 'nuance' ? 'bg-info-ink' : 'bg-accent'}" aria-hidden="true"></span></button>{/each}{sentence}{' '}{/each}
+							</p>
+						{/each}
+					</div>
+
+					{#if letter.photos.length}
+						<div class="grid grid-cols-2 gap-2">
+							{#each letter.photos as photo (photo)}
+								<button
+									type="button"
+									class="cursor-pointer overflow-hidden rounded-tile"
+									aria-label="첨부 사진 크게 보기"
+									onclick={() => {
+										viewing = photo;
+									}}
+								>
+									<Photo
+										photo={{ src: `/api/photos/${photo}?size=thumb` }}
+										alt="편지에 첨부된 사진"
+										class="aspect-4/3 w-full rounded-tile"
+									/>
+								</button>
+							{/each}
+						</div>
+					{/if}
+				</article>
+			{:else}
+				<p class="rounded-panel border border-hairline bg-card px-4 py-10 text-center text-sm text-ink-2">
+					첫 편지에 오늘의 작은 장면을 담아 보세요.
+				</p>
+			{/each}
+
+			{#if thread.state !== 'empty' && thread.state !== 'delivered'}
+				<p class="rounded-panel bg-accent-soft p-3.5 text-caption font-semibold text-accent">
+					{thread.state === 'delayed'
+						? '답장이 평소보다 조금 늦어지고 있어요.'
+						: thread.due
+							? `${local(thread.due)} 도착 예정`
+							: '편지를 전달하고 있어요.'}
+				</p>
+			{/if}
+		{/if}
+	</div>
+
+	<div class="shrink-0 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]">
+		<button
+			type="button"
+			class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-tile bg-accent px-4 text-sm font-bold text-on-accent transition-colors hover:bg-accent-hover"
+			onclick={() => {
+				error = '';
+				writing = true;
+			}}
+		>
+			<Mail size={16} strokeWidth={2.2} aria-hidden="true" />
+			<span>편지 쓰기</span>
+		</button>
+	</div>
 </div>
-<h1 class="mt-6 font-serif text-3xl">{name}</h1>
-<p class="mb-5 mt-1 text-sm text-ink-2">현지 시각 {local(new Date().toISOString(),zone)}</p>
-<button class="min-h-11 text-sm text-accent" aria-pressed={there} onclick={()=>there=!there}>{there?'내 시각으로 보기':'상대 시각으로 보기'}</button>
-{#if error&&!writing}<p role="alert">{error}</p>{/if}
-{#if thread}
-{#each thread.letters as letter (letter.id)}
-<article class="my-4 rounded-panel border border-hairline p-4 {letter.from==='user'?'bg-tile':'bg-card'}">
-<header class="mb-4 flex flex-wrap items-center justify-between gap-1 text-sm text-ink-2">
-<strong>{letter.from==='user'?'나':name}</strong><time datetime={letter.sent}>{local(letter.sent,there?zone:undefined)}</time>
-</header>
-{#each letter.body as paragraph,i}
-<p class="mb-3 font-serif leading-loose">{#each paragraph as sentence,j}{#each letter.notes.filter(n=>n.paragraph===i+1&&n.sentence===j+1) as mark}<button class="min-h-8 min-w-8 text-accent" aria-label="표현 노트" onclick={()=>selectedNote=mark.id}>●</button>{/each}{sentence}{' '}{/each}</p>
-{/each}
-{#if letter.photos.length}
-<div class="grid grid-cols-2 gap-2">{#each letter.photos as photo}
-<button aria-label="첨부 사진 크게 보기" onclick={()=>viewing=photo}><Photo photo={{src:'/api/photos/'+photo+'?size=thumb'}} alt="편지에 첨부된 사진" class="aspect-4/3 w-full rounded-tile"/></button>
-{/each}</div>
-{/if}
-{#if letter.from==='user'}<p class="mt-2 text-right text-caption text-ink-2">{letter.read?'읽음':'보냄'}</p>{/if}
-</article>
-{:else}<p class="py-10 text-center text-ink-2">첫 편지에 오늘의 작은 장면을 담아 보세요.</p>{/each}
-{#if thread.state!=='empty'&&thread.state!=='delivered'}
-<p class="rounded-panel bg-accent-soft p-4 text-sm text-accent">{thread.state==='delayed'?'답장이 평소보다 조금 늦어지고 있어요.':thread.due?local(thread.due)+' 도착 예정':'편지를 전달하고 있어요.'}</p>
-{/if}
-{/if}
-<ModalDialog open={writing} label="편지 쓰기" placement="bottom" onClose={()=>{if(!busy){writing=false}}}>
-<div class="grid max-h-[90dvh] grid-cols-[minmax(0,1fr)] gap-4 overflow-auto rounded-t-sheet bg-card p-5 [overflow-wrap:anywhere]">
-<header class="flex items-center justify-between gap-2"><h2 class="font-serif text-2xl">{name}에게</h2><button aria-label="닫기" disabled={busy} onclick={()=>writing=false}><X/></button></header>
-<textarea class="min-h-48 w-full resize-y rounded-panel border border-hairline bg-tile p-4 leading-relaxed" aria-label="편지 내용" bind:value={text} disabled={busy} placeholder="오늘은 이런 일이 있었어…"></textarea>
-<p class="text-right text-sm {count>2000?'text-error-ink':'text-ink-2'}">{count} / 2,000자</p>
-<div class="flex flex-wrap gap-3">
-{#each photos as photo,i (photo.src)}
-<button class="relative" aria-label={i+1+'번째 사진 삭제'} disabled={busy} onclick={()=>remove(photo.src)}><Photo photo={photo} class="size-20 rounded-tile" alt=""/><X class="absolute right-1 top-1 rounded-full bg-card p-1"/></button>
-{/each}
-<label class="flex min-h-12 cursor-pointer items-center gap-2 rounded-tile border border-dashed border-accent px-3 focus-within:ring-2"><Paperclip aria-hidden="true"/>사진 {photos.length}/2<input class="sr-only" type="file" accept="image/*" multiple disabled={busy||photos.length>=2} onchange={e=>select(e.currentTarget)}/></label>
-</div>
-{#if error}<p role="alert" class="text-error-ink">{error}</p>{/if}
-<button class={button} disabled={busy||count>2000||(!text.trim()&&!photos.length)} onclick={send}><Send aria-hidden="true"/>{busy?'처리 중…':'편지 보내기'}</button>
-</div>
+
+<ComposeSheet
+	open={writing}
+	{id}
+	{name}
+	subtitle={metaLine}
+	{language}
+	onClose={() => {
+		writing = false;
+	}}
+	onSent={load}
+/>
+
+<ModalDialog
+	open={!!viewing}
+	label="첨부 사진"
+	placement="center"
+	onClose={() => {
+		viewing = '';
+	}}
+>
+	<div class="grid max-h-[90dvh] w-full max-w-lg min-w-0 grid-cols-[minmax(0,1fr)] gap-3 overflow-auto rounded-panel bg-card p-3">
+		{#if viewing}
+			<Photo
+				photo={{ src: `/api/photos/${viewing}?size=full` }}
+				alt="첨부 사진"
+				class="h-[65dvh] w-full rounded-tile object-contain!"
+			/>
+		{/if}
+		<button
+			type="button"
+			class="min-h-11 cursor-pointer font-semibold text-accent"
+			onclick={() => {
+				viewing = '';
+			}}
+		>
+			닫기
+		</button>
+	</div>
 </ModalDialog>
 
-<ModalDialog open={!!viewing} label="첨부 사진" placement="center" onClose={()=>viewing=''}>
-<div class="grid max-h-[90dvh] w-full max-w-lg min-w-0 grid-cols-[minmax(0,1fr)] gap-3 overflow-auto rounded-panel bg-card p-3">
-{#if viewing}<Photo photo={{src:'/api/photos/'+viewing+'?size=full'}} alt="첨부 사진" class="h-[65dvh] w-full rounded-tile !object-contain"/>{/if}
-<button class="min-h-11 text-accent" onclick={()=>viewing=''}>닫기</button>
-</div></ModalDialog>
-
-{#if selectedNote}<Notebook target={selectedNote} close={()=>selectedNote=undefined}/>{/if}
+{#if selectedNote}
+	<Notebook
+		target={selectedNote}
+		personaNames={{ [id]: name }}
+		close={() => {
+			selectedNote = undefined;
+		}}
+	/>
+{/if}

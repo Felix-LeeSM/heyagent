@@ -135,6 +135,13 @@ SELECT id,'persona_catalog','a-snap-1','personas/a/a-snap-1/test.jpg',10,10 FROM
 		t.Error("inbox missing hasPhoto=true for latest letter with photo")
 	}
 	call(1, "GET", "threads/a", "", 200)
+	if _, err := p.Exec(ctx, `INSERT INTO letter_notes(thread_id,letter_id,kind,paragraph_index,sentence_index,original_text,suggestion,explanation,visible_at)
+SELECT t.id,l.id,'nuance',1,1,'visible','alt','tip',now() FROM threads t JOIN letters l ON l.thread_id=t.id WHERE t.persona_id='a' AND l.sender='persona' LIMIT 1`); err != nil {
+		t.Fatal(err)
+	}
+	if threadBody := call(1, "GET", "threads/a", "", 200); !strings.Contains(threadBody, `"kind":"nuance"`) {
+		t.Errorf("thread notes missing kind in %s", threadBody)
+	}
 	call(1, "HEAD", "threads/a", "", 200)
 	if !strings.Contains(call(1, "GET", "inbox", "", 200), `"unread":1`) {
 		t.Error("GET changed read state")

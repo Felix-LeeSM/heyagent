@@ -49,6 +49,7 @@ func (a API) notes(w http.ResponseWriter, r *http.Request, user auth.Account) {
 		return
 	}
 	rows, err := p.Query(ctx, `SELECT jsonb_build_object('id',n.id::text,'persona',t.persona_id,'kind',n.kind,'original',n.original_text,
+'context',coalesce((SELECT string_agg(s,' ') FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(l.paragraphs->(n.paragraph_index-1))='array' THEN l.paragraphs->(n.paragraph_index-1) ELSE '[]'::jsonb END) s),''),
 'suggestion',n.suggestion,'alternative',n.alt_suggestion,'tone',n.tone_label,'explanation',n.explanation,'saved',s.user_id IS NOT NULL)`+ownedNotes+
 		" AND (($2::bigint=0 AND s.user_id IS NOT NULL) OR n.id=$2) ORDER BY n.visible_at DESC,n.id DESC", user.ID, id)
 	if err != nil {
