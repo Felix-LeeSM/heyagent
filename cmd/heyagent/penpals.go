@@ -76,6 +76,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		}
 	}
 	inbox.Register(mux)
+	api.RegisterAlerts(mux)
 	api.RegisterNotes(mux)
 	httpapi.Media{API: api, Avatars: avatars, Get: worker.Get}.Register(mux)
 
