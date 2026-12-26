@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount } from 'svelte';
+import Controls from '#lib/components/Controls.svelte';
 import { dueAt, slots } from '#lib/domain/timeline.ts';
 import { api } from '#lib/session.ts';
 
@@ -149,6 +150,7 @@ const field = 'min-w-0 rounded-tile border border-hairline bg-card p-2';
 {#if error}<p role="alert">{error}</p>{/if}
 {#if report}
 {@const data=report}
+{#key data}<Controls {data} {reload}/>{/key}
 <section class="my-5 grid grid-cols-[minmax(0,1fr)] gap-3 rounded-panel bg-tile p-4">
 <h2 class="font-semibold">이번 달 비용 · UTC</h2>
 <strong class="text-xl">{usd(spent)} / {usd(data.limit)}</strong>
@@ -184,7 +186,9 @@ const field = 'min-w-0 rounded-tile border border-hairline bg-card p-2';
 {#each data.people.filter(person=>(!language||data.languages[person.id]===language)&&(!phase||phase===stage(person,now))) as p}
 <progress class="mt-3 w-full" aria-label={p.id+' 84시간 주기'} max={84} value={Math.min(84,Math.max(0,84-(Date.parse(p.next)-now)/3600000))}></progress>
 <details class="border-b border-hairline py-4">
-<summary>{p.id} · {stage(p,now)} · {p.headline}</summary>
+<summary>{p.id} · {stage(p,now)} · {p.headline}
+<span class="mt-1 flex flex-wrap gap-1 text-caption">{#each p.episodes as e}<span class="rounded-tile bg-tile px-1">{e.kind==='routine_variation'?'평온':e.kind==='goal_progress_or_hiccup'?'진전':'사건'}</span>{/each}</span>
+</summary>
 <p>{p.goal}</p><p>다음 {p.catchup&&!p.retry?'공백 요약 대기':when(p.retry||p.next)}</p><p>관람 예정 {p.pending} · 완료 {p.completed}</p>
 {#each p.episodes as e}<p class="mt-2 text-sm">{e.date} · {e.kind} · {e.text}</p>{/each}
 </details>

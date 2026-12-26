@@ -177,6 +177,9 @@ func TestPublication(t *testing.T) {
 	if err = w.Tick(ctx, 0, "manual"); !errors.Is(err, budget.ErrLimit) || calls.Load() != 0 {
 		t.Fatal(err)
 	}
+	if _, err = p.Exec(ctx, "UPDATE persona_world_state SET next_tick_at=$1,pending_catchup=false", at.Add(-96*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
 	if err = l.Configure(ctx, 90000, []string{w.Model}, false); err != nil {
 		t.Fatal(err)
 	}
@@ -187,6 +190,9 @@ func TestPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	var tagged bool
+	if err = p.QueryRow(ctx, `SELECT count(*)=2 AND count(*) FILTER(WHERE trigger_meta->>'catchup'='true')=1 FROM ai_budget_ledger WHERE trigger_reason='world_tick_manual' AND involved_user_id IS NULL`).Scan(&tagged); err != nil || !tagged {
+		t.Fatal("manual catchup audit", err)
+	}
 	if err = p.QueryRow(ctx, "SELECT count(*)=2 AND count(photo_tag)=1 AND max(photo_tag)='walk' FROM persona_episodes").Scan(&tagged); err != nil || !tagged {
 		t.Fatal(err)
 	}

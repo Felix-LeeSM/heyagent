@@ -89,7 +89,7 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 			scheduler.Last = *last
 		}
 		scheduler.People[i] = r.Tick
-		if mode == "manual" {
+		if mode == "manual" && scheduler.People[i].Next.After(now) {
 			scheduler.People[i].Next = now
 		}
 		t, ok := scheduler.Claim(now, i)
@@ -160,7 +160,7 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 	}
 	bounded, cancel := context.WithTimeout(ctx, 150*time.Second)
 	defer cancel()
-	data, err := w.Client.GenerateWith(bounded, gemini.Request{Text: r.prompt, Call: store.Call{World: true, Persona: r.id, Model: w.Model, Reason: r.reason, Ref: r.Generation, Attempt: r.Attempts + 1}}, claim)
+	data, err := w.Client.GenerateWith(bounded, gemini.Request{Text: r.prompt, Call: store.Call{World: true, Catchup: r.Catchup, Persona: r.id, Model: w.Model, Reason: r.reason, Ref: r.Generation, Attempt: r.Attempts + 1}}, claim)
 	if !claimed {
 		return err
 	}

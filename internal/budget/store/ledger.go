@@ -22,7 +22,7 @@ type Call struct {
 	Reason, Persona, Model string
 	Thread, User, Ref      int64
 	Photos, Attempt        int
-	World                  bool
+	World, Catchup         bool
 }
 
 func (l Ledger) available(ctx context.Context, tx pgx.Tx) (budget.Rates, int64, error) {
@@ -81,8 +81,8 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 		}
 		return tx.QueryRow(ctx, `INSERT INTO ai_budget_ledger
  (purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros,trigger_meta)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'flex',$9,jsonb_build_object('photo_count',$10::int)) RETURNING call_id::text`,
-			purpose, c.Reason, c.Persona, user, thread, c.Ref, c.Attempt, c.Model, maxCost, c.Photos).Scan(&id)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'flex',$9,jsonb_build_object('photo_count',$10::int,'catchup',$11::boolean)) RETURNING call_id::text`,
+			purpose, c.Reason, c.Persona, user, thread, c.Ref, c.Attempt, c.Model, maxCost, c.Photos, c.Catchup).Scan(&id)
 	})
 	if err != nil {
 		return "", err
