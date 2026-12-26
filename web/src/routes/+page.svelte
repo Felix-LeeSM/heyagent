@@ -11,6 +11,7 @@ import {
 	UserRound
 } from '@lucide/svelte';
 import { onMount } from 'svelte';
+import Admin from '#lib/components/Admin.svelte';
 import Notebook from '#lib/components/Notebook.svelte';
 import Profile from '#lib/components/Profile.svelte';
 import Thread from '#lib/components/Thread.svelte';
@@ -142,7 +143,7 @@ async function favourite(p: Penpal) {
 <main class="mx-auto grid min-h-dvh max-w-lg grid-cols-[minmax(0,1fr)] grid-rows-[auto_1fr_auto] bg-card text-ink-1 [overflow-wrap:anywhere] [word-break:keep-all]">
 <header class="flex items-center justify-between gap-3 border-b border-hairline px-5 py-4">
 <h1 class="flex min-w-0 items-center gap-2 font-serif text-xl font-semibold text-accent"><Mail aria-hidden="true"/><span class="min-w-0">Hey Agent</span></h1>
-{#if account}<button class="text-sm text-ink-2" onclick={logout}>로그아웃</button>{/if}
+{#if account}{#if account.admin}<button class="text-sm text-accent" onclick={()=>{current=undefined;tab='운영 현황'}}>관리</button>{/if}<button class="text-sm text-ink-2" onclick={logout}>로그아웃</button>{/if}
 </header>
 <section class="px-5 py-6">
 {#if error}<p role="alert" class="mb-4 rounded-tile bg-error-bg p-3 text-sm text-error-ink">{error}</p>{/if}
@@ -167,6 +168,8 @@ async function favourite(p: Penpal) {
 <Notebook/>
 {:else if tab==='내 프로필'&&!current}
 <Profile/>
+{:else if account.admin&&tab==='운영 현황'&&!current}
+<Admin/>
 {:else if current}
 <Thread id={current.id} name={current.name} zone={current.zone} close={()=>{current=undefined;void load()}}/>
 {:else if tab==='우편함'}

@@ -76,6 +76,11 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		}
 	}
 	inbox.Register(mux)
+	languages := map[string]string{}
+	for _, s := range sheets {
+		languages[s.PersonaID] = s.Profile.PrimaryLanguage
+	}
+	api.RegisterAudit(mux, languages)
 	api.RegisterAlerts(mux)
 	api.RegisterNotes(mux)
 	httpapi.Media{API: api, Avatars: avatars, Get: worker.Get}.Register(mux)
