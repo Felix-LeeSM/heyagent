@@ -38,7 +38,7 @@ INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',c
 	}
 	mux := http.NewServeMux()
 	m := Mail{API: API{Accounts: store.Store{Pool: p}}, Clock: func() time.Time { return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC) }}
-	m.Roster[0] = persona.Sheet{PersonaID: "a", Profile: persona.Profile{TimeZone: "Asia/Tokyo", ReplyTempo: "hours_to_day", ScheduleProfile: "weekday_office", PrimaryLanguage: "ja", Traits: []string{"담백함"}}}
+	m.Roster[0] = persona.Sheet{PersonaID: "a", Profile: persona.Profile{TimeZone: "Asia/Tokyo", DistanceKm: 1160, ReplyTempo: "hours_to_day", ScheduleProfile: "weekday_office", PrimaryLanguage: "ja", Traits: []string{"담백함"}}}
 	m.Register(mux)
 	call := func(id int, method, path, text string, code int) string {
 		t.Helper()
@@ -88,6 +88,11 @@ INSERT INTO letters(thread_id,seq,sender,paragraphs,original_text,deliver_at,del
 	list := call(1, "GET", "inbox", "", 200)
 	if strings.Index(list, "visible") > strings.Index(list, `"personaId":"b"`) {
 		t.Error("unread ordering")
+	}
+	for _, field := range []string{`"language":"ja"`, `"zone":"Asia/Tokyo"`, `"distance":1160`, `"lastAt":`, `"due":`, `"hasPhoto":false`} {
+		if !strings.Contains(list, field) {
+			t.Errorf("inbox missing %s in %s", field, list)
+		}
 	}
 	call(1, "GET", "threads/a", "", 200)
 	call(1, "HEAD", "threads/a", "", 200)

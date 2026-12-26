@@ -10,7 +10,16 @@ import (
 
 func (a API) RegisterAlerts(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/notifications", a.Guard(false, a.alerts))
+	mux.HandleFunc("PUT /api/notifications/read-all", a.Guard(false, a.readAllAlerts))
 	mux.HandleFunc("PUT /api/notifications/{id}", a.Guard(false, a.alerts))
+}
+
+func (a API) readAllAlerts(w http.ResponseWriter, r *http.Request, user auth.Account) {
+	if _, err := a.Accounts.Pool.Exec(r.Context(), "UPDATE notifications SET read_at=coalesce(read_at,now()) WHERE user_id=$1 AND read_at IS NULL", user.ID); err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (a API) alerts(w http.ResponseWriter, r *http.Request, user auth.Account) {

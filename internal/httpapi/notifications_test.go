@@ -17,7 +17,7 @@ func TestNotifications(t *testing.T) {
 	p := dbtest.Open(t)
 	ctx := t.Context()
 	if _, err := p.Exec(ctx, `INSERT INTO users(id,is_admin) VALUES(1,false),(2,true);
-INSERT INTO notifications(id,user_id,kind) VALUES(1,1,'delayed'),(2,1,'delivered')`); err != nil {
+INSERT INTO notifications(id,user_id,kind) VALUES(1,1,'delayed'),(2,1,'delivered'),(3,2,'delivered')`); err != nil {
 		t.Fatal(err)
 	}
 	tokens := []string{"", base64.RawURLEncoding.EncodeToString(make([]byte, 32)), base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{2}, 32))}
@@ -51,5 +51,14 @@ INSERT INTO notifications(id,user_id,kind) VALUES(1,1,'delayed'),(2,1,'delivered
 		if !strings.Contains(call(1, "GET", "", 200), `"unread":1`) {
 			t.Fatal("unread")
 		}
+	}
+	for range 2 {
+		call(1, "PUT", "/read-all", 204)
+		if !strings.Contains(call(1, "GET", "", 200), `"unread":0`) {
+			t.Fatal("read-all did not clear unread")
+		}
+	}
+	if !strings.Contains(call(2, "GET", "", 200), `"unread":1`) {
+		t.Fatal("read-all leaked to other user")
 	}
 }
