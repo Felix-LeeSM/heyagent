@@ -85,6 +85,10 @@ async function save(event: SubmitEvent): Promise<void> {
 	busy = true;
 	try {
 		if (interest.trim()) {
+			if (profile.interests.length >= 20) {
+				message = '관심사는 각각 40자까지, 총 20개까지 넣을 수 있어요.';
+				return;
+			}
 			profile.interests.push(interest.trim());
 			interest = '';
 		}
@@ -151,7 +155,7 @@ async function save(event: SubmitEvent): Promise<void> {
 				{/if}
 				{#if profile.interests.length > 0}
 					<div class="flex flex-wrap gap-1.5">
-						{#each profile.interests as tag (tag)}
+						{#each profile.interests as tag, i (`${tag}-${i}`)}
 							<span class="rounded-full bg-tile px-2.5 py-1 text-caption font-semibold text-ink-2">
 								{tag}
 							</span>

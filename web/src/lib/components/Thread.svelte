@@ -1,12 +1,15 @@
 <script lang="ts">
 import { ChevronLeft, Clock3, Info, Mail } from '@lucide/svelte';
 import { onDestroy, onMount, tick } from 'svelte';
+import { fly } from 'svelte/transition';
 import ComposeSheet from '#lib/components/ComposeSheet.svelte';
 import Notebook from '#lib/components/Notebook.svelte';
 import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
 import { formatLocalTime } from '#lib/penpal.ts';
 import { api } from '#lib/session.ts';
+import { motionDuration } from '#lib/ui/motion.ts';
+import { followFrame } from '#lib/ui/topLayerFrame.ts';
 
 type Mark = { id: string; kind?: string; paragraph: number; sentence: number };
 type Letter = {
@@ -50,8 +53,16 @@ let viewing = $state('');
 let writing = $state(false);
 let error = $state('');
 let infoOpen = $state(false);
+let infoBtn = $state<HTMLButtonElement>();
+let popoverCard = $state<HTMLDivElement>();
 let there = $state(false);
 let version = 0;
+
+function presentPopover(el: HTMLDivElement): () => void {
+	const stopFollowing = followFrame(el);
+	el.showPopover();
+	return stopFollowing;
+}
 
 const metaLine = $derived(
 	[city, distance ? `${distance.toLocaleString()}km` : '', formatLocalTime(zone)]
@@ -67,22 +78,39 @@ const paceText = $derived(
 );
 
 function local(date: string, timeZone?: string): string {
-	return new Intl.DateTimeFormat('ko-KR', {
-		timeZone,
-		month: 'short',
-		day: 'numeric',
-		hour: 'numeric',
-		minute: '2-digit'
-	}).format(new Date(date));
+	try {
+		return new Intl.DateTimeFormat('ko-KR', {
+			timeZone: timeZone || undefined,
+			month: 'short',
+			day: 'numeric',
+			hour: 'numeric',
+			minute: '2-digit'
+		}).format(new Date(date));
+	} catch {
+		return new Intl.DateTimeFormat('ko-KR', {
+			month: 'short',
+			day: 'numeric',
+			hour: 'numeric',
+			minute: '2-digit'
+		}).format(new Date(date));
+	}
 }
 
 function dayLabel(date: string, timeZone?: string): string {
-	return new Intl.DateTimeFormat('ko-KR', {
-		timeZone,
-		month: 'short',
-		day: 'numeric',
-		weekday: 'short'
-	}).format(new Date(date));
+	try {
+		return new Intl.DateTimeFormat('ko-KR', {
+			timeZone: timeZone || undefined,
+			month: 'short',
+			day: 'numeric',
+			weekday: 'short'
+		}).format(new Date(date));
+	} catch {
+		return new Intl.DateTimeFormat('ko-KR', {
+			month: 'short',
+			day: 'numeric',
+			weekday: 'short'
+		}).format(new Date(date));
+	}
 }
 
 async function load(): Promise<void> {
@@ -119,6 +147,26 @@ onDestroy(() => {
 });
 </script>
 
+<svelte:window
+	onkeydown={(e) => {
+		if (infoOpen && e.key === 'Escape') {
+			e.stopPropagation();
+			infoOpen = false;
+		}
+	}}
+	onpointerdown={(e) => {
+		if (
+			infoOpen &&
+			!(
+				e.target instanceof Node &&
+				(infoBtn?.contains(e.target) || popoverCard?.contains(e.target))
+			)
+		) {
+			infoOpen = false;
+		}
+	}}
+/>
+
 <div class="flex min-h-0 flex-1 flex-col bg-canvas">
 	<header class="relative flex min-h-14 shrink-0 items-center gap-1 border-b border-hairline bg-card px-2 py-1.5">
 		<button
@@ -151,10 +199,14 @@ onDestroy(() => {
 		</button>
 
 		<button
+			bind:this={infoBtn}
 			type="button"
 			class="icon-btn shrink-0"
 			aria-label="답장 리듬 안내"
 			aria-expanded={infoOpen}
+			onblur={() => {
+				infoOpen = false;
+			}}
 			onclick={() => {
 				infoOpen = !infoOpen;
 			}}
@@ -163,15 +215,22 @@ onDestroy(() => {
 		</button>
 
 		{#if infoOpen}
-			<div
-				role="tooltip"
-				class="absolute top-full right-2 z-40 mt-1 w-56 rounded-panel border border-hairline bg-card px-3 py-2.5 text-micro leading-relaxed text-ink-2 shadow-toast"
-			>
-				<div class="flex items-center gap-1.5 font-bold text-ink-1">
-					<Clock3 size={13} class="text-accent" aria-hidden="true" />
-					<span>{thread?.state === 'scheduled' || thread?.state === 'sending' ? '답장 기다리는 중' : '답장 리듬'}</span>
+			<div popover="manual" class="popover-layer" {@attach presentPopover}>
+				<div class="popover-layer-area">
+					<div
+						bind:this={popoverCard}
+						role="tooltip"
+						in:fly={{ y: -6, duration: motionDuration(160), opacity: 0 }}
+						out:fly={{ y: -6, duration: motionDuration(130), opacity: 0 }}
+						class="pointer-events-auto mt-14 mr-2 ml-auto w-56 rounded-panel border border-hairline bg-card px-3 py-2.5 text-micro leading-relaxed text-ink-2 shadow-toast"
+					>
+						<div class="flex items-center gap-1.5 font-bold text-ink-1">
+							<Clock3 size={13} class="text-accent" aria-hidden="true" />
+							<span>{thread?.state === 'scheduled' || thread?.state === 'sending' ? '답장 기다리는 중' : '답장 리듬'}</span>
+						</div>
+						<p class="mt-1">{paceText}</p>
+					</div>
 				</div>
-				<p class="mt-1">{paceText}</p>
 			</div>
 		{/if}
 	</header>
@@ -250,8 +309,8 @@ onDestroy(() => {
 							>
 								{#each paragraph as sentence, j}{#each letter.notes.filter((n) => n.paragraph === i + 1 && n.sentence === j + 1) as mark (mark.id)}<button
 											type="button"
-											class="mr-1 inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded-full align-middle {mark.kind === 'nuance' ? 'text-info-ink hover:bg-info-bg' : 'text-accent hover:bg-accent-soft'}"
-											aria-label={mark.kind === 'nuance' ? '뉘앙스 노트' : '표현 노트'}
+											class="relative mr-1 inline-flex min-h-7 min-w-7 cursor-pointer items-center justify-center rounded-full align-middle after:absolute after:-inset-2 {mark.kind === 'nuance' ? 'text-info-ink hover:bg-info-bg' : 'text-accent hover:bg-accent-soft'}"
+											aria-label={mark.kind === 'nuance' ? '어감 노트' : '표현 노트'}
 											onclick={() => {
 												selectedNote = mark.id;
 											}}
@@ -354,12 +413,10 @@ onDestroy(() => {
 	</div>
 </ModalDialog>
 
-{#if selectedNote}
-	<Notebook
-		target={selectedNote}
-		personaNames={{ [id]: name }}
-		close={() => {
-			selectedNote = undefined;
-		}}
-	/>
-{/if}
+<Notebook
+	target={selectedNote}
+	personaNames={{ [id]: name }}
+	close={() => {
+		selectedNote = undefined;
+	}}
+/>

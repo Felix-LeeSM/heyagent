@@ -9,13 +9,24 @@ type Heading = { title: string; label?: never } | { label: string; title?: never
 
 type Props = Heading & {
 	open: boolean;
+	busy?: boolean;
+	fallbackFocus?: HTMLElement;
 	onClose: () => void;
 	/** 저장·올리기 같은 주 동작. 시트 아래에 고정돼 본문이 길어도 보인다 */
 	actions?: Snippet;
 	children: Snippet;
 };
 
-let { open, title, label, onClose, actions, children }: Props = $props();
+let {
+	open,
+	busy = false,
+	fallbackFocus,
+	title,
+	label,
+	onClose,
+	actions,
+	children
+}: Props = $props();
 
 const titleId = $props.id();
 let body = $state<HTMLElement>();
@@ -24,6 +35,9 @@ let startY: number | null = null;
 let atTop = true;
 
 function handleStart(event: TouchEvent | PointerEvent): void {
+	if (busy) {
+		return;
+	}
 	if ('pointerType' in event && event.pointerType === 'touch') {
 		return;
 	}
@@ -76,6 +90,7 @@ function handleEnd(): void {
 	{open}
 	label={title ?? label ?? ''}
 	labelledBy={title ? titleId : undefined}
+	{fallbackFocus}
 	{onClose}
 	placement="bottom"
 >
@@ -98,7 +113,7 @@ function handleEnd(): void {
 			{#if title}
 				<div class="sheet-head">
 					<h2 id={titleId} class="sheet-title">{title}</h2>
-					<button type="button" class="text-btn sheet-close" onclick={onClose}>닫기</button>
+					<button type="button" class="text-btn sheet-close" disabled={busy} onclick={onClose}>닫기</button>
 				</div>
 			{/if}
 		</div>
@@ -158,6 +173,10 @@ function handleEnd(): void {
 		flex-shrink: 0;
 		min-width: 44px;
 		min-height: 44px;
+	}
+	.sheet-close:disabled {
+		opacity: 0.45;
+		cursor: default;
 	}
 	.sheet-body {
 		flex: 1 1 auto;

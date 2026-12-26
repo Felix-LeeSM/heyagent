@@ -29,32 +29,68 @@ let { target, personaNames = {}, close }: Props = $props();
 
 let saved = $state<Entry[]>([]);
 let entry = $state<Entry>();
+let sheetOpen = $state(false);
+let heading = $state<HTMLHeadingElement>();
 let busy = $state(false);
 let error = $state('');
+let version = 0;
 
 function langAttr(language?: string): 'ja' | 'en' | undefined {
 	return language === 'ja' || language === 'en' ? language : undefined;
 }
 
-function labelOf(personaId: string): string {
-	return personaNames[personaId] ?? personaId;
+function langBadge(language?: string): string {
+	return language === 'ja' ? 'JA' : language === 'en' ? 'EN' : '';
 }
 
-onMount(() => {
-	void load();
-});
+function labelOf(personaId: string): string {
+	return personaNames[personaId] || '펜팔';
+}
 
-async function load(): Promise<void> {
+async function loadSaved(): Promise<void> {
+	const req = ++version;
 	try {
-		if (target) {
-			entry = await api<Entry>(`notes/${target}`);
-		} else {
-			saved = (await api<Entry[]>('notes')) ?? [];
+		const list = (await api<Entry[]>('notes')) ?? [];
+		if (req === version) {
+			saved = list;
 		}
 	} catch {
-		error = '노트를 불러오지 못했어요.';
+		if (req === version) {
+			error = '노트를 불러오지 못했어요.';
+		}
 	}
 }
+
+async function loadTarget(noteId: string): Promise<void> {
+	const req = ++version;
+	try {
+		const loaded = await api<Entry>(`notes/${noteId}`);
+		if (req === version) {
+			entry = loaded;
+		}
+	} catch {
+		if (req === version) {
+			error = '노트를 불러오지 못했어요.';
+		}
+	}
+}
+
+$effect(() => {
+	if (target) {
+		sheetOpen = true;
+		error = '';
+		entry = undefined;
+		void loadTarget(target);
+	} else if (close) {
+		sheetOpen = false;
+	}
+});
+
+onMount(() => {
+	if (!target && !close) {
+		void loadSaved();
+	}
+});
 
 async function toggle(note: Entry): Promise<void> {
 	if (busy) {
@@ -68,7 +104,7 @@ async function toggle(note: Entry): Promise<void> {
 		note.saved = nextSaved;
 		toast.show(nextSaved ? '표현 노트에 저장했어요' : '표현 노트에서 뺐어요');
 		if (!target) {
-			await load();
+			await loadSaved();
 		}
 	} catch {
 		error = '보관함을 변경하지 못했어요.';
@@ -95,18 +131,22 @@ async function removeSaved(note: Entry): Promise<void> {
 }
 
 function handleClose(): void {
-	entry = undefined;
+	if (busy) {
+		return;
+	}
+	sheetOpen = false;
+	error = '';
 	close?.();
 }
 </script>
 
-{#if !target}
+{#if !target && !close}
 	<div class="mb-3 flex items-center justify-between gap-2">
-		<h2 class="text-lg font-bold tracking-tight text-ink-1">표현 노트</h2>
+		<h2 bind:this={heading} tabindex="-1" class="text-lg font-bold tracking-tight text-ink-1">표현 노트</h2>
 		<span class="text-micro font-semibold text-ink-3 tnum">{saved.length}개</span>
 	</div>
 
-	{#if error && !entry}
+	{#if error && !sheetOpen}
 		<p role="alert" class="mb-3 rounded-tile bg-error-bg px-3 py-2 text-caption font-semibold text-error-ink">
 			{error}
 		</p>
@@ -132,6 +172,11 @@ function handleClose(): void {
 							<span class="text-micro font-semibold text-ink-3">
 								{labelOf(note.persona)}
 							</span>
+							{#if langBadge(note.language)}
+								<span class="rounded-full bg-tile px-1.5 py-0.5 text-micro font-bold text-ink-2">
+									{langBadge(note.language)}
+								</span>
+							{/if}
 						</div>
 						<button
 							type="button"
@@ -150,6 +195,7 @@ function handleClose(): void {
 						onclick={() => {
 							error = '';
 							entry = note;
+							sheetOpen = true;
 						}}
 					>
 						<div class="grid gap-0.5 rounded-tile bg-tile px-2.5 py-2">
@@ -184,7 +230,9 @@ function handleClose(): void {
 {/if}
 
 <BottomSheet
-	open={!!target || !!entry}
+	open={sheetOpen}
+	{busy}
+	fallbackFocus={heading}
 	title={entry ? (entry.kind === 'correction' ? '표현 다듬기' : '어감 노트') : '표현 노트'}
 	onClose={handleClose}
 >

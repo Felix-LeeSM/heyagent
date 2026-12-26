@@ -64,6 +64,9 @@ func (a API) notes(w http.ResponseWriter, r *http.Request, user auth.Account, la
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
+	if notes == nil {
+		notes = []map[string]any{}
+	}
 	for _, note := range notes {
 		if personaID, ok := note["persona"].(string); ok {
 			if lang := languages[personaID]; lang != "" {

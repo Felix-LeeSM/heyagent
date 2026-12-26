@@ -50,8 +50,12 @@ VALUES(1,1,'correction',1,1,'private','fix','note',now()),(1,1,'correction',1,1,
 	call(1, "PUT", "/1", 204)
 	call(1, "PUT", "/1", 404)
 	savedBody := call(1, "GET", "", 200)
-	if strings.Count(savedBody, "private") != 2 || !strings.Contains(savedBody, `"context":"first private sentence"`) || !strings.Contains(savedBody, `"language":"ja"`) || strings.Contains(call(2, "GET", "", 200), "private") {
+	if strings.Count(savedBody, "private") != 2 || !strings.Contains(savedBody, `"context":"first private sentence"`) || !strings.Contains(savedBody, `"language":"ja"`) || strings.TrimSpace(call(2, "GET", "", 200)) != "[]" {
 		t.Fatalf("owner scope, context, or language: %s", savedBody)
+	}
+	singleBody := call(1, "GET", "/1", 200)
+	if !strings.Contains(singleBody, `"context":"first private sentence"`) || !strings.Contains(singleBody, `"language":"ja"`) {
+		t.Fatalf("single note missing context or language: %s", singleBody)
 	}
 	call(2, "DELETE", "/1", 404)
 	call(1, "DELETE", "/1", 204)

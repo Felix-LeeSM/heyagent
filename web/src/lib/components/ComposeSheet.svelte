@@ -98,7 +98,7 @@ async function send(): Promise<void> {
 }
 </script>
 
-<BottomSheet {open} title={`${name}님에게 편지 쓰기`} onClose={handleClose}>
+<BottomSheet {open} {busy} title={`${name}님에게 편지 쓰기`} onClose={handleClose}>
 	{#if subtitle}
 		<p class="text-micro text-ink-3 tnum">{subtitle}</p>
 	{/if}
