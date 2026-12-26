@@ -78,6 +78,15 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 			}
 			purpose = "world_tick"
 			thread, user = nil, nil
+		} else {
+			var previous int
+			if err = tx.QueryRow(ctx, "SELECT coalesce(max(attempt_no),0) FROM ai_budget_ledger WHERE purpose='reply' AND ref_id=$1", c.Ref).Scan(&previous); err != nil {
+				return err
+			}
+			if previous > 0 {
+				c.Attempt = previous + 1
+				c.Reason = "user_letter_reply_retry"
+			}
 		}
 		return tx.QueryRow(ctx, `INSERT INTO ai_budget_ledger
  (purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros,trigger_meta)
@@ -141,39 +150,43 @@ type Select func(context.Context, pgx.Tx, int64) (string, int, error)
 
 func (l Ledger) Resume(ctx context.Context, selectInput Select) error {
 	return pgx.BeginFunc(ctx, l.Pool, func(tx pgx.Tx) error {
-		rates, free, err := l.available(ctx, tx)
-		if errors.Is(err, budget.ErrLimit) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		rows, err := tx.Query(ctx, "SELECT id FROM reply_jobs WHERE status='budget_hold' ORDER BY scheduled_write_at,id FOR UPDATE")
-		if err != nil {
-			return err
-		}
-		ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
-		if err != nil {
-			return err
-		}
-		var waiting []budget.Waiting
-		for _, id := range ids {
-			model, photos, err := selectInput(ctx, tx, id)
-			if errors.Is(err, letters.ErrOverflow) {
-				if _, err = tx.Exec(ctx, "UPDATE reply_jobs SET status='failed_hold',last_error_code='E_CONTEXT_OVERFLOW' WHERE id=$1", id); err != nil {
-					return err
-				}
-				continue
-			}
-			if err != nil {
+		return l.resume(ctx, tx, selectInput)
+	})
+}
+func (l Ledger) resume(ctx context.Context, tx pgx.Tx, selectInput Select) error {
+	rates, free, err := l.available(ctx, tx)
+	if errors.Is(err, budget.ErrLimit) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, "SELECT id FROM reply_jobs WHERE status='budget_hold' ORDER BY scheduled_write_at,id FOR UPDATE")
+	if err != nil {
+		return err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[int64])
+	if err != nil {
+		return err
+	}
+	var waiting []budget.Waiting
+	for _, id := range ids {
+		model, photos, err := selectInput(ctx, tx, id)
+		if errors.Is(err, letters.ErrOverflow) {
+			if _, err = tx.Exec(ctx, "UPDATE reply_jobs SET status='failed_hold',last_error_code='E_CONTEXT_OVERFLOW' WHERE id=$1", id); err != nil {
 				return err
 			}
-			waiting = append(waiting, budget.Waiting{ID: id, Model: model, Photos: photos, Status: "budget_hold"})
+			continue
 		}
-		ready := rates.Resume(free, waiting)
-		_, err = tx.Exec(ctx, "UPDATE reply_jobs SET status='queued',next_attempt_at=now() WHERE id=ANY($1) AND status='budget_hold'", ready)
-		return err
-	})
+		if err != nil {
+			return err
+		}
+		waiting = append(waiting, budget.Waiting{ID: id, Model: model, Photos: photos, Status: "budget_hold"})
+	}
+	ready := rates.Resume(free, waiting)
+	_, err = tx.Exec(ctx, "UPDATE reply_jobs SET status='queued',next_attempt_at=now() WHERE id=ANY($1) AND status='budget_hold'", ready)
+	return err
+
 }
 
 func (l Ledger) Configure(ctx context.Context, limit int64, models []string, paused bool) error {
@@ -182,11 +195,13 @@ func (l Ledger) Configure(ctx context.Context, limit int64, models []string, pau
 			return err
 		}
 	}
-	_, err := l.Pool.Exec(ctx, "UPDATE app_settings SET monthly_limit_micros=$1,allowed_models=$2,ai_calls_paused=$3", limit, models, paused)
-	if err == nil && !paused && l.SelectInput != nil {
-		return l.Resume(ctx, l.SelectInput)
-	}
-	return err
+	return pgx.BeginFunc(ctx, l.Pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, "UPDATE app_settings SET monthly_limit_micros=$1,allowed_models=$2,ai_calls_paused=$3", limit, models, paused)
+		if err == nil && !paused && l.SelectInput != nil {
+			return l.resume(ctx, tx, l.SelectInput)
+		}
+		return err
+	})
 }
 
 func (l Ledger) Maintain(ctx context.Context) {

@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
@@ -9,6 +10,10 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/Felix-LeeSM/heyagent/internal/budget"
+	billing "github.com/Felix-LeeSM/heyagent/internal/budget/store"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/Felix-LeeSM/heyagent/internal/persona"
 
@@ -72,10 +77,31 @@ INSERT INTO letters(thread_id,seq,sender,paragraphs,original_text,deliver_at,del
 	call(2, auth.Origin, "PATCH", "settings", `{"paused":true,"models":[],"limit":10}`, 204)
 	call(2, auth.Origin, "PATCH", "world/a/pause", `{"paused":true}`, 204)
 	call(2, auth.Origin, "POST", "world/a/tick", "", 409)
+	l := billing.Ledger{Pool: p, Rates: budget.Rates{"synthetic": {Input: 1000000, Output: 1000000}}}
+	if _, err := p.Exec(ctx, `INSERT INTO ai_budget_ledger(purpose,trigger_reason,involved_user_id,thread_id,persona_id,ref_id,attempt_no,model,tier,reserved_micros,settled_micros,status)
+ SELECT 'reply','user_letter_reply_retry',1,1,'a',10,n,'synthetic','flex',10,10,'settled' FROM generate_series(1,5) n`); err != nil {
+		t.Fatal(err)
+	}
 	call(2, auth.Origin, "POST", "reply-jobs/10/retry", "", 204)
+	if err := l.Configure(ctx, 100000, []string{"synthetic"}, false); err != nil {
+		t.Fatal(err)
+	}
+	id, err := l.Reserve(ctx, billing.Call{Model: "synthetic", Ref: 10, Thread: 1, User: 1, Persona: "a", Attempt: 1, Reason: "user_letter_reply"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var retry bool
+	if err = p.QueryRow(ctx, "SELECT attempt_no=6 AND trigger_reason='user_letter_reply_retry' FROM ai_budget_ledger WHERE call_id=$1", id).Scan(&retry); err != nil || !retry {
+		t.Error("retry audit", err)
+	}
+	call(2, auth.Origin, "PATCH", "settings", `{"paused":true,"models":[],"limit":10}`, 204)
 	call(2, auth.Origin, "POST", "reply-jobs/10/abandon", "", 409)
 	if _, err := p.Exec(ctx, "UPDATE reply_jobs SET status='budget_hold' WHERE id=10"); err != nil {
 		t.Fatal(err)
+	}
+	l.SelectInput = func(context.Context, pgx.Tx, int64) (string, int, error) { return "", 0, pgx.ErrNoRows }
+	if err = l.Configure(ctx, 100000, []string{"synthetic"}, false); err == nil {
+		t.Fatal("resume should fail")
 	}
 	call(2, auth.Origin, "POST", "reply-jobs/10/abandon", "", 204)
 	var ok bool
