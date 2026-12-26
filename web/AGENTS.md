@@ -89,6 +89,10 @@ There is no separate frontend server in production. In development,
 
 - `web/src/lib/domain/` holds pure functions and types: same input, same
   output, no clock, randomness, timers, storage, network, or DOM.
+- `docs/architecture/web-architecture.md` defines the five-layer frontend
+  hierarchy (`L0 domain`, `L1 platform/ui`, `L2 components/ui`, `L3 state`,
+  `L4 screens/routes`), the computation ownership rules, and the `shadcn-svelte`
+  catalog rules (`web/src/lib/components/ui/AGENTS.md`).
 - `web/src/lib/state/`, `web/src/routes/`, and components own those effects
   and pass values into domain functions as arguments.
 - `web/pure-core.grit` (Biome plugin in `web/biome.jsonc`) rejects

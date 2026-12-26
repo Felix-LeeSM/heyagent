@@ -27,7 +27,7 @@ $effect(() => {
 });
 </script>
 
-<div class="toast-layer" popover="manual" bind:this={layer} {@attach present}>
+<div data-slot="toast-layer" class="toast-layer" popover="manual" bind:this={layer} {@attach present}>
 	<div class="toast-layer-area">
 		{@render children()}
 	</div>

@@ -2,8 +2,8 @@
 import { Image as ImageIcon, Send, X } from '@lucide/svelte';
 import { onDestroy } from 'svelte';
 import { downsize } from '#lib/attachments.ts';
-import BottomSheet from '#lib/components/sheets/BottomSheet.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
+import { BottomSheet } from '#lib/components/ui/sheet/index.ts';
 import { clearDraft, readDraft, writeDraft } from '#lib/drafts.ts';
 import { api } from '#lib/session.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
