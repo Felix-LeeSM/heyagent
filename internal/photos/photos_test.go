@@ -66,3 +66,19 @@ func TestConditionalAccess(t *testing.T) {
 		}
 	}
 }
+
+func TestBoundaries(t *testing.T) {
+	t.Parallel()
+	raw := fixture(t, 1000, 250)
+	padded := append(raw, make([]byte, (4<<20)-len(raw))...)
+	if _, err := Normalize(padded); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Normalize(append(padded, 0)); err == nil {
+		t.Fatal("over 4 MiB")
+	}
+	p := Photo{Source: Upload, Owner: 1}
+	if p.Read(1, `"v1"`, `"old"`) != Fetch || p.Read(2, `"v1"`, `"old"`) != Denied {
+		t.Fatal("nonmatching tag")
+	}
+}
