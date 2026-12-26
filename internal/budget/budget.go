@@ -1,0 +1,64 @@
+package budget
+
+import "errors"
+
+var ErrLimit = errors.New("budget unavailable")
+
+// Rates are microdollars per million tokens.
+type Price struct{ Input, Output, Thinking, Cap int64 }
+type Rates map[string]Price
+type Usage struct{ Input, Output, Thinking int64 }
+
+func (p Price) Cost(u Usage) (int64, error) {
+	if min(p.Input, p.Output) <= 0 || p.Thinking < 0 || p.Cap < 0 || p.Cap > 1000000 || p.Cap > 0 && p.Thinking == 0 || max(p.Input, p.Output, p.Thinking) > 10000000000 ||
+		min(u.Input, u.Output, u.Thinking) < 0 || max(u.Input, u.Output, u.Thinking) > 100000000 {
+		return 0, ErrLimit
+	}
+	return (p.Input*u.Input + p.Output*u.Output + p.Thinking*u.Thinking + 999999) / 1000000, nil
+}
+
+func (p Price) Maximum(world bool, photos int) (int64, error) {
+	if photos < 0 || photos > 4 || world && photos != 0 {
+		return 0, ErrLimit
+	}
+	if world {
+		return p.Cost(Usage{4000, 800, p.Cap})
+	}
+	return p.Cost(Usage{12000 + 1000*int64(photos), 2048, p.Cap})
+}
+
+func (r Rates) Allows(available int64, model string, world bool, photos int) bool {
+	cost, err := r[model].Maximum(world, photos)
+	if err != nil || available < cost {
+		return false
+	}
+	if world {
+		for _, p := range r {
+			reserve, err := p.Maximum(false, 4)
+			if err != nil || available-cost < reserve {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+type Waiting struct {
+	ID            int64
+	Status, Model string
+	Photos        int
+}
+
+// Photos is the count selected by the same context fit used at reservation.
+func (r Rates) Resume(available int64, pending []Waiting) []int64 {
+	var ids []int64
+	for _, job := range pending {
+		if job.Status != "budget_hold" || !r.Allows(available, job.Model, false, job.Photos) {
+			continue
+		}
+		cost, _ := r[job.Model].Maximum(false, job.Photos)
+		available -= cost
+		ids = append(ids, job.ID)
+	}
+	return ids
+}
