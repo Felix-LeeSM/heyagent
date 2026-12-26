@@ -3,6 +3,7 @@ import { onMount } from 'svelte';
 import { fly } from 'svelte/transition';
 import Admin from '#lib/components/Admin.svelte';
 import ToastLayer from '#lib/components/ui/ToastLayer.svelte';
+import { clearStoredDrafts } from '#lib/drafts.ts';
 import { type Account, api } from '#lib/session.ts';
 import { motionDuration } from '#lib/ui/motion.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
@@ -24,6 +25,7 @@ async function loadSession(): Promise<void> {
 async function logout(): Promise<void> {
 	try {
 		await api('auth/logout', 'POST');
+		clearStoredDrafts(account?.id);
 		location.replace('/');
 	} catch {
 		error = '로그아웃을 완료하지 못했어요.';

@@ -4,7 +4,6 @@ import { onDestroy } from 'svelte';
 import { downsize } from '#lib/attachments.ts';
 import BottomSheet from '#lib/components/sheets/BottomSheet.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
-import { shouldPersistDraft } from '#lib/domain/drafts.ts';
 import { clearDraft, readDraft, writeDraft } from '#lib/drafts.ts';
 import { api } from '#lib/session.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
@@ -18,7 +17,7 @@ interface Props {
 	language?: string;
 	onClose: () => void;
 	onSent: () => Promise<void>;
-	onDraftChange?: (text: string) => void;
+	onDraftChange?: (saved: boolean) => void;
 }
 
 let {
@@ -37,17 +36,18 @@ const textareaId = $props.id();
 
 let text = $state('');
 let loadedKey = $state('');
+let draftSaved = $state(false);
 let photos = $state<{ blob: Blob; src: string }[]>([]);
 let error = $state('');
 let busy = $state(false);
 let count = $derived(Array.from(text).length);
-let draftSaved = $derived(shouldPersistDraft(text));
 
 $effect(() => {
 	const nextKey = `${accountId}:${id}`;
 	if (nextKey !== loadedKey) {
 		loadedKey = nextKey;
 		text = readDraft(accountId, id);
+		draftSaved = Boolean(text);
 	}
 });
 
@@ -112,7 +112,8 @@ async function send(): Promise<void> {
 		clear();
 		clearDraft(accountId, id);
 		text = '';
-		onDraftChange?.('');
+		draftSaved = false;
+		onDraftChange?.(false);
 		onClose();
 		toast.show(`${name}님에게 편지를 보냈어요`);
 		await onSent();
@@ -137,8 +138,9 @@ async function send(): Promise<void> {
 			rows="6"
 			bind:value={text}
 			oninput={(e) => {
-				writeDraft(accountId, id, e.currentTarget.value);
-				onDraftChange?.(e.currentTarget.value);
+				const saved = writeDraft(accountId, id, e.currentTarget.value);
+				draftSaved = saved;
+				onDraftChange?.(saved);
 			}}
 			disabled={busy}
 			placeholder="오늘은 어떤 하루를 보냈나요?"

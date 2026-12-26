@@ -6,7 +6,6 @@ import ComposeSheet from '#lib/components/ComposeSheet.svelte';
 import Notebook from '#lib/components/Notebook.svelte';
 import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
-import { shouldPersistDraft } from '#lib/domain/drafts.ts';
 import { readDraft } from '#lib/drafts.ts';
 import { formatLocalTime } from '#lib/penpal.ts';
 import { api } from '#lib/session.ts';
@@ -396,8 +395,8 @@ onDestroy(() => {
 	{accountId}
 	subtitle={metaLine}
 	{language}
-	onDraftChange={(next) => {
-		hasDraft = shouldPersistDraft(next);
+	onDraftChange={(saved) => {
+		hasDraft = saved;
 		onDraftChange?.();
 	}}
 	onClose={() => {

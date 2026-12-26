@@ -379,7 +379,7 @@ def check_compose_draft_persistence(browser, base):
     assert p3.get_by_text("작성 중", exact=True).count() == 0
     p3.close()
 
-    # 발송 완료 후 초안 제거 + 로그아웃 시 초안 정리 확인
+    # 발송 완료 후 초안 제거 + 기존 대화 카드 '초안 저장됨' 단일 노출 + 로그아웃 정리 확인
     state["user"] = 1
     p4 = open_tab()
     p4.get_by_role("button").filter(has_text="haruka").first.click()
@@ -390,17 +390,23 @@ def check_compose_draft_persistence(browser, base):
     p4.evaluate("document.documentElement.style.fontSize = '150%'")
     p4.get_by_text("첫 편지를 보내 볼까요?").wait_for()
     assert p4.get_by_text("작성 중", exact=True).count() == 0
+    p4.route("**/api/inbox", lambda r: r.fulfill(json=[{"personaId": "haruka", "name": "haruka", "preview": "hello", "unread": 0, "state": "delivered", "city": "Tokyo", "language": "ja", "zone": "Asia/Tokyo"}]))
     p4.get_by_text("펜팔 찾기").first.click()
     p4.get_by_text("haruka", exact=True).first.click()
     p4.get_by_text("편지함 열기").click()
     p4.get_by_role("button", name="편지 쓰기", exact=True).click()
-    p4.get_by_label("편지 내용").fill("로그아웃 전 초안")
+    p4.get_by_label("편지 내용").fill("기존 대화 초안")
     p4.get_by_text("임시 저장됨", exact=True).wait_for()
     p4.keyboard.press("Escape")
     p4.get_by_role("dialog").wait_for(state="hidden")
     p4.get_by_role("button", name="돌아가기", exact=True).click()
+    p4.get_by_role("button", name="우편함").first.click()
+    p4.get_by_text("초안 저장됨", exact=True).wait_for()
+    assert p4.get_by_role("button").filter(has_text="haruka").count() == 1
+    assert p4.get_by_text("작성 중", exact=True).count() == 0
+    assert_no_horizontal_overflow(p4, "existing thread draft badge 320/150")
     p4.get_by_role("button", name="로그아웃", exact=True).click()
-    p4.wait_for_timeout(200)
+    p4.get_by_role("button", name="패스키로 로그인").wait_for()
     assert p4.evaluate("Object.keys(localStorage).filter(k => k.startsWith('heyagent:draft:'))") == []
     assert not errors, errors
     context.close()

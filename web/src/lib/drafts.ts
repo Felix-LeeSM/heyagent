@@ -54,19 +54,21 @@ export function writeDraft(
 	personaId: string,
 	text: string,
 	storage: DraftStorage | null = defaultStorage()
-): void {
+): boolean {
 	const key = draftStorageKey(accountId, personaId);
 	if (!key || !storage) {
-		return;
+		return false;
 	}
 	try {
 		if (shouldPersistDraft(text)) {
 			storage.setItem(key, text);
-		} else {
-			storage.removeItem(key);
+			return true;
 		}
+		storage.removeItem(key);
+		return false;
 	} catch {
-		// 저장소 비활성·용량 초과 시 작성창 동작을 유지한다
+		// 저장소 비활성·용량 초과 시 저장 실패를 반환해 허위 표시를 막는다
+		return false;
 	}
 }
 
