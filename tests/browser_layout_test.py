@@ -309,6 +309,28 @@ def check_composer(browser, base, width, scale):
     page.close()
 
 
+def check_admin(browser, base, width, scale):
+    page = browser.new_page(viewport={"width": width, "height": 800})
+    page.set_default_timeout(5000)
+    name = "x" * 200
+    report = {
+        "time": "2026-01-01T08:00:00Z", "limit": 0, "paused": True, "models": [],
+        "scheduler": "active", "people": [], "queue": [], "languages": {},
+        "users": [{"id": "1", "name": name, "handle": "a"}],
+    }
+    def handle(route):
+        path = route.request.url.split("/api/")[-1]
+        route.fulfill(json={"session": {"id": 1, "admin": True},
+                            "admin/world-status": report}.get(path, []))
+    page.route("**/api/**", handle)
+    page.goto(base)
+    page.evaluate("s=>document.documentElement.style.fontSize=s+'%'", scale)
+    page.get_by_role("button", name="관리", exact=True).click()
+    page.locator("p").filter(has_text=name).first.wait_for()
+    assert_no_horizontal_overflow(page, "admin")
+    page.close()
+
+
 def main() -> int:
     static_srv = None
     base_url = os.environ.get("HEYAGENT_PREVIEW_URL")
@@ -340,6 +362,7 @@ def main() -> int:
                     page.close()
             check_signup(browser, base_url)
             for width, scale in ((360, 100), (320, 150)):
+                check_admin(browser, base_url, width, scale)
                 check_composer(browser, base_url.rstrip("/"), width, scale)
             browser.close()
         print("browser_layout_test: PASS (HTTP, file, 320px/150%, 360px, long heading)")

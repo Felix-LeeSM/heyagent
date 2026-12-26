@@ -1,6 +1,6 @@
 <script lang="ts">
 import { onMount } from 'svelte';
-import { slots } from '#lib/domain/timeline.ts';
+import { dueAt, slots } from '#lib/domain/timeline.ts';
 import { api } from '#lib/session.ts';
 
 type Call = {
@@ -28,6 +28,7 @@ type Call = {
 	photos: number;
 };
 type Series = {
+	catchup: boolean;
 	id: string;
 	next: string;
 	lease: string;
@@ -78,7 +79,7 @@ function stage(p: Series, at: number) {
 	if (p.status === 'error') {
 		return '오류';
 	}
-	return Date.parse(p.next) <= at ? '대기' : '예정';
+	return dueAt(p, at) <= at ? '대기' : '예정';
 }
 let calls = $state<Call[]>([]);
 let user = $state('');
@@ -163,7 +164,7 @@ const field = 'min-w-0 rounded-tile border border-hairline bg-card p-2';
 {/each}
 </section>
 {@const idle=data.lastActive?Math.max(0,14-Math.floor((now-Date.parse(data.lastActive))/86400000)):14}
-{@const next=Math.min(...data.people.filter(p=>p.status!=='paused').map(p=>Date.parse(p.retry||p.next)))}
+{@const next=Math.min(...data.people.filter(p=>p.status!=='paused').map(p=>dueAt(p,now)))}
 <h2 class="text-lg font-bold">월드 · {data.scheduler}</h2>
 <p class="my-3 text-sm">{data.lastActive?'휴면까지 '+idle+'일':'첫 로그인 대기'}</p>
 <progress class="w-full" aria-label="휴면까지 남은 일수" max="14" value={idle}></progress>
@@ -171,7 +172,7 @@ const field = 'min-w-0 rounded-tile border border-hairline bg-card p-2';
 <h3 class="mt-3 font-semibold">7일 일정 · 예정은 UTC, 완료는 현지 날짜</h3>
 {#each [0,1,2,3,4,5,6] as n}
 {@const d=day(data.time,n)}
-<p class="py-1 text-sm">{d.slice(5)} · {data.people.flatMap(p=>slots(p,d,stage(p,now)).map(label=>p.id+' ('+label+')')).join(', ')||'일정 없음'}</p>
+<p class="py-1 text-sm">{d.slice(5)} · {data.people.flatMap(p=>slots(p,d,stage(p,now),now).map(label=>p.id+' ('+label+')')).join(', ')||'일정 없음'}</p>
 {/each}
 <p class="my-3">최근 사건 유형</p>
 {@const events=data.people.flatMap(person=>person.episodes)}
@@ -184,7 +185,7 @@ const field = 'min-w-0 rounded-tile border border-hairline bg-card p-2';
 <progress class="mt-3 w-full" aria-label={p.id+' 84시간 주기'} max={84} value={Math.min(84,Math.max(0,84-(Date.parse(p.next)-now)/3600000))}></progress>
 <details class="border-b border-hairline py-4">
 <summary>{p.id} · {stage(p,now)} · {p.headline}</summary>
-<p>{p.goal}</p><p>다음 {when(p.retry||p.next)}</p><p>관람 예정 {p.pending} · 완료 {p.completed}</p>
+<p>{p.goal}</p><p>다음 {p.catchup&&!p.retry?'공백 요약 대기':when(p.retry||p.next)}</p><p>관람 예정 {p.pending} · 완료 {p.completed}</p>
 {#each p.episodes as e}<p class="mt-2 text-sm">{e.date} · {e.kind} · {e.text}</p>{/each}
 </details>
 {/each}
