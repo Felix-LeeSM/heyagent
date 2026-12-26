@@ -63,8 +63,11 @@ with sync_playwright() as pw:
                                 "id": "1",
                                 "sent": "2026-01-01T01:00:00Z",
                                 "from": "persona",
-                                "body": [["Hi"]],
-                                "notes": [{"id": "1", "paragraph": 1, "sentence": 1}],
+                                "body": [["Hi", "Nuance here."]],
+                                "notes": [
+                                    {"id": "1", "kind": "correction", "paragraph": 1, "sentence": 1},
+                                    {"id": "2", "kind": "nuance", "paragraph": 1, "sentence": 2},
+                                ],
                                 "photos": ["one"],
                             }
                         ],
@@ -77,6 +80,14 @@ with sync_playwright() as pw:
                         "explanation": "explanation",
                         "saved": False,
                     },
+                    "notes/2": {
+                        "id": "2",
+                        "kind": "nuance",
+                        "original": "Nuance here.",
+                        "suggestion": "Warm tone.",
+                        "explanation": "nuance explanation",
+                        "saved": False,
+                    },
                 }.get(k, {})
             )
 
@@ -86,13 +97,15 @@ with sync_playwright() as pw:
         thread = page.get_by_role("button").filter(has_text="Aya")
         thread.get_by_text("1", exact=True).wait_for()
         thread.click()
-        for title in ["첨부 사진 크게 보기", "표현 노트"]:
+        for title in ["첨부 사진 크게 보기", "표현 노트", "어감 노트"]:
             button = page.get_by_role("button", name=title, exact=True).first
             button.click()
             page.get_by_role("dialog").wait_for()
             if title == "표현 노트":
                 page.get_by_text("표현 저장", exact=True).click()
                 page.get_by_text("보관함에서 삭제").wait_for()
+            elif title == "어감 노트":
+                page.get_by_text("nuance explanation", exact=True).wait_for()
             else:
                 page.locator("dialog img").wait_for(state="attached")
                 close = page.get_by_role("button", name="닫기", exact=True)
