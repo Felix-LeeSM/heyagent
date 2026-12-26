@@ -84,39 +84,22 @@ func TestActivityAndFence(t *testing.T) {
 	w.Roster[0].PersonaID = "a"
 	w.Roster[0].PhotoCatalog = []persona.Photo{{EpisodeTags: []string{"walk"}}}
 	w.Roster[0].Profile.TimeZone = "Asia/Tokyo"
-	if _, err := w.prepare(ctx, 0, "manual", at); err == nil {
+	if !errors.Is(w.Tick(ctx, 0, "manual"), ErrUnavailable) {
 		t.Fatal("before login")
 	}
 	if err := ids.Sync(ctx, p, at, true); err != nil {
 		t.Fatal(err)
 	}
 	at = at.Add(336 * time.Hour)
-	if _, err := w.prepare(ctx, 0, "manual", at); err == nil {
+	if !errors.Is(w.Tick(ctx, 0, "manual"), ErrUnavailable) {
 		t.Fatal("idle")
 	}
 	if err := ids.Sync(ctx, p, at, true); err != nil {
 		t.Fatal(err)
 	}
-	r, err := w.prepare(ctx, 0, "catchup", at)
-	if err != nil || !r.Catchup {
+	var ok bool
+	if err := p.QueryRow(ctx, "SELECT pending_catchup FROM persona_world_state").Scan(&ok); err != nil || !ok {
 		t.Fatal(err)
-	}
-	if _, err = p.Exec(ctx, "UPDATE persona_world_state SET lease_generation=$1,lease_until=$2", r.Generation, at.Add(time.Minute)); err != nil {
-		t.Fatal(err)
-	}
-	save := func() error {
-		return pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
-			return r.finish(ctx, tx, 0, at, scene{Status: "산책", Goal: "목표", Episode: "산책"}, "")
-		})
-	}
-	if err = save(); err != nil {
-		t.Fatal(err)
-	}
-	if err = save(); err == nil {
-		t.Fatal("duplicate finish")
-	}
-	if _, err = w.prepare(ctx, 0, "catchup", at); err == nil {
-		t.Fatal("duplicate catchup")
 	}
 }
 
@@ -142,9 +125,27 @@ func TestPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	var calls atomic.Int32
+	started := make(chan int32, 2)
+	resume := make(chan struct{})
+	defer func() {
+		select {
+		case <-resume:
+		default:
+			close(resume)
+		}
+	}()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		status, tag := "산책", "walk"
-		switch calls.Add(1) {
+		n := calls.Add(1)
+		if n == 4 || n == 5 {
+			started <- n
+			select {
+			case <-resume:
+			case <-ctx.Done():
+				return
+			}
+		}
+		switch n {
 		case 2:
 			tag = "other"
 		case 3:
@@ -154,6 +155,13 @@ func TestPublication(t *testing.T) {
 		_, _ = fmt.Fprintf(w, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":%q}]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"totalTokenCount":50,"serviceTier":"flex"}}`, text)
 	}))
 	defer srv.Close()
+	defer func() {
+		select {
+		case <-resume:
+		default:
+			close(resume)
+		}
+	}()
 	dest, err := url.Parse(srv.URL)
 	if err != nil {
 		t.Fatal(err)
@@ -192,6 +200,44 @@ func TestPublication(t *testing.T) {
 	if err = p.QueryRow(ctx, "SELECT version=2 AND current_status='산책' AND status='retrying' AND attempt_count=1 AND next_attempt_at=$1 FROM persona_world_state", at.Add(10*time.Minute)).Scan(&ok); err != nil || !ok {
 		t.Fatal(err)
 	}
+	at = at.Add(10 * time.Minute)
+	done := make(chan error, 1)
+	start := func() {
+		go func() { done <- w.Tick(ctx, 0, "manual") }()
+		select {
+		case <-started:
+		case e := <-done:
+			t.Fatal("missing request", e)
+		case <-time.After(5 * time.Second):
+			t.Fatal("timeout")
+		}
+	}
+	start()
+	if err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error { return (Catalog{"a": "book"}).Recommend(ctx, tx, "a", []string{"a"}, at) }); err != nil {
+		t.Fatal(err)
+	}
+	resume <- struct{}{}
+	if err = <-done; err == nil {
+		t.Fatal("stale event snapshot")
+	}
+	if err = p.QueryRow(ctx, "SELECT version=3 AND status='retrying' AND last_error_code='E_WORLD_CONFLICT' FROM persona_world_state").Scan(&ok); err != nil || !ok {
+		t.Fatal("version conflict", err)
+	}
+	at = at.Add(30 * time.Minute)
+	start()
+	newer := w
+	newer.Clock = func() time.Time { return at.Add(4 * time.Minute) }
+	if err = newer.Tick(ctx, 0, "manual"); err != nil {
+		t.Fatal(err)
+	}
+	resume <- struct{}{}
+	if err = <-done; err == nil {
+		t.Fatal("stale worker")
+	}
+	if err = p.QueryRow(ctx, "SELECT version=4 AND status='ok' AND (SELECT count(*)=3 FROM persona_episodes) FROM persona_world_state").Scan(&ok); err != nil || !ok {
+		t.Fatal(err)
+	}
+
 }
 
 func TestDensityMix(t *testing.T) {

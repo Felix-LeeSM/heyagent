@@ -108,6 +108,9 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		if err != nil {
 			return err
 		}
+		if err = tx.QueryRow(ctx, "SELECT version FROM persona_world_state WHERE persona_id=$1", r.id).Scan(&r.version); err != nil {
+			return err
+		}
 		r.density = density(now.Unix()/302400, s.DensitySeed)
 		for _, photo := range s.PhotoCatalog {
 			r.tags = append(r.tags, photo.EpisodeTags...)
@@ -172,7 +175,17 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 	if !slices.Contains(r.tags, out.Tag) {
 		out.Tag = ""
 	}
-	saveErr := pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error { return r.finish(ctx, tx, i, w.Clock(), out, code) })
+	saveErr := pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error {
+		var version int64
+		if e := tx.QueryRow(ctx, "SELECT version FROM persona_world_state WHERE persona_id=$1 AND lease_generation=$2 FOR UPDATE", r.id, r.Generation).Scan(&version); e != nil {
+			return ErrUnavailable
+		}
+		if version != r.version {
+			code = "E_WORLD_CONFLICT"
+			r.version = version
+		}
+		return r.finish(ctx, tx, i, w.Clock(), out, code)
+	})
 	if saveErr != nil {
 		return saveErr
 	}
@@ -217,7 +230,13 @@ func (w Worker) Run(ctx context.Context) {
 				if ctx.Err() != nil {
 					return
 				}
-				_ = w.Tick(ctx, i, "regular")
+				if err := w.Tick(ctx, i, "regular"); !errors.Is(err, ErrUnavailable) {
+					select {
+					case <-time.After(time.Second):
+					case <-ctx.Done():
+						return
+					}
+				}
 			}
 		}
 		select {

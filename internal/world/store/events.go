@@ -24,7 +24,7 @@ func (c Catalog) Recommend(ctx context.Context, tx pgx.Tx, id string, works []st
 			continue
 		}
 		seen[work] = true
-		_, err := tx.Exec(ctx, `WITH slots AS (
+		tag, err := tx.Exec(ctx, `WITH slots AS (
  SELECT count(*) AS pending,greatest($3::timestamptz,max(scheduled_at)) AS last FROM persona_schedules WHERE persona_id=$1 AND status='scheduled'
 ), added AS (
  INSERT INTO persona_events(persona_id,occurred_at,kind,work_id,prompted_by_recommendation)
@@ -34,6 +34,11 @@ func (c Catalog) Recommend(ctx context.Context, tx pgx.Tx, id string, works []st
  SELECT $1,work_id,last+interval '24 hours' FROM added,slots`, id, work, written)
 		if err != nil {
 			return err
+		}
+		if tag.RowsAffected() > 0 {
+			if err = bump(ctx, tx, id); err != nil {
+				return err
+			}
 		}
 		if len(seen) == 2 {
 			break
@@ -46,10 +51,18 @@ func Settle(ctx context.Context, tx pgx.Tx, id string, at time.Time) error {
 	if err := lock(ctx, tx, id); err != nil {
 		return err
 	}
-	_, err := tx.Exec(ctx, `WITH done AS (
+	tag, err := tx.Exec(ctx, `WITH done AS (
 UPDATE persona_schedules SET status='completed' WHERE persona_id=$1 AND scheduled_at<=$2 AND status='scheduled' RETURNING *)
 INSERT INTO persona_events(persona_id,schedule_id,occurred_at,kind,work_id,reaction_id,prompted_by_recommendation)
 SELECT persona_id,id,scheduled_at,'watched',work_id,'reflective',true FROM done ON CONFLICT DO NOTHING`, id, at)
+	if err == nil && tag.RowsAffected() > 0 {
+		return bump(ctx, tx, id)
+	}
+	return err
+}
+
+func bump(ctx context.Context, tx pgx.Tx, id string) error {
+	_, err := tx.Exec(ctx, "UPDATE persona_world_state SET version=version+1 WHERE persona_id=$1", id)
 	return err
 }
 
