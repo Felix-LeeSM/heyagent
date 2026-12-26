@@ -1,13 +1,18 @@
 package store
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/Felix-LeeSM/heyagent/internal/persona"
 
 	"github.com/Felix-LeeSM/heyagent/internal/budget"
 	billing "github.com/Felix-LeeSM/heyagent/internal/budget/store"
@@ -77,6 +82,7 @@ func TestActivityAndFence(t *testing.T) {
 	ids := Population{"a"}
 	w := Worker{Pool: p, Clock: func() time.Time { return at }}
 	w.Roster[0].PersonaID = "a"
+	w.Roster[0].PhotoCatalog = []persona.Photo{{EpisodeTags: []string{"walk"}}}
 	w.Roster[0].Profile.TimeZone = "Asia/Tokyo"
 	if _, err := w.prepare(ctx, 0, "manual", at); err == nil {
 		t.Fatal("before login")
@@ -99,7 +105,9 @@ func TestActivityAndFence(t *testing.T) {
 		t.Fatal(err)
 	}
 	save := func() error {
-		return pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error { return r.finish(ctx, tx, 0, at, scene{"a", "b", "c", "d", "e", "f"}, "") })
+		return pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
+			return r.finish(ctx, tx, 0, at, scene{Status: "산책", Goal: "목표", Episode: "산책"}, "")
+		})
 	}
 	if err = save(); err != nil {
 		t.Fatal(err)
@@ -135,11 +143,15 @@ func TestPublication(t *testing.T) {
 	}
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		if calls.Add(1) > 1 {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			return
+		status, tag := "산책", "walk"
+		switch calls.Add(1) {
+		case 2:
+			tag = "other"
+		case 3:
+			status = strings.Repeat("가", 26)
 		}
-		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{\"Status\":\"walk\",\"Goal\":\"g\",\"Meal\":\"m\",\"Commute\":\"c\",\"Detail\":\"d\",\"Episode\":\"e\"}"}]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"totalTokenCount":50,"serviceTier":"flex"}}`))
+		text, _ := json.Marshal(map[string]any{"current_status": status, "active_goal_note": "목표", "daily_anchors": map[string]string{"meal_note": "밥", "commute_note": "버스", "small_detail": "꽃"}, "episode_summary": strings.Repeat("가", 150), "photo_tag": tag})
+		_, _ = fmt.Fprintf(w, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":%q}]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"totalTokenCount":50,"serviceTier":"flex"}}`, text)
 	}))
 	defer srv.Close()
 	dest, err := url.Parse(srv.URL)
@@ -152,6 +164,7 @@ func TestPublication(t *testing.T) {
 	l := billing.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000000, Output: 1000000}}}
 	w := Worker{Pool: p, Clock: func() time.Time { return at }, Model: "gemini-test", Client: gemini.New(l, "synthetic")}
 	w.Roster[0].PersonaID = "a"
+	w.Roster[0].PhotoCatalog = []persona.Photo{{EpisodeTags: []string{"walk"}}}
 	w.Roster[0].Profile.TimeZone = "Asia/Tokyo"
 	if err = w.Tick(ctx, 0, "manual"); !errors.Is(err, budget.ErrLimit) || calls.Load() != 0 {
 		t.Fatal(err)
@@ -162,14 +175,21 @@ func TestPublication(t *testing.T) {
 	if err = w.Tick(ctx, 0, "manual"); err != nil {
 		t.Fatal(err)
 	}
+	if err = w.Tick(ctx, 0, "manual"); err != nil {
+		t.Fatal(err)
+	}
+	var tagged bool
+	if err = p.QueryRow(ctx, "SELECT count(*)=2 AND count(photo_tag)=1 AND max(photo_tag)='walk' FROM persona_episodes").Scan(&tagged); err != nil || !tagged {
+		t.Fatal(err)
+	}
 	if err = w.Tick(ctx, 0, "manual"); err == nil {
 		t.Fatal("expected failure")
 	}
-	if err = w.Tick(ctx, 0, "manual"); !errors.Is(err, ErrUnavailable) || calls.Load() != 2 {
+	if err = w.Tick(ctx, 0, "manual"); !errors.Is(err, ErrUnavailable) || calls.Load() != 3 {
 		t.Fatal(err)
 	}
 	var ok bool
-	if err = p.QueryRow(ctx, "SELECT version=1 AND current_status='walk' AND status='retrying' AND attempt_count=1 AND next_attempt_at=$1 FROM persona_world_state", at.Add(10*time.Minute)).Scan(&ok); err != nil || !ok {
+	if err = p.QueryRow(ctx, "SELECT version=2 AND current_status='산책' AND status='retrying' AND attempt_count=1 AND next_attempt_at=$1 FROM persona_world_state", at.Add(10*time.Minute)).Scan(&ok); err != nil || !ok {
 		t.Fatal(err)
 	}
 }

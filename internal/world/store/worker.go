@@ -5,8 +5,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/Felix-LeeSM/heyagent/internal/budget/store"
 	"github.com/Felix-LeeSM/heyagent/internal/genai/gemini"
@@ -27,12 +30,21 @@ type Worker struct {
 var ErrUnavailable = errors.New("world not due")
 
 type scene struct {
-	Status, Goal, Meal, Commute, Detail, Episode string
+	Status  string `json:"current_status"`
+	Goal    string `json:"active_goal_note"`
+	Episode string `json:"episode_summary"`
+	Tag     string `json:"photo_tag"`
+	Daily   struct {
+		Meal    string `json:"meal_note"`
+		Commute string `json:"commute_note"`
+		Detail  string `json:"small_detail"`
+	} `json:"daily_anchors"`
 }
 
 func (s scene) valid() bool {
-	for _, v := range []string{s.Status, s.Goal, s.Meal, s.Commute, s.Detail, s.Episode} {
-		if len(v) > 400 || strings.TrimSpace(v) == "" || strings.ContainsRune(v, 0) {
+	limits := [...]int{25, 80, 180, 180, 180, 180}
+	for i, v := range []string{s.Status, s.Goal, s.Episode, s.Daily.Meal, s.Daily.Commute, s.Daily.Detail} {
+		if utf8.RuneCountInString(v) > limits[i] || strings.ContainsRune(v, 0) || strings.IndexFunc(v, func(r rune) bool { return unicode.Is(unicode.Hangul, r) }) < 0 {
 			return false
 		}
 	}
@@ -41,6 +53,7 @@ func (s scene) valid() bool {
 
 type run struct {
 	world.Tick
+	tags                              []string
 	id, date, density, prompt, reason string
 	version                           int64
 }
@@ -96,7 +109,10 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 			return err
 		}
 		r.density = density(now.Unix()/302400, s.DensitySeed)
-		base := fmt.Sprintf("Write fictional public daily life in %s. JSON string keys Status, Goal, Meal, Commute, Detail, Episode. Each under 100 characters. Never invent a recommender. Date %s. Summarize gap: %t. Seed %s. Previous %s %s %s.\n%s", s.Profile.PrimaryLanguage, r.date, t.Catchup, r.density, status, goal, anchors, s.WorldPrompt())
+		for _, photo := range s.PhotoCatalog {
+			r.tags = append(r.tags, photo.EpisodeTags...)
+		}
+		base := fmt.Sprintf("모든 문장은 한국어로 작성. JSON current_status(25자 이내), active_goal_note(80자 이내), episode_summary(180자 이내), daily_anchors 객체(meal_note, commute_note, small_detail), photo_tag(%v 중 하나 또는 null). 추천인을 추측하지 말 것. 현지 날짜 %s %s. 공백 요약 %t. 밀도 %s. 이전 상태 %s %s %s.\n%s", r.tags, r.date, now.In(loc).Weekday(), t.Catchup, r.density, status, goal, anchors, s.WorldPrompt())
 		r.prompt = base
 		for _, event := range events {
 			line := fmt.Sprintf("\n%v", event)
@@ -153,6 +169,9 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 	if err != nil || json.Unmarshal(data, &out) != nil || !out.valid() {
 		code = "E_WORLD"
 	}
+	if !slices.Contains(r.tags, out.Tag) {
+		out.Tag = ""
+	}
 	saveErr := pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error { return r.finish(ctx, tx, i, w.Clock(), out, code) })
 	if saveErr != nil {
 		return saveErr
@@ -177,11 +196,11 @@ WHERE persona_id=$1 AND lease_generation=$2 AND lease_until>$9 AND status!='paus
 	if code != "" {
 		return nil
 	}
-	_, err = tx.Exec(ctx, `UPDATE persona_world_state SET version=version+1,local_date=$2,current_status=$3,active_goal_note=$4,daily_anchors=$5 WHERE persona_id=$1`, r.id, r.date, out.Status, out.Goal, map[string]string{"meal_note": out.Meal, "commute_note": out.Commute, "small_detail": out.Detail})
+	_, err = tx.Exec(ctx, `UPDATE persona_world_state SET version=version+1,local_date=$2,current_status=$3,active_goal_note=$4,daily_anchors=$5 WHERE persona_id=$1`, r.id, r.date, out.Status, out.Goal, map[string]string{"meal_note": out.Daily.Meal, "commute_note": out.Daily.Commute, "small_detail": out.Daily.Detail})
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary) VALUES($1,$2,$3,$4,$5)`, r.id, r.version+1, r.date, r.density, out.Episode)
+	_, err = tx.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,photo_tag) VALUES($1,$2,$3,$4,$5,nullif($6,''))`, r.id, r.version+1, r.date, r.density, out.Episode, out.Tag)
 	return err
 }
 
