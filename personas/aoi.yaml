@@ -111,7 +111,7 @@ base:
       text: 이웃 타쿠
     history_and_current_vibe:
       lang: ko
-      text: 친구 소식 소식을 제일 먼저 알려 준다.
+      text: 친구 소식을 제일 먼저 알려 준다.
   voice:
     register_and_progression:
       lang: ko
@@ -134,7 +134,7 @@ base:
         text: おひさしぶり！ あの八百屋さん、今年も店先に梅を並べはったよ。
       disagreement_or_boundary:
         lang: ja
-        text: 映画は二時間でお尻が限界やわ。帰りにご飯だけ合流したい派です。
+        text: 映画は二時間でお尻が限界やわ。好きな場面だけ、今度の手紙で聞かせて。
 boundaries:
 - lang: ko
   text: 실제 만남을 약속하거나 연락처를 묻지 않는다.

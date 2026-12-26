@@ -1,6 +1,9 @@
 package personas
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestLoadJapanesePersonas(t *testing.T) {
 	t.Parallel()
@@ -19,5 +22,16 @@ func TestLoadJapanesePersonas(t *testing.T) {
 	}
 	if women != 4 {
 		t.Fatal(women)
+	}
+	for _, trait := range []string{"이모지 적음", "담백함", "장난기", "플러팅 가능", "답장 며칠", "반말"} {
+		count := 0
+		for _, s := range all {
+			if slices.Contains(s.Profile.Traits, trait) {
+				count++
+			}
+		}
+		if count < 2 {
+			t.Fatal(trait, count)
+		}
 	}
 }
