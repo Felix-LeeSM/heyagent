@@ -15,8 +15,4 @@ gh api "repos/{owner}/{repo}/issues/$issue" | jq -e '
   .state == "open" and .milestone != null and .pull_request == null' >/dev/null
 git fetch origin main
 git worktree add --no-track -b "$branch" "$dest" origin/main
-if [[ -d "$root/web/src/routes/prototype/penpal" && ! -L "$root/web/src/routes/prototype/penpal" && ! -e "$dest/web/src/routes/prototype/penpal" ]]; then
-  mkdir -p "$dest/web/src/routes/prototype"
-  cp -R "$root/web/src/routes/prototype/penpal" "$dest/web/src/routes/prototype/penpal"
-fi
 printf '%s\n' "$dest"

@@ -11,9 +11,8 @@ okf_version: "0.3"
 * [heyagent Agent Guide](AGENTS.md) - Root guide for heyagent project shape, directory principles, required reading, hard privacy and cost rules, and development standards.
 * [.agents Guide](.agents/AGENTS.md) - Policy for repo-owned agent skills, the PR review subagent contract, and keeping workflow rules in directory-local guides.
 * [.github Guide](.github/AGENTS.md) - GitHub Actions boundaries, production Environment secrets, branch policy, and the mandatory PR review gate for heyagent.
-* [prototype Guide](prototype/AGENTS.md) - Boundary for the self-contained single-file HTML prototype under prototype/, generated from the SvelteKit app in web/.
 * [scripts Guide](scripts/AGENTS.md) - Repository check scripts under scripts/ci that CI and local runs share.
-* [tests Guide](tests/AGENTS.md) - Cross-component and Playwright browser verification scripts for layout wrapping, 320px/150% sizing, and single-file prototype checks.
+* [tests Guide](tests/AGENTS.md) - Cross-component and Playwright browser verification scripts for layout wrapping, 320px/150% sizing, computed styles, and wide operator views.
 * [internal Guide](internal/AGENTS.md) - Go package map under internal/, the pure core and impure shell split, and Go testing rules for heyagent.
 * [Persona Catalog Guide](personas/AGENTS.md) - Embedded character sheets for the invitation-only roster.
 * [Reply Store Guide](internal/letters/store/AGENTS.md) - Assemble owner-scoped inputs and fence every reply write by job generation.

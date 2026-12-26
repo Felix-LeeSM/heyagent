@@ -46,10 +46,10 @@ Check these in order:
    have a test that fails without the change. Against
    `docs/architecture/testing.md#contract-only`, flag a test that would fail
    on a contract-preserving refactor or pass on a contract break.
-10. UI and prototype parity (when any file under `web/` changes):
+10. UI and contract parity (when any file under `web/` changes):
    - Compare rendered layout, card density, and typography (`.pp-serif` vs
-     `.pp-letter-font`) against `web/src/routes/prototype/penpal/` and the
-     linked issue's baseline; flag unapproved reductions or missing screens.
+     `.pp-letter-font`) against `docs/plans/heyagent.md` and the linked issue's
+     UI contract; flag unapproved reductions or missing screens.
    - Verify CSS cascade safety: element resets live in `@layer base` and
      reusable classes live in `@layer components` so Tailwind utilities such as
      `mt-*`, `mb-*`, and `font-semibold` actually apply in `getComputedStyle`.
@@ -73,7 +73,7 @@ Return a concise review with this shape:
 Decision: approve | changes-requested
 Head: <exact PR head SHA reviewed>
 
-UI Verification: <required when web/ changes: prototype comparison, computed styles, motion, 404 fallback, mobile/desktop viewports>
+UI Verification: <required when web/ changes: UI contract comparison, computed styles, motion, 404 fallback, mobile/desktop viewports>
 
 Findings:
 - severity: path#symbol - concrete issue

@@ -1,7 +1,7 @@
 ---
 type: Agent Guide
 title: tests Guide
-description: Cross-component and Playwright browser verification scripts for layout wrapping, 320px/150% sizing, and single-file prototype checks.
+description: Cross-component and Playwright browser verification scripts for layout wrapping, 320px/150% sizing, computed styles, and wide operator views.
 tags: [agent-guide, tests, browser]
 ---
 
@@ -19,8 +19,8 @@ tests stay beside the components under `web/src/`.
   - 200-character unbroken user text keeps
     `document.documentElement.scrollWidth <= window.innerWidth` at `360px`+
     on the landing page;
-  - the heyagent heading and AI disclosure render at 320px with 150% text
-    and at 360px, both over HTTP and from `prototype/index.html` via `file://`;
+  - the landing heading and AI disclosure render at 320px with 150% text
+    and at 360px over HTTP;
   - CSS cascade and typography hold (`mt-*`/`mb-*` non-zero computed margins,
     `font-semibold` == `600`, `.pp-letter-font` sans-serif prose);
   - `BottomNav` indicator geometry advances across tabs under both normal
@@ -38,7 +38,7 @@ tests stay beside the components under `web/src/`.
     stopped banner, `/admin/world` renders the timeline table, density chips,
     scenic SVG, `오늘의 장면`, and `지나온 시간`, and both routes hold zero
     horizontal overflow at `360px/100%` and `320px/150%`.
-- Run locally after UI changes: `pnpm -C web build && pnpm -C web build:prototype && HEYAGENT_PREVIEW_DIR=web/build python3 tests/browser_layout_test.py`.
+- Run locally after UI changes: `pnpm -C web build && HEYAGENT_PREVIEW_DIR=web/build python3 tests/browser_layout_test.py`.
 - When another session may rebuild `web/build`, copy the
   build and pass the copy: `cp -R web/build /tmp/heyagent-snap &&
   HEYAGENT_PREVIEW_DIR=/tmp/heyagent-snap python3 tests/browser_layout_test.py`. Use

@@ -13,9 +13,7 @@
 	},
 	"scripts": {
 		"dev": "vite dev",
-		"build": "node build.mjs",
-		"build:single": "node build.mjs --mode single",
-		"build:prototype": "pnpm build:single",
+		"build": "vite build",
 		"preview": "python3 -m http.server --bind 127.0.0.1 --directory build 4176",
 		"prepare": "svelte-kit sync || echo ''",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
