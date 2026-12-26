@@ -23,10 +23,11 @@ tests stay beside the components under `web/src/`.
     and at 360px, both over HTTP and from `prototype/index.html` via `file://`;
   - CSS cascade and typography hold (`mt-*`/`mb-*` non-zero computed margins,
     `font-semibold` == `600`, `.pp-letter-font` sans-serif prose);
-  - `BottomNav` `--tx` indicator updates across tabs under both normal motion
-    and `reduced_motion="reduce"`, `ToastLayer` shows `[popover] [role="status"]`,
-    and the `Thread` reply-pace `popover` opens in the top layer and dismisses on
-    `Escape`;
+  - `BottomNav` indicator geometry advances across tabs under both normal
+    motion and `reduced_motion="reduce"` (with `nav button` transition collapsing
+    to `<= 0.001s`), `BottomSheet` animates on open, `ToastLayer` shows
+    `[popover] [role="status"]`, and the `Thread` reply-pace `popover` opens in
+    the top layer and dismisses on `Escape`;
   - `/api/avatars/*` `404` renders distinct `[data-photo-fallback="initial"]`
     badges in `펜팔 찾기` (`P1`/`P2`) without `✉`, `PartnerProfile` keeps
     `편지함 열기` unclipped at `320px/150%` when `favourite=true`, and deleting a

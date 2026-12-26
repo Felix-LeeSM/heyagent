@@ -396,40 +396,63 @@ def check_css_and_motion(browser, base: str) -> None:
         weight = semibold_el.evaluate("el => getComputedStyle(el).fontWeight")
         assert weight == "600", f"font-semibold overridden: {weight}"
 
-        if reduced:
+        if not reduced:
             dur = page.evaluate(
-                "() => getComputedStyle(document.querySelector('button')).transitionDuration"
+                "() => getComputedStyle(document.querySelector('nav button')).transitionDuration"
+            )
+            seconds = float(dur.split(",")[0].strip().rstrip("s"))
+            assert seconds > 0.05, f"expected nav button transition under normal motion: {dur}"
+        else:
+            dur = page.evaluate(
+                "() => getComputedStyle(document.querySelector('nav button')).transitionDuration"
             )
             seconds = float(dur.split(",")[0].strip().rstrip("s"))
             assert seconds <= 0.001, f"reduced-motion not applied: {dur}"
 
-        def indicator_tx() -> str:
-            return page.evaluate(
-                """() => {
-                    const el = document.querySelector('nav [style*="--tx"]');
-                    return el ? el.style.getPropertyValue('--tx').trim() : '';
-                }"""
-            )
+        def indicator_x() -> float:
+            box = page.locator("[data-nav-indicator]").bounding_box()
+            assert box is not None, "BottomNav indicator missing"
+            return box["x"]
 
-        tx_inbox = indicator_tx()
+        x_inbox = indicator_x()
+        nav_width = page.locator("nav[aria-label='주 메뉴']").bounding_box()["width"]
         page.get_by_role("navigation", name="주 메뉴").get_by_role("button", name="펜팔 찾기", exact=True).click()
-        page.wait_for_timeout(360)
-        tx_pool = indicator_tx()
+        if reduced:
+            page.wait_for_timeout(40)
+            x_pool = indicator_x()
+            assert x_pool > x_inbox + nav_width * 0.2, (
+                f"reduced-motion indicator did not jump immediately: {x_inbox} -> {x_pool}"
+            )
+        else:
+            page.wait_for_timeout(360)
+            x_pool = indicator_x()
         page.get_by_role("navigation", name="주 메뉴").get_by_role("button", name="내 프로필", exact=True).click()
-        page.wait_for_timeout(360)
-        tx_profile = indicator_tx()
-        assert tx_inbox and tx_pool and tx_profile, (tx_inbox, tx_pool, tx_profile)
-        assert len({tx_inbox, tx_pool, tx_profile}) == 3, (
-            f"BottomNav indicator did not move: {tx_inbox}, {tx_pool}, {tx_profile}"
+        page.wait_for_timeout(40 if reduced else 360)
+        x_profile = indicator_x()
+        assert x_inbox < x_pool < x_profile, (
+            f"BottomNav indicator geometry did not advance: {x_inbox}, {x_pool}, {x_profile}"
         )
 
-        # ToastLayer smoke via favourite toggle
+        # BottomSheet/ModalDialog slide motion and ToastLayer smoke
         page.get_by_role("navigation", name="주 메뉴").get_by_role("button", name="펜팔 찾기", exact=True).click()
+        page.get_by_role("button", name="성향 선택").click()
+        sheet_panel = page.get_by_role("dialog").locator("[role='presentation']")
+        sheet_panel.wait_for(state="visible")
+        if not reduced:
+            # Confirm an active fly/transform animation starts on sheet open
+            page.wait_for_timeout(40)
+            has_motion = sheet_panel.evaluate(
+                "el => el.getAnimations().length > 0 || getComputedStyle(el).transform !== 'none'"
+            )
+            assert has_motion, "bottom sheet opened without transition/animation"
+        page.keyboard.press("Escape")
+        page.get_by_role("dialog").wait_for(state="detached")
+
         page.get_by_text("Aya", exact=True).click()
         page.get_by_role("button", name="즐겨찾기", exact=True).click()
         toast = page.locator("[popover] [role='status']").first
         toast.wait_for(state="visible")
-        assert "즐겨찾기" in toast.inner_text()
+        assert "담았어요" in toast.inner_text(), toast.inner_text()
         assert not errors, errors
         context.close()
 
@@ -544,8 +567,8 @@ def check_avatar_fallback_and_notes(browser, base: str) -> None:
     page.get_by_role("navigation", name="주 메뉴").get_by_role("button", name="펜팔 찾기", exact=True).click()
     for mode_label in ("리스트 보기", "2열 보기"):
         page.get_by_role("button", name=mode_label, exact=True).click()
-        page.wait_for_timeout(150)
         badges = page.locator("[data-photo-fallback='initial']")
+        badges.nth(2).wait_for(state="visible")
         assert badges.count() >= 3, f"expected >=3 initial fallbacks in {mode_label}"
         texts = [badges.nth(i).inner_text().strip() for i in range(badges.count())]
         assert len(set(texts)) >= 3, f"avatar fallbacks not distinct: {texts}"
@@ -567,12 +590,24 @@ def check_avatar_fallback_and_notes(browser, base: str) -> None:
     prose.wait_for()
     font_family = prose.evaluate("el => getComputedStyle(el).fontFamily")
     assert "Mincho" not in font_family and "Georgia" not in font_family, font_family
-    assert page.get_by_role("button", name="표현 노트", exact=True).locator(".bg-accent").count() == 1
-    assert page.get_by_role("button", name="어감 노트", exact=True).locator(".bg-info-ink").count() == 1
+    corr_dot_color = (
+        page.get_by_role("button", name="표현 노트", exact=True)
+        .locator("span[aria-hidden='true']")
+        .evaluate("el => getComputedStyle(el).backgroundColor")
+    )
+    nuance_dot_color = (
+        page.get_by_role("button", name="어감 노트", exact=True)
+        .locator("span[aria-hidden='true']")
+        .evaluate("el => getComputedStyle(el).backgroundColor")
+    )
+    assert corr_dot_color != nuance_dot_color, (
+        f"correction and nuance note dots share backgroundColor: {corr_dot_color}"
+    )
 
     info_btn = page.get_by_role("button", name="답장 리듬 안내", exact=True)
     info_btn.click()
-    popover = page.locator("[popover]")
+    popover = page.locator("[popover]:has([role='tooltip'])")
+    popover.wait_for(state="attached")
     assert popover.evaluate("el => el.matches(':popover-open')"), "tooltip not in top layer"
     assert info_btn.evaluate("el => el === document.activeElement"), "tooltip stole focus"
     page.keyboard.press("Escape")
@@ -587,9 +622,9 @@ def check_avatar_fallback_and_notes(browser, base: str) -> None:
     page.get_by_text("아직 저장한 표현이 없어요", exact=True).wait_for()
     page.keyboard.press("Escape")
     page.get_by_role("dialog").wait_for(state="detached")
-    page.wait_for_timeout(120)
-    active_tag = page.evaluate("() => document.activeElement?.tagName")
-    assert active_tag == "H2", f"expected focus on Notebook H2 after delete, got {active_tag}"
+    page.wait_for_function(
+        "() => document.activeElement?.tagName === 'H2' && document.activeElement?.textContent?.trim() === '표현 노트'"
+    )
     assert not errors, errors
     page.close()
 
@@ -706,7 +741,7 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
     page.goto(base.rstrip("/") + "/admin/world", wait_until="networkidle")
     main_box = page.locator("main").bounding_box()
     assert main_box and main_box["width"] >= 900, f"/admin/world too narrow: {main_box}"
-    assert page.locator("table").is_visible(), "16x7 timeline table missing"
+    assert page.locator("table").is_visible(), "world timeline table missing"
     for text in ("평온", "진전", "해프닝", "오늘의 장면", "식사", "출근길", "일상 단서", "지나온 시간"):
         page.get_by_text(text, exact=False).first.wait_for()
     assert page.locator("article svg[viewBox='0 0 240 120']").count() == 1, "scenic hero SVG missing"
@@ -719,6 +754,8 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
         for width, scale in ((360, 100), (320, 150)):
             page = browser.new_page(viewport={"width": width, "height": 640})
             page.set_default_timeout(5000)
+            mobile_errors: list[str] = []
+            page.on("pageerror", lambda err: mobile_errors.append(str(err)))
             rep_long = make_report(paused=True, worker_enabled=False, long_text=True)
             page.route(
                 "**/api/**",
@@ -734,6 +771,7 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
             page.evaluate("s => document.documentElement.style.fontSize = s + '%'", scale)
             page.wait_for_timeout(150)
             assert_no_horizontal_overflow(page, f"{route_path} {width}/{scale}")
+            assert not mobile_errors, mobile_errors
             page.close()
 
 
