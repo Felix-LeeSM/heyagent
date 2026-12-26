@@ -114,8 +114,7 @@ Path to label mapping:
   higher
 - auth, sessions, authorization, privacy rules -> `area:security` +
   `risk:medium` or higher
-- `Dockerfile`, `scripts/check-release.sh`, `scripts/image.sh`, `scripts/publish.sh`,
-  `deploy/*` -> `area:deploy` + `risk:medium` or
+- `Dockerfile`, `scripts/check-release.sh`, `scripts/image.sh`, `scripts/publish.sh` -> `area:deploy` + `risk:medium` or
   higher
 - `web/*` -> `area:web`; `docs/*` -> `area:docs`
 

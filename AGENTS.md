@@ -69,7 +69,7 @@ editing.
   backups. Only `DOCKERHUB_TOKEN` belongs in the GitHub `production` Environment.
 - Photo bytes reach a browser only through the authorization-checked photo
   endpoint, never through a public or presigned bucket URL.
-- Keep the Service in `deploy/app.yaml` internal. Production routing, application secrets and cluster credentials belong only in private operations.
+- Keep the Hey Agent Service internal (`ClusterIP`, port `8080`). Kubernetes manifests, routing, application secrets and cluster credentials belong only in private operations.
 
 ## Development Principles <a id="development-principles"></a>
 
