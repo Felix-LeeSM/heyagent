@@ -134,6 +134,7 @@ func TestOwnership(t *testing.T) {
  INSERT INTO letter_notes(id,thread_id,letter_id,kind,paragraph_index,sentence_index,original_text,suggestion,explanation,visible_at)
  VALUES(8,10,1,'correction',1,1,'x','y','z',now());
  INSERT INTO saved_notes(user_id,thread_id,letter_note_id) VALUES(1,10,8)`)
+	reject(t, p, "23502", "INSERT INTO reply_job_inputs(thread_id,letter_id) VALUES(20,2)")
 	for _, sql := range []string{
 		"INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) VALUES(5,10,2)",
 		"INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) VALUES(5,10,3)",

@@ -40,7 +40,7 @@ CREATE TABLE letters (
     UNIQUE (id, thread_id, sender, seq)
 );
 CREATE TABLE reply_job_inputs (
-    job_id bigint, thread_id bigint NOT NULL, letter_id bigint,
+    job_id bigint NOT NULL, thread_id bigint NOT NULL, letter_id bigint,
     sender text GENERATED ALWAYS AS ('user') STORED,
     PRIMARY KEY (letter_id),
     FOREIGN KEY (job_id, thread_id) REFERENCES reply_jobs(id, thread_id),
