@@ -126,7 +126,7 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 			return err
 		}
 		due := world.Delivery(j.Written, time.Time{}, s.Profile.DistanceKm)
-		_, err = tx.Exec(ctx, `UPDATE reply_jobs SET status='scheduled',draft_payload=$3,deliver_at=$4,lease_until=NULL,last_error_code=NULL WHERE id=$1 AND status='generating' AND lease_generation=$2`, j.ID, j.Generation, draft, due)
+		_, err = tx.Exec(ctx, `UPDATE reply_jobs SET status='scheduled',draft_payload=$3,deliver_at=greatest(deliver_at,$4),lease_until=NULL,last_error_code=NULL WHERE id=$1 AND status='generating' AND lease_generation=$2`, j.ID, j.Generation, draft, due)
 		return err
 	})
 }

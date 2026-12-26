@@ -3,9 +3,11 @@ package store
 import (
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -123,8 +125,21 @@ INSERT INTO relationship_state(thread_id,first_letter_at) VALUES(1,now());
 INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now());
 INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at) VALUES(1,1,1,'user','[["Hi."]]','Hi.',now());
 INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) VALUES(1,1,1);`)
+	exec(`UPDATE reply_jobs SET deliver_at=now()+interval '1 day' WHERE id=1;
+UPDATE letters SET seq=20 WHERE id=1;
+INSERT INTO reply_jobs(id,thread_id,status,scheduled_write_at,deliver_at) SELECT i,1,'delivered',now(),now() FROM generate_series(2,10)i;
+INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,delivered_at) SELECT i,1,i,'user',jsonb_build_array(jsonb_build_array('past_input_'||i)),'past',now(),now() FROM generate_series(2,10)i;
+INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) SELECT i,1,i FROM generate_series(2,10)i;
+INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,delivered_at,reply_job_id) SELECT 100+i,1,100+i,'persona',jsonb_build_array(jsonb_build_array('past_reply_'||i)),'past',now(),now(),i FROM generate_series(2,10)i;
+INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary) VALUES('a',1,current_date-1,'routine','public_past'),('a',2,current_date+1,'routine','public_future');
+INSERT INTO relationship_shared_moments(thread_id,summary) VALUES(1,'recent_memory');`)
 	var calls atomic.Int32
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		raw, e := io.ReadAll(req.Body)
+		text := string(raw)
+		if e != nil || !strings.Contains(text, "past_reply_10") || !strings.Contains(text, "past_input_3") || strings.Contains(text, "past_reply_2") || !strings.Contains(text, "public_past") || strings.Contains(text, "public_future") || !strings.Contains(text, "recent_memory") {
+			t.Error("incorrect history")
+		}
 		if calls.Add(1) <= 5 {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
@@ -166,13 +181,13 @@ INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) VALUES(1,1,1);`)
 			t.Fatal(sql, e)
 		}
 	}
-	assert("SELECT status='failed_hold' AND attempt_count=5 FROM reply_jobs")
-	exec("UPDATE reply_jobs SET next_attempt_at=now()-interval '1 second',status='queued',attempt_count=0")
+	assert("SELECT status='failed_hold' AND attempt_count=5 FROM reply_jobs WHERE id=1")
+	exec("UPDATE reply_jobs SET next_attempt_at=now()-interval '1 second',status='queued',attempt_count=0 WHERE id=1")
 	if err = w.Once(ctx); err != nil {
 		t.Fatal(err)
 	}
-	assert("SELECT status='scheduled' AND draft_payload IS NOT NULL FROM reply_jobs")
+	assert("SELECT status='scheduled' AND draft_payload IS NOT NULL AND deliver_at>now()+interval '23 hours' FROM reply_jobs WHERE id=1")
 	assert("SELECT count(*)=1 FROM persona_schedules")
 	assert("SELECT count(*)=6 AND count(settled_micros)=6 FROM ai_budget_ledger")
-	assert("SELECT count(*)=1 AND max(read_at)<(SELECT actual_written_at FROM reply_jobs) FROM letters")
+	assert("SELECT count(*)=1 AND max(read_at)<(SELECT actual_written_at FROM reply_jobs WHERE id=1) FROM letters WHERE id=1")
 }
