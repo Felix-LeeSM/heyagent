@@ -23,7 +23,7 @@ styles may only pass CSS custom properties; files listed in
 shrink),
 `scripts/ci/go.sh` (golangci-lint fmt and run with `.golangci.yml`, then
 `go test -race ./...`), `scripts/ci/web.sh` (`web/` check, lint, test, build),
-`scripts/ci/browser.sh` (Playwright layout and computed-style checks over `web/build` and `prototype/index.html`),
+`scripts/ci/browser.sh` (Playwright layout and computed-style checks over `web/build`),
 and `scripts/ci/release.sh` (actionlint, embedded web tests and tag checks).
 
 `scripts/image.sh` builds the ARM64 image. `scripts/check-release.sh`,

@@ -138,7 +138,7 @@ def find_unlayered(text: str) -> list[str]:
 
 failed = False
 for path in files:
-    if not path or "/prototype/" in path:
+    if not path:
         continue
     try:
         content = open(path, encoding="utf-8").read()

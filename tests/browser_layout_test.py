@@ -882,29 +882,28 @@ def main() -> int:
     try:
         with sync_playwright() as pw:
             browser = launch_browser(pw)
-            for url in (base_url, (ROOT / "prototype/index.html").as_uri()):
-                for width, scale in ((360, 100), (320, 150)):
-                    errors = []
-                    page = open_app(
-                        browser, url, width=width, height=720, page_errors=errors
-                    )
-                    page.evaluate(
-                        "scale => document.documentElement.style.fontSize = scale",
-                        f"{scale}%",
-                    )
-                    heading = page.get_by_role("heading", name="AI와 천천히 펜팔하며 일본어 · 영어 익히기", exact=True)
-                    assert heading.is_visible(), f"Missing landing heading at {url}"
-                    assert page.locator("header").get_by_text("heyagent", exact=True).is_visible()
-                    assert page.get_by_text("AI 펜팔", exact=False).first.is_visible()
-                    margin_top = page.get_by_text("바로바로 답장할 필요 없이", exact=False).first.evaluate(
-                        "el => parseFloat(getComputedStyle(el).marginTop)"
-                    )
-                    assert margin_top >= 8, f"Tailwind margin utility overridden: {margin_top}px at {url}"
-                    assert_no_horizontal_overflow(page, f"{url} {width}px {scale}%")
-                    heading.evaluate("node => node.textContent = 'x'.repeat(200)")
-                    assert_no_horizontal_overflow(page, "long heading")
-                    assert not errors, errors
-                    page.close()
+            for width, scale in ((360, 100), (320, 150)):
+                errors = []
+                page = open_app(
+                    browser, base_url, width=width, height=720, page_errors=errors
+                )
+                page.evaluate(
+                    "scale => document.documentElement.style.fontSize = scale",
+                    f"{scale}%",
+                )
+                heading = page.get_by_role("heading", name="AI와 천천히 펜팔하며 일본어 · 영어 익히기", exact=True)
+                assert heading.is_visible(), f"Missing landing heading at {base_url}"
+                assert page.locator("header").get_by_text("heyagent", exact=True).is_visible()
+                assert page.get_by_text("AI 펜팔", exact=False).first.is_visible()
+                margin_top = page.get_by_text("바로바로 답장할 필요 없이", exact=False).first.evaluate(
+                    "el => parseFloat(getComputedStyle(el).marginTop)"
+                )
+                assert margin_top >= 8, f"Tailwind margin utility overridden: {margin_top}px at {base_url}"
+                assert_no_horizontal_overflow(page, f"{base_url} {width}px {scale}%")
+                heading.evaluate("node => node.textContent = 'x'.repeat(200)")
+                assert_no_horizontal_overflow(page, "long heading")
+                assert not errors, errors
+                page.close()
             check_signup(browser, base_url)
             check_css_and_motion(browser, base_url)
             check_avatar_fallback_and_notes(browser, base_url)
@@ -914,7 +913,7 @@ def main() -> int:
                 check_composer(browser, base_url.rstrip("/"), width, scale)
             check_compose_draft_persistence(browser, base_url)
             browser.close()
-        print("browser_layout_test: PASS (HTTP, file, CSS, motion, fallback, wide admin/world)")
+        print("browser_layout_test: PASS (HTTP, CSS, motion, fallback, wide admin/world)")
         return 0
     finally:
         if static_srv is not None:

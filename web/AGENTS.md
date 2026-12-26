@@ -74,7 +74,7 @@ There is no separate frontend server in production. In development,
 - Top-layer surfaces follow the preview phone frame through
   `web/src/lib/ui/topLayerFrame.ts#followFrame`, which reads the
   `data-modal-area` and `data-modal-frame` elements in
-  `web/src/routes/prototype/penpal/PenpalPhone.svelte`.
+  `web/src/routes/+page.svelte`.
 - When content stays in the DOM but is hidden with CSS (zero height, zero
   opacity, off-screen transform), set `inert` under the same condition, for
   example `inert={!open}`, so its controls leave the Tab order and the

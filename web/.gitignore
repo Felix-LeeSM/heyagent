@@ -22,7 +22,3 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
-
-# Local development previews are kept outside release builds.
-/src/routes/prototype/penpal/
-/.preview-build-*/

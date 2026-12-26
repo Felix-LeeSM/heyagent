@@ -53,12 +53,11 @@ scope (`.github/ISSUE_TEMPLATE/task.yml`).
 
 ## Milestone and Issue Decomposition <a id="milestone-and-issue-decomposition"></a>
 
-When turning a plan document (`docs/plans/*.md`) or a prototype
-(`web/src/routes/prototype/penpal/`) into a milestone and issues, keep every
-visual and interaction contract explicit inside the issue body so requirements
-cannot evaporate during splitting:
+When turning a plan document (`docs/plans/*.md`) into a milestone and issues,
+keep every visual and interaction contract explicit inside the issue body so
+requirements cannot evaporate during splitting:
 
-1. **Prototype and plan baseline**: Link the exact reference files and
+1. **Plan and UI baseline**: Link the exact reference files and
    `path#anchor` entries, and list both the elements to **keep** (layout, card
    density, typography such as `.pp-serif`/`.pp-letter-font`, icons, charts) and
    the elements to **remove** by product decision (for example,
@@ -124,20 +123,15 @@ Path to label mapping:
 Run `git worktree list` before starting work. From any checkout, run
 `scripts/worktree.sh chore/44-review-gate` with the actual issue branch.
 The helper validates an open milestone issue, fetches main and creates a
-sibling directory under `heyagent-worktrees/`. When the local ignored
-prototype (`web/src/routes/prototype/penpal`) exists in the primary checkout,
-the helper copies it into the new worktree so both the implementer and the
-independent reviewer can compare against the original design without tracking
-prototype assets in Git. Use a separate linked worktree for each issue,
-including docs and CI work. Run checks in that directory. Never stash, reset
-or copy another worktree's changes into a PR. Push only the topic branch and
-open a PR against main.
+sibling directory under `heyagent-worktrees/`. Use a separate linked worktree
+for each issue, including docs and CI work. Run checks in that directory. Never
+stash, reset or copy another worktree's changes into a PR. Push only the topic
+branch and open a PR against main.
 
 After merge, from a different checkout, verify the PR is merged, its head
-matches the worktree commit and `git status --short` is empty. Remove the
-gitignored local prototype copy (`rm -rf <worktree>/web/src/routes/prototype`)
-and check for other ignored local assets before `git worktree remove <path>`.
-Keep the worktree if any work remains. Never force removal.
+matches the worktree commit and `git status --short` is empty. Check for any
+ignored local assets before `git worktree remove <path>`. Keep the worktree if
+any work remains. Never force removal.
 
 ## Review Gate <a id="review-gate"></a>
 
@@ -151,7 +145,7 @@ Keep the worktree if any work remains. Never force removal.
    first three nonempty lines must be `## heyagent Subagent Review`,
    `Decision: approve` and `Head: <full current PR SHA>`. When the PR changes
    any file under `web/`, the comment must also contain a non-empty
-   `UI Verification: <summary>` line covering prototype comparison, CSS
+   `UI Verification: <summary>` line covering plan/UI-contract comparison, CSS
    layer/computed-style checks, motion, fallbacks, and viewport verification.
    Include findings, test evidence and residual risk. A later trusted review
    supersedes it.

@@ -30,7 +30,6 @@ const (
 
 // Generated output and this command's own fixtures contain reference-shaped text on purpose.
 var skipReferenceScan = []string{
-	"prototype/index.html",
 	"web/pnpm-lock.yaml",
 	"cmd/doclint/main_test.go",
 }

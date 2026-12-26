@@ -31,8 +31,8 @@ body:
   - type: textarea
     id: ui-baseline
     attributes:
-      label: Prototype & UI Contract
-      description: For web/UI issues, name reference files (`web/src/routes/prototype/penpal/...`), elements kept vs intentionally removed, viewport targets (`320px/150%`, `360px`, desktop `1280px`), motion/reduced-motion, toast, and `404` fallback contracts. Write `none` for non-UI issues.
+      label: UI Contract
+      description: For web/UI issues, name reference files (`docs/plans/...`, `web/src/...`), elements kept vs intentionally removed, viewport targets (`320px/150%`, `360px`, desktop `1280px`), motion/reduced-motion, toast, and `404` fallback contracts. Write `none` for non-UI issues.
       placeholder: |
         - Baseline:
         - Keep:
