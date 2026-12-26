@@ -110,6 +110,7 @@ OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용
 `internal/letters/store`는 작업별로 입력과 관계 기억을 조회하고 미열람 묶음과 예산 재개에 같은 선별 함수를 사용한다. 최초 전송 직전에만 읽음을 기록하고 초안 공개와 기억 반영은 배달로 미룬다.
 
 ### 3. `lease_generation` 펜싱, 은닉 백그라운드 재시도와 복구 <a id="retry-and-recovery"></a>
+`internal/letters/store/deliver.go#Deliver`는 도착한 초안을 스레드와 함께 잠근다. 본문·사진·표현 노트·관계 기억·알림과 후속 편성은 같은 커밋에서 공개한다.
 
 - **세대 번호(`lease_generation`) 펜싱과 멱등 저장**: 워커는 작업 점유 시 `lease_until = now() + 3분`과 함께 **`lease_generation = lease_generation + 1`**을 획득한다. `draft_payload` 저장, `scheduled` 전이, 실패 백오프(`queued`/`budget_hold`/`failed_hold`) 등 **모든 작업 상태 UPDATE는 `WHERE id = $1 AND status = 'generating' AND lease_generation = $2` 조건을 강제**해, lease 만료 뒤 이전 워커의 뒤늦은 응답·오류가 새 워커의 결과를 덮어쓰지 못하게 차단한다(월드 틱 워커도 `persona_world_state.lease_generation`으로 동일 펜싱 적용). 점유 만료 복구 시 이미 `draft_payload`가 있으면 모델을 재호출하지 않고 `scheduled`로 전이하며, 만료된 구 세대 워커가 이미 외부 LLM 호출을 마친 경우에도 비용 원장(`ai_budget_ledger`)은 `call_id` 단위로 독립 정산해 실제 과금이 누락되지 않게 한다.
 - **지수 백오프와 상태 분리**: 네트워크·5xx·`429` 등 일시 오류 시 사용자에게 오류를 노출하지 않고 `5분 → 30분 → 2시간 → 2시간` 간격으로 새 예산을 예약해 백그라운드 재시도한다. 재시도 착수 시 `actual_written_at = now()`와 `deliver_at`을 재계산해 미래 사건 혼입을 막는다. 월 예산 부족 시에는 `budget_hold`(가용 예산 회복 시 자동 `queued` 복귀), 연속 5회 오류나 단일 편지 12K 초과(`E_CONTEXT_OVERFLOW`) 시에는 **`failed_hold`**로 전환해 Admin 화면에 오류 코드를 띄우고(운영자가 수동 재시도 또는 `abandoned` 포기로 해소) 사용자 화면에는 “답장이 평소보다 조금 늦어지고 있어요”만 표시한다.
