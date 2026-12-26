@@ -1,0 +1,149 @@
+package gemini
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"regexp"
+	"time"
+	"unicode/utf8"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/Felix-LeeSM/heyagent/internal/budget"
+	"github.com/Felix-LeeSM/heyagent/internal/budget/store"
+)
+
+var (
+	ErrResponse  = errors.New("invalid model response")
+	ErrConfig    = errors.New("model unavailable")
+	ErrTemporary = errors.New("transient model failure")
+	modelID      = regexp.MustCompile(`^gemini-[a-z0-9.-]+$`)
+)
+
+type Client struct {
+	ledger        store.Ledger
+	endpoint, key string
+}
+
+func New(l store.Ledger, paidKey string) Client {
+	return Client{ledger: l, endpoint: "https://generativelanguage.googleapis.com/v1beta/models/", key: paidKey}
+}
+
+type Request struct {
+	Call   store.Call
+	Text   string
+	Images [][]byte
+}
+
+func (c Client) request(ctx context.Context, r Request) (*http.Request, error) {
+	limit, output := 12000, 2048
+	if r.Call.World {
+		limit, output = 4000, 800
+	}
+	rate, ok := c.ledger.Rates[r.Call.Model]
+	if !ok || !modelID.MatchString(r.Call.Model) || c.key == "" || len(r.Images) != r.Call.Photos || len(r.Images) > 4 || r.Call.World && len(r.Images) != 0 {
+		return nil, ErrConfig
+	}
+	if !utf8.ValidString(r.Text) || len(r.Text) == 0 || len(r.Text) > limit {
+		return nil, ErrConfig
+	}
+	parts := []any{map[string]string{"text": r.Text}}
+	for _, img := range r.Images {
+		if len(img) == 0 || len(img) > 4<<20 {
+			return nil, ErrConfig
+		}
+		parts = append(parts, map[string]any{"inlineData": map[string]any{"mimeType": "image/jpeg", "data": img}})
+	}
+	body, err := json.Marshal(map[string]any{"serviceTier": "flex", "contents": []any{map[string]any{"role": "user", "parts": parts}},
+		"generationConfig": map[string]any{"responseMimeType": "application/json", "maxOutputTokens": output, "thinkingConfig": map[string]any{"thinkingBudget": rate.Cap}}})
+	if err != nil {
+		return nil, ErrConfig
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.endpoint+r.Call.Model+":generateContent", bytes.NewReader(body))
+	if err != nil {
+		return nil, ErrConfig
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-goog-api-key", c.key)
+	return req, nil
+}
+
+func (c Client) Generate(ctx context.Context, r Request) ([]byte, error) {
+	return c.GenerateWith(ctx, r, nil)
+}
+func (c Client) GenerateWith(ctx context.Context, r Request, claim func(pgx.Tx) error) ([]byte, error) {
+	req, err := c.request(ctx, r)
+	if err != nil {
+		return nil, err
+	}
+	id, err := c.ledger.ReserveWith(ctx, r.Call, claim)
+	if err != nil {
+		return nil, err
+	}
+	client := &http.Client{Timeout: 15 * time.Minute, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	data, usage, err := send(client, req)
+	settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if c.ledger.Settle(settle, id, usage) != nil {
+		return nil, ErrTemporary
+	}
+	if usage != nil && (usage.Thinking > c.ledger.Rates[r.Call.Model].Cap || usage.Output > 2048 || usage.Input > 12000+int64(r.Call.Photos)*1000 || r.Call.World && (usage.Output > 800 || usage.Input > 4000)) {
+		return nil, ErrResponse
+	}
+	return data, err
+}
+
+func send(client *http.Client, req *http.Request) ([]byte, *budget.Usage, error) {
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, nil, ErrTemporary
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode == 429 || resp.StatusCode >= 500 {
+		return nil, nil, ErrTemporary
+	}
+	if resp.StatusCode != 200 {
+		return nil, nil, ErrConfig
+	}
+	var result struct {
+		Candidates []struct {
+			FinishReason string
+			Content      struct {
+				Parts []struct {
+					Text    string
+					Thought bool
+				}
+			}
+		}
+		UsageMetadata struct {
+			PromptTokenCount, CandidatesTokenCount, ThoughtsTokenCount, TotalTokenCount int64
+			ServiceTier                                                                 string
+		}
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
+	if err != nil || len(raw) > 1<<20 || json.Unmarshal(raw, &result) != nil {
+		return nil, nil, ErrResponse
+	}
+	m := result.UsageMetadata
+	if m.ServiceTier != "flex" || m.PromptTokenCount < 1 || m.CandidatesTokenCount < 1 || m.ThoughtsTokenCount < 0 || m.TotalTokenCount != m.PromptTokenCount+m.CandidatesTokenCount+m.ThoughtsTokenCount {
+		return nil, nil, ErrResponse
+	}
+	usage := &budget.Usage{Input: m.PromptTokenCount, Output: m.CandidatesTokenCount, Thinking: m.ThoughtsTokenCount}
+	if len(result.Candidates) != 1 || result.Candidates[0].FinishReason != "STOP" {
+		return nil, usage, ErrResponse
+	}
+	var text []byte
+	for _, p := range result.Candidates[0].Content.Parts {
+		if !p.Thought {
+			text = append(text, p.Text...)
+		}
+	}
+	if !json.Valid(text) {
+		return nil, usage, ErrResponse
+	}
+	return text, usage, nil
+}
