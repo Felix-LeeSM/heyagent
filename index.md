@@ -15,6 +15,7 @@ okf_version: "0.3"
 * [scripts Guide](scripts/AGENTS.md) - Repository check scripts under scripts/ci that CI and local runs share.
 * [tests Guide](tests/AGENTS.md) - Cross-component and Playwright browser verification scripts for layout wrapping, 320px/150% sizing, and single-file prototype checks.
 * [internal Guide](internal/AGENTS.md) - Go package map under internal/, the pure core and impure shell split, and Go testing rules for heyagent.
+* [Public World Guide](internal/world/store/AGENTS.md) - Serialize world activity and public catalog events without reading private tables.
 * [Database Test Guide](internal/db/dbtest/AGENTS.md) - Create a disposable migrated schema per PostgreSQL test.
 * [Gemini Guide](internal/genai/gemini/AGENTS.md) - Send bounded Flex requests only after a committed reservation.
 * [Model Integrations Guide](internal/genai/AGENTS.md) - Keep model network clients behind the paid budget ledger.
