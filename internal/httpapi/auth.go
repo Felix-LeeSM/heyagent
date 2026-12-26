@@ -22,9 +22,23 @@ type API struct {
 	Passkeys *webauthn.WebAuthn
 }
 
-func Register(mux *http.ServeMux, accounts store.Store) error {
+type Site struct{ Local bool }
+
+func (s Site) origin() string {
+	if s.Local {
+		return "http://localhost:5173"
+	}
+	return auth.Origin
+}
+
+func Register(m *http.ServeMux, a store.Store) error { return Site{}.Register(m, a) }
+func (s Site) Register(mux *http.ServeMux, accounts store.Store) error {
+	rp := "heyagent.makana.cc"
+	if s.Local {
+		rp = "localhost"
+	}
 	wa, err := webauthn.New(&webauthn.Config{
-		RPID: "heyagent.makana.cc", RPDisplayName: "Hey Agent", RPOrigins: []string{auth.Origin},
+		RPID: rp, RPDisplayName: "Hey Agent", RPOrigins: []string{s.origin()},
 		AuthenticatorSelection: protocol.AuthenticatorSelection{UserVerification: protocol.VerificationRequired, ResidentKey: protocol.ResidentKeyRequirementRequired},
 	})
 	if err != nil {
@@ -40,11 +54,12 @@ func Register(mux *http.ServeMux, accounts store.Store) error {
 	return nil
 }
 
-func Protect(next http.Handler) http.Handler {
+func Protect(next http.Handler) http.Handler { return Site{}.Protect(next) }
+func (s Site) Protect(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Referrer-Policy", "no-referrer")
-		if r.Method != "GET" && r.Method != "HEAD" && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != auth.Origin) {
+		if r.Method != "GET" && r.Method != "HEAD" && (len(r.Header.Values("Origin")) != 1 || r.Header.Get("Origin") != s.origin()) {
 			w.WriteHeader(http.StatusForbidden)
 			return
 		}

@@ -19,6 +19,13 @@ import (
 )
 
 func TestPasskeyRoundTrip(t *testing.T) {
+	roundTrip(t, httpapi.Site{}, auth.Origin, "heyagent.makana.cc")
+}
+func TestLocalPasskey(t *testing.T) {
+	roundTrip(t, httpapi.Site{Local: true}, "http://localhost:5173", "localhost")
+}
+func roundTrip(t *testing.T, site httpapi.Site, origin, rpid string) {
+	t.Helper()
 	p := database(t)
 	ctx := t.Context()
 	if err := Migrate(ctx, p); err != nil {
@@ -30,7 +37,7 @@ func TestPasskeyRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
-	if err := httpapi.Register(mux, accounts); err != nil {
+	if err := site.Register(mux, accounts); err != nil {
 		t.Fatal(err)
 	}
 	post := func(path string, body any, c *http.Cookie, status int) *http.Response {
@@ -39,13 +46,13 @@ func TestPasskeyRoundTrip(t *testing.T) {
 			t.Fatal(err)
 		}
 		r := httptest.NewRequestWithContext(ctx, "POST", "/api/auth/"+path, bytes.NewReader(data))
-		r.Header.Set("Origin", auth.Origin)
+		r.Header.Set("Origin", origin)
 		r.Header.Set("Content-Type", "application/json")
 		if c != nil {
 			r.AddCookie(c)
 		}
 		w := httptest.NewRecorder()
-		httpapi.Protect(mux).ServeHTTP(w, r)
+		site.Protect(mux).ServeHTTP(w, r)
 		if w.Code != status {
 			t.Fatalf("%s: %d", path, w.Code)
 		}
@@ -76,11 +83,11 @@ func TestPasskeyRoundTrip(t *testing.T) {
 			kind = "webauthn.create"
 			handle = opts.PublicKey.User.ID
 		}
-		client, err := json.Marshal(map[string]string{"type": kind, "challenge": opts.PublicKey.Challenge, "origin": auth.Origin})
+		client, err := json.Marshal(map[string]string{"type": kind, "challenge": opts.PublicKey.Challenge, "origin": origin})
 		if err != nil {
 			t.Fatal(err)
 		}
-		rp := sha256.Sum256([]byte("heyagent.makana.cc"))
+		rp := sha256.Sum256([]byte(rpid))
 		data := append(rp[:], 5, 0, 0, 0, 1)
 		response := map[string]string{"clientDataJSON": encode(client)}
 		if mode == "register" {

@@ -58,6 +58,10 @@ func main() {
 		addr = ":8080"
 	}
 
+	site := httpapi.Site{Local: os.Getenv("HEYAGENT_LOCAL_AUTH") == "1"}
+	if site.Local {
+		addr = "127.0.0.1:8080"
+	}
 	mux := routes()
 	if url := os.Getenv("HEYAGENT_DATABASE_URL"); url != "" {
 		connect, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -76,7 +80,7 @@ func main() {
 			}
 			return
 		}
-		if httpapi.Register(mux, accounts) != nil {
+		if site.Register(mux, accounts) != nil {
 			slog.Error("authentication unavailable")
 			os.Exit(1)
 		}
@@ -85,7 +89,7 @@ func main() {
 	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           httpapi.Protect(mux),
+		Handler:           site.Protect(mux),
 		ReadTimeout:       30 * time.Second,
 		ReadHeaderTimeout: 10 * time.Second,
 	}

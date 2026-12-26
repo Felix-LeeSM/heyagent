@@ -63,7 +63,11 @@ func TestInvite(t *testing.T) {
 	handle := []byte("opaque")
 	attempt := func(i byte) error {
 		token := base64.RawURLEncoding.EncodeToString([]byte(strings.Repeat(string(i), 32)))
-		return s.Finish(ctx, store.User{Handle: handle}, &webauthn.Credential{ID: []byte{i}, PublicKey: []byte{i}}, hash, token)
+		h := handle
+		if i < 3 {
+			h = []byte{i}
+		}
+		return s.Finish(ctx, store.User{Handle: h}, &webauthn.Credential{ID: []byte{i}, PublicKey: []byte{i}}, hash, token)
 	}
 	barrier := make(chan struct{})
 	done := make(chan error, 2)
@@ -75,11 +79,15 @@ func TestInvite(t *testing.T) {
 	if (a == nil) == (b == nil) {
 		t.Fatal("expected one registration")
 	}
+	var once bool
+	if err := p.QueryRow(ctx, "SELECT (SELECT count(*) FROM users)=1 AND (SELECT count(*) FROM passkey_credentials)=1").Scan(&once); err != nil || !once {
+		t.Fatal("not atomic")
+	}
 	if post("codes/preview", auth.Origin, nil).Code != 401 {
 		t.Fatal("code replay")
 	}
 	var uid int64
-	if err := p.QueryRow(ctx, "SELECT id FROM users WHERE is_admin").Scan(&uid); err != nil {
+	if err := p.QueryRow(ctx, "SELECT id,passkey_handle FROM users WHERE is_admin").Scan(&uid, &handle); err != nil {
 		t.Fatal(err)
 	}
 	code = strings.Repeat("B", 42) + "A"
@@ -120,5 +128,45 @@ func TestExpiredCode(t *testing.T) {
 	}
 	if err := s.Finish(ctx, store.User{Handle: []byte("test")}, &webauthn.Credential{ID: []byte{1}, PublicKey: []byte{1}}, auth.Digest(code), code); err == nil {
 		t.Fatal("expired registration")
+	}
+}
+
+func TestAdminSessions(t *testing.T) {
+	p := database(t)
+	if err := Migrate(t.Context(), p); err != nil {
+		t.Fatal(err)
+	}
+	exec := func(sql string, args ...any) {
+		if _, err := p.Exec(t.Context(), sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec("INSERT INTO users(id,is_admin) VALUES(1,true),(2,false)")
+	mux := http.NewServeMux()
+	accounts := store.Store{Pool: p}
+	if err := httpapi.Register(mux, accounts); err != nil {
+		t.Fatal(err)
+	}
+	api := httpapi.API{Accounts: accounts}
+	mux.HandleFunc("GET /api/admin/test", api.Guard(true, func(w http.ResponseWriter, _ *http.Request, _ auth.Account) { w.WriteHeader(200) }))
+	for i := range 4 {
+		token := base64.RawURLEncoding.EncodeToString([]byte(strings.Repeat(string(rune(65+i)), 32)))
+		if i == 1 || i == 2 {
+			exec("INSERT INTO sessions(token_hash,user_id,authenticated_at,expires_at) VALUES($1,$2,now(),now()+interval '1 day')", auth.Digest(token), i)
+		}
+		if i == 3 {
+			exec("INSERT INTO sessions(token_hash,user_id,authenticated_at,expires_at) VALUES($1,1,now()-interval '1 day',now()-interval '1 hour')", auth.Digest(token))
+		}
+		for _, path := range []string{"/api/session", "/api/admin/test"} {
+			r := httptest.NewRequestWithContext(t.Context(), "GET", path, nil)
+			if i != 0 {
+				r.Header.Set("Cookie", "__Host-heyagent="+token)
+			}
+			w := httptest.NewRecorder()
+			httpapi.Protect(mux).ServeHTTP(w, r)
+			if (w.Code == 200) != (i == 1 || i == 2 && path == "/api/session") {
+				t.Fatal(path, i, w.Code)
+			}
+		}
 	}
 }
