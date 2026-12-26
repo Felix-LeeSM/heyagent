@@ -182,14 +182,33 @@ func Load(data []byte) (Sheet, error) {
 	if !s.valid() {
 		return Sheet{}, errInvalid
 	}
-	public := s.WorldPrompt()
+	var publicText []string
+	var collect func(*yaml.Node)
+	collect = func(node *yaml.Node) {
+		if node.Kind == yaml.ScalarNode {
+			publicText = append(publicText, node.Value)
+		}
+		for i, child := range node.Content {
+			if node.Kind == yaml.MappingNode && i%2 == 0 {
+				continue
+			}
+			collect(child)
+		}
+	}
+	fields := root.Content[0].Content
+	for i := 0; i < len(fields); i += 2 {
+		if fields[i].Value != "trusted" && fields[i].Value != "author_notes" {
+			collect(fields[i+1])
+		}
+	}
+	public := strings.Join(publicText, "\n")
 	for _, note := range doc.Notes {
 		if strings.Contains(public, note.Text) || strings.Contains(s.Prompt(3), note.Text) {
 			return Sheet{}, errInvalid
 		}
 	}
 	for _, fact := range s.trusted {
-		if strings.Contains(s.Prompt(fact.MinToneStage-1), fact.Detail.Text) {
+		if strings.Contains(public, fact.Detail.Text) || strings.Contains(s.Prompt(fact.MinToneStage-1), fact.Detail.Text) {
 			return Sheet{}, errInvalid
 		}
 	}

@@ -95,7 +95,7 @@ func TestDisclosure(t *testing.T) {
 
 func TestInvalid(t *testing.T) {
 	t.Parallel()
-	for from, to := range map[string]string{"lang: en": "lang: de", "primary_language: en": "primary_language: ko", "ordinary_day:": "missing:", "lang: en, text: Welcome": "lang: ja, text: Welcome", "text: 개울": "text: ' '", "{lang: ko, text: 산책 중}": "산책 중", "Europe/London": "Local", "min_tone_stage: 2": "min_tone_stage: 1", "photo_id: river": "photo_id: rain", "주소는 비공개": "SECRET_TWO", "I saw a robin.": "NEVER_SEND", "density_seed: 1": "", "2026-04-02": "2026-02-30", "NEVER_SEND}]": "NEVER_SEND}]\n---\na: b"} {
+	for from, to := range map[string]string{"lang: en": "lang: de", "primary_language: en": "primary_language: ko", "ordinary_day:": "missing:", "lang: en, text: Welcome": "lang: ja, text: Welcome", "text: 개울": "text: ' '", "{lang: ko, text: 산책 중}": "산책 중", "Europe/London": "Local", "min_tone_stage: 2": "min_tone_stage: 1", "photo_id: river": "photo_id: rain", "산책 중": "SECRET_THREE", "소나기": "NEVER_SEND", "리즈": "SECRET_TWO", "주소는 비공개": "SECRET_TWO", "I saw a robin.": "NEVER_SEND", "density_seed: 1": "", "2026-04-02": "2026-02-30", "NEVER_SEND}]": "NEVER_SEND}]\n---\na: b"} {
 		if _, err := Load([]byte(strings.Replace(example, from, to, 1))); err == nil {
 			t.Error(from)
 		}
