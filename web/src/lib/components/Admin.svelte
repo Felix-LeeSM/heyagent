@@ -59,7 +59,9 @@ let spentPct = $derived(
 	report && report.limit > 0 ? Math.min(100, Math.round((spent / report.limit) * 100)) : 0
 );
 let heldPct = $derived(
-	report && report.limit > 0 ? Math.min(100 - spentPct, Math.round((held / report.limit) * 100)) : 0
+	report && report.limit > 0 && held > 0
+		? Math.min(100 - spentPct, Math.max(1, Math.round((held / report.limit) * 100)))
+		: 0
 );
 let dailyCounts = $derived.by(() => {
 	const r = report;

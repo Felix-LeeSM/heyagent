@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Paperclip, Send, X } from '@lucide/svelte';
+import { Image as ImageIcon, Send, X } from '@lucide/svelte';
 import { onDestroy } from 'svelte';
 import { downsize } from '#lib/attachments.ts';
 import BottomSheet from '#lib/components/sheets/BottomSheet.svelte';
@@ -125,11 +125,14 @@ async function send(): Promise<void> {
 }
 </script>
 
-<BottomSheet {open} {busy} title={`${name}님에게 편지 쓰기`} onClose={handleClose}>
-	{#if subtitle}
-		<p class="text-micro text-ink-3 tnum">{subtitle}</p>
-	{/if}
-
+<BottomSheet
+	{open}
+	{busy}
+	title={`${name}님에게 편지 쓰기`}
+	{subtitle}
+	closeLabel="편지 쓰기 닫기"
+	onClose={handleClose}
+>
 	<div class="grid gap-1.5">
 		<label for={textareaId} class="sr-only">편지 내용</label>
 		<textarea
@@ -144,12 +147,12 @@ async function send(): Promise<void> {
 			}}
 			disabled={busy}
 			placeholder="오늘은 어떤 하루를 보냈나요?"
-			class="pp-letter-font min-h-44 w-full min-w-0 resize-y rounded-panel border border-hairline bg-tile px-3.5 py-3 text-sm leading-7 text-ink-1 placeholder:text-ink-3 focus:border-accent focus:outline-none [overflow-wrap:anywhere]"
+			class="pp-letter-font w-full min-w-0 resize-none rounded-panel border border-hairline bg-tile/55 px-3.5 py-3 text-sm leading-relaxed text-ink-1 placeholder:text-ink-3 focus:border-accent focus:outline-none [overflow-wrap:anywhere]"
 		></textarea>
 		<div class="flex flex-wrap items-center justify-between gap-2">
-			<label class="inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-tile border border-dashed border-accent px-3 text-caption font-semibold text-accent focus-within:ring-2 hover:bg-accent-soft">
-				<Paperclip size={15} aria-hidden="true" />
-				<span>사진 {photos.length}/2</span>
+			<label class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-tile px-2.5 text-caption font-semibold text-ink-2 transition-colors focus-within:ring-2 hover:bg-tile hover:text-ink-1">
+				<ImageIcon size={15} strokeWidth={2} aria-hidden="true" />
+				<span>사진 첨부 ({photos.length}/2)</span>
 				<input
 					class="sr-only"
 					type="file"
@@ -200,7 +203,15 @@ async function send(): Promise<void> {
 	{#snippet actions()}
 		<button
 			type="button"
-			class="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-tile bg-accent px-4 text-sm font-bold text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-default disabled:bg-tile disabled:text-ink-3"
+			class="inline-flex min-h-11 shrink-0 cursor-pointer items-center justify-center rounded-tile border border-hairline bg-tile px-4 text-sm font-bold text-ink-1 transition-colors hover:bg-hairline disabled:opacity-50"
+			disabled={busy}
+			onclick={handleClose}
+		>
+			닫기
+		</button>
+		<button
+			type="button"
+			class="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-tile bg-accent px-4 text-sm font-bold text-on-accent transition-colors hover:bg-accent-hover disabled:cursor-default disabled:bg-tile disabled:text-ink-3"
 			disabled={busy || count > 2000 || (!text.trim() && !photos.length)}
 			onclick={send}
 		>

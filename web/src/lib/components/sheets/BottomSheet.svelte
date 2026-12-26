@@ -1,18 +1,22 @@
 <script lang="ts">
+import { X } from '@lucide/svelte';
 import type { Snippet } from 'svelte';
 import { fly } from 'svelte/transition';
 import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import { motionDuration } from '#lib/ui/motion.ts';
 
-// title 을 주면 시트가 제목과 '닫기'를 위에 고정해 그린다. label 만 주는 방식은 제목 줄을 직접 그리는 시트용이다
+// title 을 주면 시트가 제목과 닫기 버튼을 위에 고정해 그린다. label 만 주는 방식은 제목 줄을 직접 그리는 시트용이다
 type Heading = { title: string; label?: never } | { label: string; title?: never };
 
 type Props = Heading & {
 	open: boolean;
 	busy?: boolean;
+	subtitle?: string;
+	closeLabel?: string;
 	fallbackFocus?: HTMLElement;
 	onClose: () => void;
-	/** 저장·올리기 같은 주 동작. 시트 아래에 고정돼 본문이 길어도 보인다 */
+	badge?: Snippet;
+	/** 저장·보내기 같은 주 동작. 시트 아래에 고정돼 본문이 길어도 보인다 */
 	actions?: Snippet;
 	children: Snippet;
 };
@@ -20,10 +24,13 @@ type Props = Heading & {
 let {
 	open,
 	busy = false,
+	subtitle,
+	closeLabel,
 	fallbackFocus,
 	title,
 	label,
 	onClose,
+	badge,
 	actions,
 	children
 }: Props = $props();
@@ -95,11 +102,13 @@ function handleEnd(): void {
 	placement="bottom"
 >
 	<div
-		class="sheet-panel"
+		class="sheet-panel relative flex max-h-[86%] w-full min-w-0 translate-y-(--drag-y) touch-pan-y flex-col overflow-hidden rounded-t-sheet bg-card {dragY > 0
+			? 'transition-none'
+			: ''}"
+		style="--drag-y: {dragY}px"
 		role="presentation"
-		in:fly={{ y: 120, duration: motionDuration(240), opacity: 1 }}
-		out:fly={{ y: 120, duration: motionDuration(180), opacity: 0.4 }}
-		style={dragY > 0 ? `transform:translateY(${dragY}px);transition:none` : ''}
+		in:fly={{ y: 120, duration: motionDuration(230), opacity: 1 }}
+		out:fly={{ y: 120, duration: motionDuration(170), opacity: 0.4 }}
 		ontouchstart={handleStart}
 		ontouchmove={handleMove}
 		ontouchend={handleEnd}
@@ -108,102 +117,45 @@ function handleEnd(): void {
 		onpointerup={handleEnd}
 		onpointercancel={handleEnd}
 	>
-		<div class="sheet-top">
-			<div class="sheet-handle" aria-hidden="true"></div>
+		<div class="shrink-0 border-b border-hairline px-4 pt-3 pb-2.5">
+			<div class="mx-auto mb-2 h-1 w-9 rounded-full bg-hairline" aria-hidden="true"></div>
 			{#if title}
-				<div class="sheet-head">
-					<h2 id={titleId} class="sheet-title">{title}</h2>
-					<button type="button" class="text-btn sheet-close" disabled={busy} onclick={onClose}>닫기</button>
+				<div class="flex min-w-0 items-center justify-between gap-2">
+					<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+						<div class="flex min-w-0 items-center gap-2">
+							{#if badge}
+								{@render badge()}
+							{/if}
+							<h2 id={titleId} class="truncate text-title font-bold text-ink-1">{title}</h2>
+						</div>
+						{#if subtitle}
+							<p class="truncate text-micro text-ink-3 tnum">{subtitle}</p>
+						{/if}
+					</div>
+					<button
+						type="button"
+						class="icon-btn -mr-2 shrink-0 disabled:cursor-default disabled:opacity-45"
+						aria-label={closeLabel ?? `${title} 닫기`}
+						disabled={busy}
+						onclick={onClose}
+					>
+						<X size={18} strokeWidth={2.2} aria-hidden="true" />
+					</button>
 				</div>
 			{/if}
 		</div>
-		<div class="sheet-body" bind:this={body}>
+		<div
+			class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-3 {actions
+				? 'pb-4'
+				: 'pb-[calc(24px+env(safe-area-inset-bottom))]'}"
+			bind:this={body}
+		>
 			{@render children()}
 		</div>
 		{#if actions}
-			<div class="sheet-actions">
+			<div class="flex shrink-0 items-center gap-2 border-t border-hairline bg-card px-4 pt-2.5 pb-[calc(14px+env(safe-area-inset-bottom))]">
 				{@render actions()}
 			</div>
 		{/if}
 	</div>
 </ModalDialog>
-
-<style>
-	.sheet-panel {
-		position: relative;
-		width: 100%;
-		min-width: 0;
-		max-height: 78%;
-		display: flex;
-		flex-direction: column;
-		background: var(--card);
-		border-radius: 24px 24px 0 0;
-		overflow: hidden;
-		touch-action: pan-y;
-	}
-	.sheet-top {
-		flex-shrink: 0;
-		padding: 12px 16px 0;
-	}
-	.sheet-handle {
-		width: 36px;
-		height: 4px;
-		border-radius: 999px;
-		background: var(--hairline);
-		margin: 0 auto 2px;
-	}
-	.sheet-head {
-		display: flex;
-		align-items: center;
-		justify-content: space-between;
-		gap: 8px;
-		min-width: 0;
-		padding: 6px 0 8px;
-	}
-	.sheet-title {
-		flex: 1 1 auto;
-		min-width: 0;
-		margin: 0;
-		font-size: 1.0625rem;
-		font-weight: 700;
-		color: var(--ink-1);
-		overflow-wrap: anywhere;
-	}
-	.sheet-close {
-		flex-shrink: 0;
-		min-width: 44px;
-		min-height: 44px;
-	}
-	.sheet-close:disabled {
-		opacity: 0.45;
-		cursor: default;
-	}
-	.sheet-body {
-		flex: 1 1 auto;
-		min-height: 0;
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		align-content: start;
-		gap: 12px;
-		padding: 4px 16px 16px;
-		overflow-x: hidden;
-		overflow-y: auto;
-		overscroll-behavior: contain;
-	}
-	.sheet-body:last-child {
-		padding-bottom: calc(24px + env(safe-area-inset-bottom));
-	}
-	.sheet-actions {
-		flex-shrink: 0;
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: flex-end;
-		gap: 8px;
-		padding: 10px 16px calc(12px + env(safe-area-inset-bottom));
-		border-top: 1px solid var(--hairline);
-		background: var(--card);
-	}
-	.sheet-actions > :global(*) {
-		flex: 1 1 8rem;
-	}
-</style>

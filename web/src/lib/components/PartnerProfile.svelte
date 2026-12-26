@@ -31,7 +31,11 @@ const sharedSet = $derived(
 	new Set(myInterests.map((item) => item.trim().toLowerCase()).filter(Boolean))
 );
 const locationLine = $derived(
-	[person.age ? `${person.age}세` : '', genderLabel, person.city, person.country]
+	[
+		person.age ? `${person.age}` : '',
+		genderLabel,
+		[person.city, person.country].filter(Boolean).join(', ')
+	]
 		.filter(Boolean)
 		.join(' · ')
 );
@@ -138,6 +142,7 @@ const locationLine = $derived(
 						<span class="size-1.5 rounded-full bg-accent"></span>
 					</span>
 					<span class="text-micro text-ink-3">모국어</span>
+					<span class="sr-only">3단계 중 3단계 (모국어)</span>
 				</span>
 			</div>
 		</section>
