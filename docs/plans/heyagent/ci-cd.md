@@ -10,7 +10,7 @@ status: stable
 
 ## 공개 저장소 <a id="scope"></a>
 
-PR과 main의 CI는 `scripts/ci/all.sh`와 `scripts/image.sh`로 내장 웹, Go 동작, Kustomize 기본 구성과 ARM64 이미지를 검증한다. `deploy/kustomization.yaml`은 단일 앱과 ClusterIP Service를 정의한다. 예시 이미지는 실행할 수 없다. TLS와 호스트 라우팅은 공유 Traefik이 맡는다.
+PR과 main의 CI는 `scripts/ci/all.sh`와 `scripts/image.sh`로 내장 웹, Go 동작과 ARM64 이미지를 검증한다.
 
 ## 발행 권한 <a id="permissions"></a>
 
@@ -21,7 +21,7 @@ PR과 main의 CI는 `scripts/ci/all.sh`와 `scripts/image.sh`로 내장 웹, Go 
 
 ## 비공개 운영 저장소 <a id="rollout"></a>
 
-검증한 이미지 다이제스트와 소스 커밋은 비공개 운영 PR에서 검토한다. 첫 설치 전 노드 여유, 전용 네임스페이스, 정책과 권한, 인증서와 DNS, 이미지 가져오기 권한을 확인한다. 운영자는 통합 수동 배포 워크플로에서 대상 heyagent를 선택한다. HTTPS `/healthz`에서 `X-Heyagent-Revision`과 첫 화면을 확인한다. M1에는 DB나 외부 AI 키가 필요 없다.
+비공개 운영 저장소에서 Deployment, 내부 ClusterIP Service와 Ingress를 함께 관리하고 렌더링 결과를 검증한다. 공유 Traefik이 TLS와 라우팅을 맡는다. 검증한 이미지 다이제스트와 소스 커밋은 비공개 운영 PR에서 검토한다. 첫 설치 전 노드 여유, 전용 네임스페이스, 정책과 권한, 인증서와 DNS, 이미지 가져오기 권한을 확인한다. 운영자는 통합 수동 배포 워크플로에서 대상 heyagent를 선택한다. HTTPS `/healthz`에서 `X-Heyagent-Revision`과 첫 화면을 확인한다. M1에는 DB나 외부 AI 키가 필요 없다.
 
 ### 실패 대응 <a id="recovery"></a>
 
@@ -29,11 +29,11 @@ PR과 main의 CI는 `scripts/ci/all.sh`와 `scripts/image.sh`로 내장 웹, Go 
 
 ## 검증 <a id="checks"></a>
 
-`mise install` 후 `scripts/ci/all.sh`와 `scripts/image.sh "$(git rev-parse HEAD)"`를 실행한다. Ruby, Python 3, jq와 Docker Buildx가 필요하다. 실서비스 접속 없이 검증한다.
+`mise install` 후 `scripts/ci/all.sh`와 `scripts/image.sh "$(git rev-parse HEAD)"`를 실행한다. Python 3, jq와 Docker Buildx가 필요하다. 실서비스 접속 없이 검증한다.
 
 ## 리뷰 <a id="review"></a>
 
-공개 PR에서는 이미지와 범용 리소스, 비공개 PR에서는 대상과 권한 및 릴리스 고정값을 검토한다.
+공개 PR에서는 이미지 빌드와 발행 절차를, 비공개 PR에서는 Kubernetes 리소스와 권한 및 릴리스 고정값을 검토한다.
 
 ### DB 연결 버전의 전환 전 확인
 

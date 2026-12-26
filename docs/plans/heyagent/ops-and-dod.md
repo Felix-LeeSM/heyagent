@@ -53,11 +53,10 @@ tag=v0.1.0
 approved=0123456789abcdef0123456789abcdef01234567
 git fetch origin "refs/tags/${tag}:refs/tags/${tag}"
 test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$approved"
-git show "$approved:deploy/app.yaml"
 docker buildx imagetools inspect "haradwaith/heyagent:$tag"
 ```
 
 - Release 실행의 커밋이 승인 SHA와 같고 레지스트리의 최상위 Digest가 실행 요약과 같은지 대조한다. 로컬 빌드명인 `sha-<커밋>`은 발행 태그가 아니다. 운영 PR에는 `haradwaith/heyagent@sha256:…` 형식으로 고정한다.
-- **첫 설치**에서는 같은 커밋의 `deploy/`를 기준으로 Deployment와 ClusterIP Service를 렌더링한다. 기본 이미지 `example.invalid/heyagent:unpublished`를 교체하고 비공개 운영 PR에서 네임스페이스·라우팅·인증 정보 참조와 자원 제한을 검토한다. 이미지 발행만으로 클러스터에 리소스가 생기지 않는다.
-- **후속 교체**에서는 직전 반영한 기본 매니페스트 SHA를 `previous`에 넣고 `git diff "$previous" "$approved" -- deploy/`로 차이를 확인한다. 변경이 없고 스키마 호환 검증을 통과하면 운영 PR에서 이미지 다이제스트를 교체한다.
-- **기본 매니페스트 변경**은 이미지 교체에 자동 반영되지 않는다. 변경된 기본 리소스를 비공개 운영 저장소에 별도 반영하고 오버레이를 다시 렌더링한다. 포트·선택자·보안 정책·자원 제한 차이와 기본 SHA를 리뷰에 남긴다. 승인 이전에는 적용하지 않는다.
+- **첫 설치**에서는 비공개 운영 저장소의 검토된 커밋에서 Deployment, 내부 ClusterIP Service와 Ingress를 렌더링한다. 이미지 다이제스트, 네임스페이스, 인증 정보 참조와 자원 제한을 확인한다. 이미지 발행만으로 클러스터에 리소스가 생기지 않는다.
+- **후속 교체**에서는 스키마 호환 검증을 통과한 뒤 비공개 운영 PR에서 이미지 다이제스트와 소스 커밋을 갱신한다.
+- **매니페스트 변경**은 비공개 운영 PR에서 이전 운영 커밋과 새 렌더링 결과의 포트·선택자·보안 정책·자원 제한을 대조한다. 승인 후 운영자가 별도로 적용한다.

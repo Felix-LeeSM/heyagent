@@ -35,8 +35,6 @@ okf_version: "0.3"
 * [Database Guide](internal/db/AGENTS.md) - Forward migrations and isolated PostgreSQL tests for Hey Agent.
 * [web Guide](web/AGENTS.md) - SvelteKit static frontend for heyagent, covering build output, Biome, svelte-check, and Vitest gates, UI rules, the pure domain layer, and web testing specifics.
 
-* [deploy Guide](deploy/AGENTS.md) - Generic Kustomize resources for the Hey Agent application.
-
 # Subdirectories
 
 * [docs](docs/index.md) - Plans, architecture decisions, runbooks, and work notes.
