@@ -4,6 +4,7 @@ import { onDestroy } from 'svelte';
 import { downsize } from '#lib/attachments.ts';
 import BottomSheet from '#lib/components/sheets/BottomSheet.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
+import { clearDraft, readDraft, writeDraft } from '#lib/drafts.ts';
 import { api } from '#lib/session.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
 
@@ -11,21 +12,44 @@ interface Props {
 	open: boolean;
 	id: string;
 	name: string;
+	accountId?: number;
 	subtitle?: string;
 	language?: string;
 	onClose: () => void;
 	onSent: () => Promise<void>;
+	onDraftChange?: (saved: boolean) => void;
 }
 
-let { open, id, name, subtitle = '', language = '', onClose, onSent }: Props = $props();
+let {
+	open,
+	id,
+	name,
+	accountId = 0,
+	subtitle = '',
+	language = '',
+	onClose,
+	onSent,
+	onDraftChange
+}: Props = $props();
 
 const textareaId = $props.id();
 
 let text = $state('');
+let loadedKey = $state('');
+let draftSaved = $state(false);
 let photos = $state<{ blob: Blob; src: string }[]>([]);
 let error = $state('');
 let busy = $state(false);
 let count = $derived(Array.from(text).length);
+
+$effect(() => {
+	const nextKey = `${accountId}:${id}`;
+	if (nextKey !== loadedKey) {
+		loadedKey = nextKey;
+		text = readDraft(accountId, id);
+		draftSaved = Boolean(text);
+	}
+});
 
 function remove(src: string): void {
 	URL.revokeObjectURL(src);
@@ -86,7 +110,10 @@ async function send(): Promise<void> {
 	try {
 		await api(`threads/${id}`, 'POST', body);
 		clear();
+		clearDraft(accountId, id);
 		text = '';
+		draftSaved = false;
+		onDraftChange?.(false);
 		onClose();
 		toast.show(`${name}님에게 편지를 보냈어요`);
 		await onSent();
@@ -110,6 +137,11 @@ async function send(): Promise<void> {
 			lang={language === 'ja' ? 'ja' : language === 'en' ? 'en' : undefined}
 			rows="6"
 			bind:value={text}
+			oninput={(e) => {
+				const saved = writeDraft(accountId, id, e.currentTarget.value);
+				draftSaved = saved;
+				onDraftChange?.(saved);
+			}}
 			disabled={busy}
 			placeholder="오늘은 어떤 하루를 보냈나요?"
 			class="pp-letter-font min-h-44 w-full min-w-0 resize-y rounded-panel border border-hairline bg-tile px-3.5 py-3 text-sm leading-7 text-ink-1 placeholder:text-ink-3 focus:border-accent focus:outline-none [overflow-wrap:anywhere]"
@@ -127,9 +159,14 @@ async function send(): Promise<void> {
 					onchange={(e) => select(e.currentTarget)}
 				/>
 			</label>
-			<span class="text-micro tnum {count > 2000 ? 'font-bold text-error-ink' : 'text-ink-3'}">
-				{count} / 2,000자
-			</span>
+			<div class="flex flex-wrap items-center gap-2 text-micro tnum">
+				{#if draftSaved}
+					<span class="font-semibold text-accent">임시 저장됨</span>
+				{/if}
+				<span class={count > 2000 ? 'font-bold text-error-ink' : 'text-ink-3'}>
+					{count} / 2,000자
+				</span>
+			</div>
 		</div>
 	</div>
 

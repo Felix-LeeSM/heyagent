@@ -325,6 +325,93 @@ def check_composer(browser, base, width, scale):
     page.close()
 
 
+def check_compose_draft_persistence(browser, base):
+    context = browser.new_context(viewport={"width": 320, "height": 820})
+    context.set_default_timeout(4500)
+    state = {"user": 1, "delivered": []}
+
+    def api(route):
+        path = route.request.url.split("/api/")[-1]
+        if path == "auth/logout":
+            return route.fulfill(status=204)
+        if path == "threads/haruka" and route.request.method == "POST":
+            state["delivered"].append({"id": "1", "body": [["sent"]], "notes": [], "photos": [], "from": "user", "sent": "2026-01-01T10:00:00Z"})
+            return route.fulfill(json={})
+        route.fulfill(json={"session": {"id": state["user"], "admin": False}, "inbox": [], "people": [{"name": "haruka", "id": "haruka", "language": "ja", "zone": "Asia/Tokyo", "traits": ["반말"], "city": "Tokyo", "status": "s", "about": "a"}], "threads/haruka": {"letters": state["delivered"] or None, "state": "empty"}}.get(path, {}))
+
+    context.route("**/api/**", api)
+    errors = []
+
+    def open_tab():
+        p = context.new_page()
+        p.on("pageerror", lambda e: errors.append(str(e)))
+        p.goto(base.rstrip("/") + "/")
+        p.evaluate("document.documentElement.style.fontSize = '150%'")
+        return p
+
+    draft_text = "실수로 닫아도 남는 편지\n둘째 줄"
+    p1 = open_tab()
+    p1.get_by_text("첫 편지를 보내 볼까요?").wait_for()
+    p1.get_by_text("펜팔 찾기").first.click()
+    p1.get_by_text("haruka", exact=True).first.click()
+    p1.get_by_text("편지함 열기").click()
+    p1.get_by_role("button", name="편지 쓰기", exact=True).click()
+    p1.get_by_label("편지 내용").fill(draft_text)
+    p1.get_by_text("임시 저장됨", exact=True).wait_for()
+    assert_no_horizontal_overflow(p1, "compose draft 320/150")
+    p1.close()
+
+    # 탭 재오픈 시 우편함 '작성 중' 카드 및 시트 본문 복원 확인
+    p2 = open_tab()
+    p2.get_by_text("작성 중", exact=True).wait_for()
+    assert_no_horizontal_overflow(p2, "inbox draft card 320/150")
+    p2.get_by_role("button").filter(has_text="haruka").first.click()
+    p2.get_by_text("작성 중이던 초안이 저장되어 있어요", exact=True).wait_for()
+    assert_no_horizontal_overflow(p2, "thread draft hint 320/150")
+    p2.get_by_role("button", name="편지 쓰기", exact=True).click()
+    assert p2.get_by_label("편지 내용").input_value() == draft_text
+    p2.close()
+
+    # 다른 계정 세션 격리 확인
+    state["user"] = 2
+    p3 = open_tab()
+    p3.get_by_text("첫 편지를 보내 볼까요?").wait_for()
+    assert p3.get_by_text("작성 중", exact=True).count() == 0
+    p3.close()
+
+    # 발송 완료 후 초안 제거 + 기존 대화 카드 '초안 저장됨' 단일 노출 + 로그아웃 정리 확인
+    state["user"] = 1
+    p4 = open_tab()
+    p4.get_by_role("button").filter(has_text="haruka").first.click()
+    p4.get_by_role("button", name="편지 쓰기", exact=True).click()
+    p4.get_by_role("button", name="편지 보내기").click()
+    p4.get_by_text("sent", exact=True).wait_for()
+    p4.reload()
+    p4.evaluate("document.documentElement.style.fontSize = '150%'")
+    p4.get_by_text("첫 편지를 보내 볼까요?").wait_for()
+    assert p4.get_by_text("작성 중", exact=True).count() == 0
+    p4.route("**/api/inbox", lambda r: r.fulfill(json=[{"personaId": "haruka", "name": "haruka", "preview": "hello", "unread": 0, "state": "delivered", "city": "Tokyo", "language": "ja", "zone": "Asia/Tokyo"}]))
+    p4.get_by_text("펜팔 찾기").first.click()
+    p4.get_by_text("haruka", exact=True).first.click()
+    p4.get_by_text("편지함 열기").click()
+    p4.get_by_role("button", name="편지 쓰기", exact=True).click()
+    p4.get_by_label("편지 내용").fill("기존 대화 초안")
+    p4.get_by_text("임시 저장됨", exact=True).wait_for()
+    p4.keyboard.press("Escape")
+    p4.get_by_role("dialog").wait_for(state="hidden")
+    p4.get_by_role("button", name="돌아가기", exact=True).click()
+    p4.get_by_role("button", name="우편함").first.click()
+    p4.get_by_text("초안 저장됨", exact=True).wait_for()
+    assert p4.get_by_role("button").filter(has_text="haruka").count() == 1
+    assert p4.get_by_text("작성 중", exact=True).count() == 0
+    assert_no_horizontal_overflow(p4, "existing thread draft badge 320/150")
+    p4.get_by_role("button", name="로그아웃", exact=True).click()
+    p4.get_by_role("button", name="패스키로 로그인").wait_for()
+    assert p4.evaluate("Object.keys(localStorage).filter(k => k.startsWith('heyagent:draft:'))") == []
+    assert not errors, errors
+    context.close()
+
+
 def check_admin(browser, base, width, scale):
     page = browser.new_page(viewport={"width": width, "height": 800})
     page.set_default_timeout(5000)
@@ -815,6 +902,7 @@ def main() -> int:
             for width, scale in ((360, 100), (320, 150)):
                 check_admin(browser, base_url, width, scale)
                 check_composer(browser, base_url.rstrip("/"), width, scale)
+            check_compose_draft_persistence(browser, base_url)
             browser.close()
         print("browser_layout_test: PASS (HTTP, file, CSS, motion, fallback, wide admin/world)")
         return 0
