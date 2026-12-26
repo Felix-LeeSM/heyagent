@@ -1,4 +1,8 @@
 <script lang="ts">
+import Notebook from '#lib/components/Notebook.svelte';
+
+let selectedNote = $state<string>();
+
 import { ArrowLeft, Paperclip, PenLine, Send, X } from '@lucide/svelte';
 import { onDestroy, onMount, tick } from 'svelte';
 import { downsize } from '#lib/attachments.ts';
@@ -141,7 +145,7 @@ async function send() {
 <strong>{letter.from==='user'?'나':name}</strong><time datetime={letter.sent}>{local(letter.sent,there?zone:undefined)}</time>
 </header>
 {#each letter.body as paragraph,i}
-<p class="mb-3 font-serif leading-loose">{#each paragraph as sentence,j}{#if letter.notes.some(n=>n.paragraph===i+1&&n.sentence===j+1)}<span class="text-accent" aria-label="표현 노트">• </span>{/if}{sentence}{' '}{/each}</p>
+<p class="mb-3 font-serif leading-loose">{#each paragraph as sentence,j}{#each letter.notes.filter(n=>n.paragraph===i+1&&n.sentence===j+1) as mark}<button class="min-h-8 min-w-8 text-accent" aria-label="표현 노트" onclick={()=>selectedNote=mark.id}>●</button>{/each}{sentence}{' '}{/each}</p>
 {/each}
 {#if letter.photos.length}
 <div class="grid grid-cols-2 gap-2">{#each letter.photos as photo}
@@ -176,3 +180,5 @@ async function send() {
 {#if viewing}<Photo photo={{src:'/api/photos/'+viewing+'?size=full'}} alt="첨부 사진" class="h-[65dvh] w-full rounded-tile !object-contain"/>{/if}
 <button class="min-h-11 text-accent" onclick={()=>viewing=''}>닫기</button>
 </div></ModalDialog>
+
+{#if selectedNote}<Notebook target={selectedNote} close={()=>selectedNote=undefined}/>{/if}

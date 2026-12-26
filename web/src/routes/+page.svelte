@@ -1,6 +1,16 @@
 <script lang="ts">
-import { ArrowUpRight, Check, Compass, Inbox, KeyRound, Mail, Send } from '@lucide/svelte';
+import {
+	ArrowUpRight,
+	BookOpen,
+	Check,
+	Compass,
+	Inbox,
+	KeyRound,
+	Mail,
+	Send
+} from '@lucide/svelte';
 import { onMount } from 'svelte';
+import Notebook from '#lib/components/Notebook.svelte';
 import Thread from '#lib/components/Thread.svelte';
 import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
@@ -42,7 +52,8 @@ let people = $state<Penpal[]>([]);
 let threads = $state<InboxThread[]>([]);
 const tabs = [
 	{ label: '우편함', icon: Inbox },
-	{ label: '펜팔 찾기', icon: Compass }
+	{ label: '펜팔 찾기', icon: Compass },
+	{ label: '표현 노트', icon: BookOpen }
 ];
 const traits = ['이모지 적음', '담백함', '장난기', '플러팅 가능', '답장 며칠', '반말'];
 let pool = $derived(
@@ -149,6 +160,8 @@ async function favourite(p: Penpal) {
 <button class="mt-8 {primary}" disabled={!ready||pending} onclick={login}><KeyRound aria-hidden="true"/>{pending?'확인 중…':code?(recovery?'이 기기에 패스키 추가':'패스키로 가입하기'):'패스키로 로그인'}</button>
 {#if !code}<p class="mt-4 text-center text-caption text-ink-2">처음이라면 초대 링크를 열어 주세요.</p>{/if}
 </div>
+{:else if tab==='표현 노트'&&!current}
+<Notebook/>
 {:else if current}
 <Thread id={current.id} name={current.name} zone={current.zone} close={()=>{current=undefined;void load()}}/>
 {:else if tab==='우편함'}
@@ -181,7 +194,7 @@ async function favourite(p: Penpal) {
 {/if}
 </section>
 {#if account}
-<nav class="sticky bottom-0 grid grid-cols-2 border-t border-hairline bg-card py-3" aria-label="주 메뉴">
+<nav class="sticky bottom-0 grid grid-cols-3 border-t border-hairline bg-card py-3" aria-label="주 메뉴">
 {#each tabs as item}
 <button aria-current={tab===item.label?'page':undefined} class="grid justify-items-center gap-1 text-caption text-ink-2 aria-[current=page]:font-bold aria-[current=page]:text-accent" onclick={()=>{current=undefined;tab=item.label;void load()}}><item.icon aria-hidden="true"/>{item.label}</button>
 {/each}</nav>
