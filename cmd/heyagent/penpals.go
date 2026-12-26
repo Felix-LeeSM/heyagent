@@ -98,6 +98,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		}
 	}(worker)
 	if os.Getenv("HEYAGENT_PAID_FLEX") != "1" {
+		httpapi.Controls{API: api, Ledger: billing.Ledger{Pool: accounts.Pool}, Worker: worker}.Register(mux)
 		return nil
 	}
 	model, key := os.Getenv("HEYAGENT_MODEL"), os.Getenv("GEMINI_API_KEY")
@@ -111,6 +112,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	worker.World.Model = model
 	ledger := billing.Ledger{Pool: accounts.Pool, Rates: rates, SelectInput: worker.SelectInput}
 	worker.World.Client = gemini.New(ledger, key)
+	httpapi.Controls{API: api, Ledger: ledger, Worker: worker}.Register(mux)
 	go ledger.Maintain(ctx)
 	go worker.World.Run(ctx)
 	for range 2 {
