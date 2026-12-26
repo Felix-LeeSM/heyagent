@@ -36,7 +36,7 @@ status: draft
 
 - **운영 기본 Gemini 모델과 사고 토큰 상한**: `gemini-helium`은 공식 유료 Flex(`serviceTier: "flex"`, 입력 `$0.75 / 1M`, 출력·사고 합산 `$3.75 / 1M`)와 멀티모달·JSON 출력을 지원하며 `Level`(`thinkingLevel`) + 합산 `maxOutputTokens = output + Cap` 경로로 호출한다(권장 초기 설정: `HEYAGENT_MODEL=gemini-helium`, `HEYAGENT_RATES_JSON='{"gemini-helium":{"Input":750000,"Output":3750000,"Thinking":3750000,"Cap":2048,"Level":"low"}}'`). 실제 유료 키 주입 후 [M3](milestones.md#m3) 16인 비교에서 일본어/영어 말투 자연스러움, JSON 준수율, 실제 `thinking_tokens` 소비량을 실측해 `Level`·`Cap`을 최종 확정한다.
 - **Gemini Flex 응답 지연 분포와 타임아웃 과금 동작**: 실제 유료 프로젝트 Flex 호출에서 `usageMetadata` 반환 형식과 클라이언트 타임아웃 발생 시 과금 여부를 확인한다(확인 전까지는 타임아웃 예약분을 최대 예약액으로 보수적 정산).
-- **OCI S3 호환 체크섬 및 사진 첨부 비전 토큰 실측**: M2~M3 구현 전 `aws-sdk-go-v2/service/s3`의 OCI Object Storage(`ap-osaka-1`) 기본 요청 체크섬 호환성과 `1000px` JPEG 첨부 1장당 Gemini Flex 실제 입력 토큰을 스모크 테스트로 실측해 `+1,000토큰` 예약 가산치를 보정한다.
+- **OCI S3 호환 체크섬 및 사진 첨부 비전 토큰 실측**: 유료 Flex 실측에서 1000×750 합성 JPEG 한 장의 이미지 입력은 1,064토큰이었다. 기존 1,000토큰을 초과해 사진당 예약을 2,048토큰으로 높였다. 다른 종횡비의 최대치와 OCI S3 호환 요청은 추가 검증한다.
 - **문장 분할 경계 케이스**: Sam처럼 마침표를 생략하고 줄바꿈·소문자로 이어 쓰는 영어 구어체와 일본어 괄호·말줄임표(`…`, `〜`) 문장에서 서버 문단·문장 분할기와 모델의 `reply_paragraphs` 분할 단위가 자연스럽게 일치하는지 M0/M1 테스트 픽스처로 검증한다.
 - **펜팔 찾기 기본 레이아웃과 표현 노트 표시 옵션**: POC 초기에는 리스트 카드(`P1`) 또는 2열 그리드(`P2`) 중 시안 사용성이 나은 쪽과 문장 앞 점(`C1`, `• 문장`)을 기본 고정으로 출시하고, 소수 지인 사용 피드백에서 요청이 있을 때만 토글 설정을 추가한다.
 - **운영 경로 점검** — DNS, Traefik TLS, 네임스페이스 격리와 노드 여유를 비공개 운영 저장소에서 확인한다.
