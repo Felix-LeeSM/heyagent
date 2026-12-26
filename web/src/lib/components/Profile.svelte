@@ -17,7 +17,7 @@ let profile = $state<Profile>({
 	[japaneseLevel]: 1,
 	[englishLevel]: 1
 });
-let interests = $state('');
+let interest = $state('');
 let inbox = $state<{ items: Alert[]; unread: number }>({ items: [], unread: 0 });
 let message = $state('');
 let busy = $state(false);
@@ -32,10 +32,9 @@ async function init() {
 	message = '';
 	try {
 		const current = await api<Profile>('profile');
-		interests = '';
+		interest = '';
 		if (current) {
 			profile = current;
-			interests = current.interests.join(', ');
 		} else {
 			profile = {
 				[displayName]: '',
@@ -66,10 +65,10 @@ async function save(event: SubmitEvent) {
 	}
 	busy = true;
 	try {
-		profile.interests = interests
-			.split(',')
-			.map((s) => s.trim())
-			.filter(Boolean);
+		if (interest.trim()) {
+			profile.interests.push(interest.trim());
+			interest = '';
+		}
 		if (
 			profile.interests.length > 20 ||
 			profile.interests.some((item) => Array.from(item).length > 40)
@@ -123,7 +122,11 @@ async function read(id: string) {
 <label>아이디<input class={field} required pattern="[A-Za-z0-9_]+" maxlength="32" bind:value={profile.handle}/></label>
 <label>사는 도시<input class={field} maxlength="100" bind:value={profile.city}/></label>
 <label>소개<textarea class={field} maxlength="1000" bind:value={profile.bio}></textarea></label>
-<label>관심사<input class={field} placeholder="쉼표로 구분해 주세요" bind:value={interests}/></label>
+<div class="grid min-w-0 gap-2">
+<label>관심사<input class={field} placeholder="한 번에 하나씩 추가해 주세요" bind:value={interest} disabled={profile.interests.length>=20}/></label>
+<button type="button" class="min-h-11 text-accent" disabled={!interest.trim()||profile.interests.length>=20} onclick={()=>{profile.interests.push(interest.trim());interest=''}}>관심사 추가</button>
+{#each profile.interests as tag,i}<button type="button" class="min-h-11 rounded-tile bg-tile p-2" onclick={()=>profile.interests.splice(i,1)}>{tag} 삭제</button>{/each}
+</div>
 {#each ['japanese_level','english_level'] as key}
 <label>{key==='japanese_level'?'일본어':'영어'} 수준<select class={field} bind:value={profile[key as 'english_level'|'japanese_level']}>
 {#each levels as title,i}<option value={i+1}>{title}</option>{/each}

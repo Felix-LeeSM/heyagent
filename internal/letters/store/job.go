@@ -83,7 +83,7 @@ func (j Job) Fail(ctx context.Context, p *pgxpool.Pool, cause error) error {
 			return err
 		}
 		if status == "failed_hold" || status == "budget_hold" || attempt == 1 {
-			if _, err := tx.Exec(ctx, `INSERT INTO notifications(user_id,thread_id,kind) SELECT $1,$2,'delayed' WHERE NOT EXISTS(SELECT FROM notifications WHERE thread_id=$2 AND kind='delayed' AND read_at IS NULL)`, j.User, j.Thread); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO notifications(user_id,thread_id,kind,reply_job_id) VALUES($1,$2,'delayed',$3) ON CONFLICT(reply_job_id,kind) DO NOTHING`, j.User, j.Thread, j.ID); err != nil {
 				return err
 			}
 		}
