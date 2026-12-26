@@ -39,16 +39,18 @@ VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,now())`, j.Thread, target, kind, n.Paragra
 }
 
 func (w Worker) Deliver(ctx context.Context, assets map[string]Asset) error {
-	return pgx.BeginFunc(ctx, w.World.Pool, func(tx pgx.Tx) error {
+	var selected int64
+	err := pgx.BeginFunc(ctx, w.World.Pool, func(tx pgx.Tx) error {
 		var j Job
 		var r letters.Reply
 		var due, planned time.Time
 		err := tx.QueryRow(ctx, `SELECT j.id,t.id,t.user_id,t.persona_id,j.scheduled_write_at,j.actual_written_at,j.deliver_at,j.draft_payload
-FROM reply_jobs j JOIN threads t ON t.id=j.thread_id WHERE j.status='scheduled' AND j.deliver_at<=now()
+FROM reply_jobs j JOIN threads t ON t.id=j.thread_id WHERE j.status='scheduled' AND j.deliver_at<=now() AND j.next_attempt_at<=now()
 ORDER BY j.deliver_at,j.id LIMIT 1 FOR UPDATE OF t,j SKIP LOCKED`).Scan(&j.ID, &j.Thread, &j.User, &j.Persona, &planned, &j.Written, &due, &r)
 		if err != nil {
 			return err
 		}
+		selected = j.ID
 		i := w.index(j.Persona)
 		if i < 0 || len(r.Body) == 0 {
 			return ErrLost
@@ -93,4 +95,15 @@ SELECT $1,coalesce(max(seq),0)+1,'persona',$2,$3,$4,$5,$4,$6,now(),$7 FROM lette
 		}
 		return Queue(ctx, tx, j.Thread, w.World.Roster[i], w.World.Clock())
 	})
+
+	if err != nil && selected != 0 {
+		retry, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_, e := w.World.Pool.Exec(retry, `UPDATE reply_jobs SET next_attempt_at=now()+interval '5 minutes',last_error_code='E_DELIVERY'
+WHERE id=$1 AND status='scheduled' AND next_attempt_at<=now()`, selected)
+		if e != nil {
+			return e
+		}
+	}
+	return err
 }
