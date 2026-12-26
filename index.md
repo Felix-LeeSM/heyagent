@@ -15,6 +15,9 @@ okf_version: "0.3"
 * [scripts Guide](scripts/AGENTS.md) - Repository check scripts under scripts/ci that CI and local runs share.
 * [tests Guide](tests/AGENTS.md) - Cross-component and Playwright browser verification scripts for layout wrapping, 320px/150% sizing, and single-file prototype checks.
 * [internal Guide](internal/AGENTS.md) - Go package map under internal/, the pure core and impure shell split, and Go testing rules for heyagent.
+* [Account Store Guide](internal/auth/store/AGENTS.md) - Persist registration, login and session changes in PostgreSQL.
+* [HTTP Guide](internal/httpapi/AGENTS.md) - Handle HTTP routes, session cookies and origin checks.
+* [Authentication Guide](internal/auth/AGENTS.md) - Keep token hashing and session policy independent of transport.
 * [Photo Guide](internal/photos/AGENTS.md) - Normalize JPEG uploads and authorize conditional photo reads.
 * [Memory Guide](internal/memory/AGENTS.md) - Validate relationship updates against scoped letter sources and owned records.
 * [Letter Guide](internal/letters/AGENTS.md) - Validate outgoing letters and preserve order under context limits.

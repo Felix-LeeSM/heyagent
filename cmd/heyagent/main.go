@@ -11,7 +11,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Felix-LeeSM/heyagent/internal/auth/store"
 	"github.com/Felix-LeeSM/heyagent/internal/db"
+	"github.com/Felix-LeeSM/heyagent/internal/httpapi"
 	"github.com/Felix-LeeSM/heyagent/web"
 )
 
@@ -56,10 +58,39 @@ func main() {
 		addr = ":8080"
 	}
 
+	site := httpapi.Site{Local: os.Getenv("HEYAGENT_LOCAL_AUTH") == "1"}
+	if site.Local {
+		addr = "127.0.0.1:8080"
+	}
 	mux := routes()
+	if url := os.Getenv("HEYAGENT_DATABASE_URL"); url != "" {
+		connect, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		pool, err := db.Open(connect, url)
+		cancel()
+		if err != nil {
+			slog.Error("database unavailable")
+			os.Exit(1)
+		}
+		defer pool.Close()
+		accounts := store.Store{Pool: pool}
+		if len(os.Args) > 1 && os.Args[1] == "bootstrap" {
+			if len(os.Args) != 2 || accounts.Bootstrap(context.Background(), os.Getenv("HEYAGENT_BOOTSTRAP_CODE")) != nil {
+				slog.Error("bootstrap failed")
+				os.Exit(1)
+			}
+			return
+		}
+		if site.Register(mux, accounts) != nil {
+			slog.Error("authentication unavailable")
+			os.Exit(1)
+		}
+	} else if len(os.Args) > 1 && os.Args[1] == "bootstrap" {
+		os.Exit(1)
+	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           mux,
+		Handler:           site.Protect(mux),
+		ReadTimeout:       30 * time.Second,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 
@@ -82,7 +113,7 @@ func main() {
 	}
 }
 
-func routes() http.Handler {
+func routes() *http.ServeMux {
 	mux := http.NewServeMux()
 	web.Register(mux)
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
