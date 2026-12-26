@@ -22,6 +22,9 @@ func TestWire(t *testing.T) {
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
+		if r.Header.Get("x-goog-api-key") != "AQ.synthetic-key_1" {
+			t.Error("unexpected authentication header")
+		}
 		var body struct {
 			ServiceTier      string
 			GenerationConfig struct {
@@ -48,7 +51,7 @@ func TestWire(t *testing.T) {
 	if _, err := c.Generate(ctx, r); !errors.Is(err, ErrConfig) {
 		t.Fatal("bad key accepted", err)
 	}
-	c.key = "synthetic"
+	c.key = "AQ.synthetic-key_1"
 	data, err := c.Generate(ctx, r)
 	if err != nil || string(data) != "{}" {
 		t.Fatal(err)

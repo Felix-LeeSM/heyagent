@@ -117,6 +117,9 @@ OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용
 
 ## 예산 원장·비용 산식 및 OCI 이미지 프록시 <a id="budget-and-cost"></a>
 
+유료 프로젝트의 `GEMINI_API_KEY`는 영문자, 숫자, 밑줄, 하이픈과 마침표를 허용한다. 공백이나 줄바꿈이 있으면 예산 예약 전에 거부한다. 키는 `x-goog-api-key` 헤더로만 전달한다.
+
+
 `internal/budget/store/ledger.go#Reserve`는 UTC 월별 원장을 기준으로 허용 모델의 단가를 적용한다. 가격은 백만 토큰당 마이크로달러 정수로 설정한다. 전송 여부가 불명확하면 최대액으로 정산한다. 실측액이 예약액을 넘으면 실제 비용을 기록하고 호출을 일시 정지한다.
 
 - **유료 Flex 전용과 사전 원자적 예약**: 무상 티어로 사용자 데이터를 보내지 않는다. `app_settings`에 등록된 허용 모델만 호출할 수 있으며, 호출 직전 단일 DB 트랜잭션에서 `확정 정산액 합계 + 미정산 예약액 합계 + 이번 호출 최대 예약액 <= 월 예산 한도`를 검사하고 `ai_budget_ledger(status='reserved')` 행을 삽입한다.
