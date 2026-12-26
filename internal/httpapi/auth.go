@@ -45,6 +45,8 @@ func (s Site) Register(mux *http.ServeMux, accounts store.Store) error {
 		return err
 	}
 	api := API{accounts, wa}
+	mux.HandleFunc("GET /api/profile", api.Guard(false, api.profile))
+	mux.HandleFunc("PUT /api/profile", api.Guard(false, api.profile))
 	mux.HandleFunc("POST /api/auth/codes/preview", api.begin)
 	mux.HandleFunc("POST /api/auth/register/start", api.begin)
 	mux.HandleFunc("POST /api/auth/login/start", api.begin)
