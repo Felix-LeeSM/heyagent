@@ -21,6 +21,7 @@ var (
 	ErrResponse  = errors.New("invalid model response")
 	ErrConfig    = errors.New("model unavailable")
 	ErrTemporary = errors.New("transient model failure")
+	keyValue     = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 	modelID      = regexp.MustCompile(`^gemini-[a-z0-9.-]+$`)
 )
 
@@ -45,7 +46,7 @@ func (c Client) request(ctx context.Context, r Request) (*http.Request, error) {
 		limit, output = 4000, 800
 	}
 	rate, ok := c.ledger.Rates[r.Call.Model]
-	if !ok || !modelID.MatchString(r.Call.Model) || c.key == "" || len(r.Images) != r.Call.Photos || len(r.Images) > 4 || r.Call.World && len(r.Images) != 0 {
+	if !ok || !modelID.MatchString(r.Call.Model) || !keyValue.MatchString(c.key) || len(r.Images) != r.Call.Photos || len(r.Images) > 4 || r.Call.World && len(r.Images) != 0 {
 		return nil, ErrConfig
 	}
 	if !utf8.ValidString(r.Text) || len(r.Text) == 0 || len(r.Text) > limit {

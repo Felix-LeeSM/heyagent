@@ -17,8 +17,11 @@ import (
 )
 
 func TestWire(t *testing.T) {
-	t.Parallel()
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
 		var body struct {
 			ServiceTier      string
 			GenerationConfig struct {
@@ -32,15 +35,22 @@ func TestWire(t *testing.T) {
 		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"thoughtsTokenCount":6,"totalTokenCount":56,"serviceTier":"flex"}}`))
 	}))
 	defer srv.Close()
-	c := New(store.Ledger{Rates: budget.Rates{"gemini-test": {Input: 1, Output: 1, Thinking: 1, Cap: 64}}}, "synthetic")
-	c.endpoint = srv.URL + "/"
-	r := Request{Text: "test", Call: store.Call{Model: "gemini-test"}}
-	req, err := c.request(t.Context(), r)
-	if err != nil {
+	l := store.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000000, Output: 2000000, Thinking: 3000000, Cap: 64}}}
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1); INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a'); INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now())`); err != nil {
 		t.Fatal(err)
 	}
-	data, u, err := send(srv.Client(), req)
-	if err != nil || string(data) != "{}" || *u != (budget.Usage{Input: 42, Output: 8, Thinking: 6}) {
+	if err := l.Configure(ctx, 90000, []string{"gemini-test"}, false); err != nil {
+		t.Fatal(err)
+	}
+	c := New(l, "bad\nkey")
+	c.endpoint = srv.URL + "/"
+	r := Request{Text: "synthetic", Call: store.Call{Model: "gemini-test", Ref: 1, User: 1, Persona: "a", Thread: 1, Reason: "user_letter_reply", Attempt: 1}}
+	if _, err := c.Generate(ctx, r); !errors.Is(err, ErrConfig) {
+		t.Fatal("bad key accepted", err)
+	}
+	c.key = "synthetic"
+	data, err := c.Generate(ctx, r)
+	if err != nil || string(data) != "{}" {
 		t.Fatal(err)
 	}
 	for _, bad := range []Request{
@@ -49,9 +59,13 @@ func TestWire(t *testing.T) {
 		{Text: "test", Call: store.Call{Model: "unknown"}},
 		{Text: "test", Call: r.Call, Images: [][]byte{{1}}},
 	} {
-		if _, err := c.request(t.Context(), bad); err == nil {
+		if _, err := c.Generate(ctx, bad); err == nil {
 			t.Fatal("invalid request")
 		}
+	}
+	var amount int64
+	if err := p.QueryRow(ctx, "SELECT sum(settled_micros)::bigint FROM ai_budget_ledger HAVING count(*)=1").Scan(&amount); err != nil || amount != 76 || calls.Load() != 1 {
+		t.Fatal(amount, err)
 	}
 }
 
