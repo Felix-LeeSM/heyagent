@@ -24,6 +24,9 @@ func Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /admin/world", func(w http.ResponseWriter, r *http.Request) {
 		http.ServeFileFS(w, r, files, "build/admin/world.html")
 	})
+	mux.HandleFunc("GET /admin/persona", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, files, "build/admin/persona.html")
+	})
 	assets, err := fs.Sub(files, "build")
 	if err != nil {
 		panic(err)

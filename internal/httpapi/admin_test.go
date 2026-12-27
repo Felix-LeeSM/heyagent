@@ -149,3 +149,126 @@ VALUES('reply','user_letter_reply',2,10,'a',20,1,'test','flex',12),
 		}
 	}
 }
+
+func TestAdminPersonaDetail(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	if _, err := p.Exec(ctx, `INSERT INTO users(id,is_admin) VALUES(1,false),(2,true)`); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int{1, 2} {
+		tok := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{byte((id + 10) & 255)}, 32))
+		if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,$2,now(),now()+interval '1 hour')", auth.Digest(tok), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sheet, err := persona.Load([]byte(`persona_id: haruka
+version: 1
+as_of: "2026-12-01"
+density_seed: 101
+profile:
+  display_name: {lang: ja, text: はるか}
+  handle: "@haruka"
+  primary_language: ja
+  gender: female
+  birth_date: "1999-01-12"
+  display_age: 27
+  hometown: {lang: ko, text: 도쿄}
+  current_city: {lang: ko, text: 도쿄}
+  country: {lang: ko, text: 일본}
+  time_zone: Asia/Tokyo
+  distance_km: 1160
+  reply_tempo: half_day_to_day
+  schedule_profile: weekday_office
+  photo_cadence: frequent
+  reply_pace_label: {lang: ko, text: 반나절~하루}
+  traits: [담백함]
+  interests: [{lang: ko, text: 필름 사진}]
+  dislikes: [{lang: ko, text: 단체 스포츠}]
+  short_quote: {lang: ja, text: 帰りに一枚。}
+  about_me_native: {lang: ja, text: 東京で編集事務をしています。}
+  about_me: {lang: ko, text: 소개글}
+  hometown_note_native: {lang: ja, text: 駅裏の写真館の前を通ります。}
+  hometown_note: {lang: ko, text: 동네}
+  avatar_photo_id: haruka-avatar
+  visual_brief: {lang: ko, text: 자연광}
+initial_world_state:
+  current_status: {lang: ko, text: 산책 중}
+  active_goal_note: {lang: ko, text: 필름 한 롤}
+  daily_anchors:
+    meal_note: {lang: ko, text: 토스트}
+    commute_note: {lang: ko, text: 도보}
+    small_detail: {lang: ko, text: 의자}
+base:
+  upbringing_and_habit: {lang: ko, text: 사진관}
+  education_and_work: {lang: ko, text: 출판사}
+  weekday_and_weekend_routine: {lang: ko, text: 퇴근 후 산책}
+  money_contradiction:
+    usual_behavior: {lang: ko, text: 절약}
+    exception_and_trigger: {lang: ko, text: 필름}
+  people:
+    - {person_id: p0, relationship_and_name: {lang: ko, text: 동료 유이}, history_and_current_vibe: {lang: ko, text: 친함}}
+    - {person_id: p1, relationship_and_name: {lang: ko, text: 엄마}, history_and_current_vibe: {lang: ko, text: 자주 연락}}
+    - {person_id: p2, relationship_and_name: {lang: ko, text: 사촌}, history_and_current_vibe: {lang: ko, text: 명절}}
+  voice:
+    register_and_progression: {lang: ko, text: 담백한 반말}
+    length_rhythm_and_punctuation: {lang: ko, text: 짧음}
+    humor_and_emoji_policy: {lang: ko, text: 적음}
+    avoids: [{lang: ko, text: 과장}]
+    sample_letters:
+      ordinary_day: {lang: ja, text: 今日も歩いた。}
+      after_a_long_silence: {lang: ja, text: 久しぶり。}
+      disagreement_or_boundary: {lang: ja, text: そこは違うかな。}
+trusted:
+  - {key: k1, min_tone_stage: 2, detail: {lang: ko, text: 속내2}}
+boundaries: [{lang: ko, text: 실명 비공개}]
+photo_catalog:
+  - {photo_id: ph1, episode_tags: [walk], default_caption: {lang: ko, text: 산책길}}
+  - {photo_id: ph2, episode_tags: [cafe], default_caption: {lang: ko, text: 카페}}
+author_notes: [{lang: ko, text: AUTHOR_ONLY}]
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var roster [16]persona.Sheet
+	roster[0] = sheet
+	a := API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}, Budget: billing.Ledger{Pool: p}}
+	mux := http.NewServeMux()
+	a.RegisterAudit(mux, roster, true)
+
+	userTok := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{11}, 32))
+	adminTok := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{12}, 32))
+	cases := []struct {
+		name string
+		tok  string
+		path string
+		want int
+	}{
+		{"unauthenticated blocked", "", "/api/admin/personas/haruka", http.StatusUnauthorized},
+		{"non-admin blocked", userTok, "/api/admin/personas/haruka", http.StatusUnauthorized},
+		{"unknown persona", adminTok, "/api/admin/personas/missing", http.StatusNotFound},
+		{"admin ok", adminTok, "/api/admin/personas/haruka", http.StatusOK},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequestWithContext(ctx, "GET", tc.path, nil)
+		if tc.tok != "" {
+			req.Header.Set("Cookie", sessionCookie+"="+tc.tok)
+		}
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, req)
+		if res.Code != tc.want {
+			t.Fatalf("%s: got %d, want %d", tc.name, res.Code, tc.want)
+		}
+		if tc.want == http.StatusOK {
+			body := res.Body.String()
+			for _, want := range []string{`"id":"haruka"`, `"aboutNative":"東京で編集事務をしています。"`, `"hometownNoteNative":"駅裏の写真館の前を通ります。"`, `"속내2"`, `"今日も歩いた。"`, `"실명 비공개"`, `"ph1"`} {
+				if !strings.Contains(body, want) {
+					t.Fatalf("missing %s in %s", want, body)
+				}
+			}
+			if strings.Contains(body, "AUTHOR_ONLY") {
+				t.Fatalf("leaked author_notes in %s", body)
+			}
+		}
+	}
+}

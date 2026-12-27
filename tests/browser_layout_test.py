@@ -89,6 +89,8 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
             self.path = f"/admin.html{sep}{query}"
         elif raw_path == "/admin/world":
             self.path = f"/admin/world.html{sep}{query}"
+        elif raw_path == "/admin/persona":
+            self.path = f"/admin/persona.html{sep}{query}"
         super().do_GET()
 
     def log_message(self, format: str, *args) -> None:
@@ -783,8 +785,8 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
         }
 
     for badge, headline, paused, worker_enabled in (
-        ("호출 중지", "유료 호출 일시중지 · 자동 진행 정지", True, True),
-        ("워커 비활성", "유료 워커 비활성 · 자동 진행 정지", False, False),
+        ("일시중지됨", "AI 실행 일시중지 · 일상 갱신 정지", True, True),
+        ("자동 처리 꺼짐", "자동 처리 꺼짐 · 일상 갱신 정지", False, False),
     ):
         page = browser.new_page(viewport={"width": 1280, "height": 800})
         page.set_default_timeout(5000)
@@ -838,14 +840,104 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
     assert not errors, errors
     page.close()
 
-    # Mobile overflow check on /admin and /admin/world with 200-char strings
-    for route_path in ("/admin", "/admin/world"):
+    # Mobile overflow check on /admin, /admin/world, and /admin/persona with 200-char strings
+    def make_persona_detail(long_text: bool = False):
+        filler = "z" * 200 if long_text else "조용한 사진관 산책"
+        return {
+            "id": "p1",
+            "version": 1,
+            "asOf": "2026-12-01",
+            "profile": {
+                "name": "はるか",
+                "handle": "@haruka",
+                "language": "ja",
+                "gender": "female",
+                "birthDate": "1999-01-12",
+                "age": 27,
+                "hometown": "도쿄",
+                "city": "도쿄",
+                "country": "일본",
+                "zone": "Asia/Tokyo",
+                "distanceKm": 1160,
+                "replyTempo": "half_day_to_day",
+                "scheduleProfile": "weekday_office",
+                "photoCadence": "frequent",
+                "paceLabel": "반나절~하루",
+                "traits": ["담백함"],
+                "interests": ["필름 사진"],
+                "dislikes": ["단체 스포츠"],
+                "quote": filler,
+                "aboutNative": filler,
+                "about": filler,
+                "hometownNote": filler,
+                "avatarPhotoId": "p1-avatar",
+                "visualBrief": "자연광",
+            },
+            "initialWorldState": {
+                "currentStatus": "산책 중",
+                "activeGoalNote": "필름 한 롤",
+                "anchors": {"meal": "카레", "commute": "자전거", "detail": "노을"},
+            },
+            "base": {
+                "upbringingAndHabit": filler,
+                "educationAndWork": filler,
+                "weekdayAndWeekendRoutine": filler,
+                "moneyContradiction": {"usual": "절약", "exception": "필름"},
+                "people": [{"id": "p0", "relationship": "동료 유이", "history": filler}],
+                "voice": {
+                    "register": "담백한 반말",
+                    "lengthRhythm": "짧은 문단",
+                    "humorEmoji": "이모지 적음",
+                    "avoids": ["과장"],
+                    "sampleLetters": {
+                        "ordinaryDay": filler,
+                        "afterLongSilence": filler,
+                        "disagreementOrBoundary": filler,
+                    },
+                },
+            },
+            "trusted": [{"key": "regret", "minToneStage": 2, "detail": filler}],
+            "boundaries": ["실명 비공개"],
+            "photoCatalog": [{"id": "ph1", "tags": ["walk"], "caption": filler}],
+        }
+
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page.set_default_timeout(5000)
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    rep_p = make_report(paused=False, worker_enabled=True)
+    detail_p = make_persona_detail(long_text=False)
+    page.route(
+        "**/api/**",
+        lambda route: (
+            route.fulfill(status=404)
+            if "/api/avatars/" in route.request.url
+            else route.fulfill(
+                json={
+                    "session": {"id": 1, "admin": True},
+                    "admin/world-status": rep_p,
+                    "admin/personas/p1": detail_p,
+                }.get(route.request.url.split("/api/")[-1], [])
+            )
+        ),
+    )
+    page.goto(base.rstrip("/") + "/admin/persona?id=p1", wait_until="networkidle")
+    main_box = page.locator("main").bounding_box()
+    assert main_box and main_box["width"] >= 900, f"/admin/persona too narrow: {main_box}"
+    page.locator("[data-photo-fallback='initial']").first.wait_for(state="visible")
+    for text in ("배경과 일상", "말투와 경계선", "친밀도별 공개 속내", "대표 예시 편지 3통", "일상 사진 목록"):
+        page.get_by_text(text, exact=False).first.wait_for()
+    assert not errors, errors
+    page.close()
+
+    for route_path in ("/admin", "/admin/world", "/admin/persona?id=p1"):
         for width, scale in ((360, 100), (320, 150)):
             page = browser.new_page(viewport={"width": width, "height": 640})
             page.set_default_timeout(5000)
             mobile_errors: list[str] = []
             page.on("pageerror", lambda err: mobile_errors.append(str(err)))
             rep_long = make_report(paused=True, worker_enabled=False, long_text=True)
+            detail_long = make_persona_detail(long_text=True)
             page.route(
                 "**/api/**",
                 lambda route: route.fulfill(
@@ -853,6 +945,7 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
                         "session": {"id": 1, "admin": True},
                         "admin/world-status": rep_long,
                         "admin/llm-calls": [],
+                        "admin/personas/p1": detail_long,
                     }.get(route.request.url.split("/api/")[-1], [])
                 ),
             )

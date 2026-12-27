@@ -74,7 +74,7 @@ async function runMutation(fn: () => Promise<{ error?: string }>): Promise<void>
 		<h2 class="text-base font-bold text-ink-1">운영 설정</h2>
 		{#if onOpenWorld}
 			<Button variant="ghost" size="text" class="text-accent hover:underline" onclick={onOpenWorld}>
-				월드 제어 열기
+				일상 관리 열기
 			</Button>
 		{/if}
 	</div>
@@ -129,9 +129,9 @@ async function runMutation(fn: () => Promise<{ error?: string }>): Promise<void>
 				);
 			}}
 		>
-			<h3 class="text-caption font-bold text-ink-2">예산 · 호출 제어</h3>
+			<h3 class="text-caption font-bold text-ink-2">예산 · 실행 제어</h3>
 			<div class="grid gap-1">
-				<Label for={limitId} class="font-semibold">월 한도 (USD)</Label>
+				<Label for={limitId} class="font-semibold">월 예산 한도 (USD)</Label>
 				<Input
 					id={limitId}
 					class="min-h-10 bg-tile text-sm"
@@ -144,12 +144,12 @@ async function runMutation(fn: () => Promise<{ error?: string }>): Promise<void>
 				/>
 			</div>
 			<div class="grid gap-1">
-				<Label for={modelId} class="font-semibold">서버에 설정한 모델 ID</Label>
+				<Label for={modelId} class="font-semibold">사용 중인 AI 모델 이름</Label>
 				<Input id={modelId} class="min-h-10 bg-tile text-sm" required={!paused} bind:value={model} />
 			</div>
 			<Label for={pauseId} class="min-h-10 cursor-pointer gap-2 text-sm font-semibold">
 				<Checkbox id={pauseId} bind:checked={paused} />
-				<span>유료 호출 중지</span>
+				<span>AI 실행 일시중지</span>
 			</Label>
 			<Button type="submit" class="min-h-11 w-full rounded-tile text-sm">예산 설정 저장</Button>
 		</form>
