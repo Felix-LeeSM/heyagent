@@ -17,6 +17,7 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/budget"
 	billing "github.com/Felix-LeeSM/heyagent/internal/budget/store"
 	"github.com/Felix-LeeSM/heyagent/internal/genai/gemini"
+	"github.com/Felix-LeeSM/heyagent/personas"
 
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
 	"github.com/jackc/pgx/v5"
@@ -244,4 +245,69 @@ func TestPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 
+}
+
+func TestWorldPromptRecentEpisodesAndSize(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	sheets, err := personas.All()
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2027, 1, 15, 1, 0, 0, 0, time.UTC)
+	if err := SeedWorld(ctx, p, at, sheets); err != nil {
+		t.Fatal(err)
+	}
+	var ids Population
+	for i, s := range sheets {
+		ids[i] = s.PersonaID
+	}
+	if err := ids.Sync(ctx, p, at, true); err != nil {
+		t.Fatal(err)
+	}
+	w := Worker{Pool: p, Clock: func() time.Time { return at }, Roster: sheets}
+	for i, s := range sheets {
+		r, err := w.prepare(ctx, i, "manual", at)
+		if err != nil {
+			t.Fatalf("prepare(%s) failed: %v", s.PersonaID, err)
+		}
+		if len(r.prompt) > 4000 {
+			t.Fatalf("prepare(%s) exceeded 4000 bytes: %d", s.PersonaID, len(r.prompt))
+		}
+	}
+	targetIdx := -1
+	for i, s := range sheets {
+		if s.PersonaID == "haruka" {
+			targetIdx = i
+			break
+		}
+	}
+	if targetIdx < 0 {
+		t.Fatal("haruka missing from roster")
+	}
+	for seq := 1; seq <= 5; seq++ {
+		if _, err := p.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary)
+			VALUES('haruka',$1,$2,'routine_variation',$3)`, seq, fmt.Sprintf("2027-01-%02d", seq), fmt.Sprintf("합성 에피소드 %d", seq)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := w.prepare(ctx, targetIdx, "manual", at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(r.prompt, "합성 에피소드 1") {
+		t.Fatal("expected only the 4 most recent episodes in prompt")
+	}
+	prevPos := -1
+	for seq := 2; seq <= 5; seq++ {
+		marker := fmt.Sprintf("최근 에피소드 2027-01-%02d: 합성 에피소드 %d", seq, seq)
+		pos := strings.Index(r.prompt, marker)
+		if pos < 0 {
+			t.Fatalf("missing marker %q in prompt", marker)
+		}
+		if pos <= prevPos {
+			t.Fatalf("expected chronological order for %q", marker)
+		}
+		prevPos = pos
+	}
 }
