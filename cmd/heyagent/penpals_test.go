@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -14,6 +15,9 @@ import (
 
 func TestPenpals(t *testing.T) {
 	t.Setenv("HEYAGENT_PAID_FLEX", "")
+	t.Setenv("HEYAGENT_LOCAL_AUTH", "")
+	t.Setenv("HEYAGENT_LOCAL_QWEN_MODEL", "")
+	t.Setenv("HEYAGENT_LOCAL_QWEN_URL", "")
 	t.Setenv("HEYAGENT_OCI_NAMESPACE", "")
 	t.Setenv("HEYAGENT_CATALOG_JSON", "")
 	p := dbtest.Open(t)
@@ -35,4 +39,50 @@ func TestPenpals(t *testing.T) {
 	if err := p.QueryRow(ctx, "SELECT count(*)=16 AND NOT EXISTS(SELECT FROM ai_budget_ledger) FROM persona_world_state").Scan(&ok); err != nil || !ok {
 		t.Fatal(err)
 	}
+}
+
+func TestPenpalsLocalQwenGuard(t *testing.T) {
+	p := dbtest.Open(t)
+	accounts := store.Store{Pool: p}
+	t.Setenv("HEYAGENT_OCI_NAMESPACE", "")
+	t.Setenv("HEYAGENT_CATALOG_JSON", "")
+
+	t.Run("requires-local-auth", func(t *testing.T) {
+		t.Setenv("HEYAGENT_PAID_FLEX", "")
+		t.Setenv("HEYAGENT_LOCAL_AUTH", "")
+		t.Setenv("HEYAGENT_LOCAL_QWEN_MODEL", "qwen35-9b")
+		t.Setenv("HEYAGENT_LOCAL_QWEN_URL", "")
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		if err := penpals(ctx, http.NewServeMux(), accounts); !errors.Is(err, errSettings) {
+			t.Fatalf("expected errSettings, got %v", err)
+		}
+	})
+
+	t.Run("rejects-with-paid-flex", func(t *testing.T) {
+		t.Setenv("HEYAGENT_PAID_FLEX", "1")
+		t.Setenv("HEYAGENT_LOCAL_AUTH", "1")
+		t.Setenv("HEYAGENT_LOCAL_QWEN_MODEL", "qwen35-9b")
+		t.Setenv("HEYAGENT_LOCAL_QWEN_URL", "")
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		if err := penpals(ctx, http.NewServeMux(), accounts); !errors.Is(err, errSettings) {
+			t.Fatalf("expected errSettings, got %v", err)
+		}
+	})
+
+	t.Run("enables-with-local-auth-and-loopback-url", func(t *testing.T) {
+		t.Setenv("HEYAGENT_PAID_FLEX", "")
+		t.Setenv("HEYAGENT_LOCAL_AUTH", "1")
+		t.Setenv("HEYAGENT_LOCAL_QWEN_MODEL", "qwen35-9b")
+		t.Setenv("HEYAGENT_LOCAL_QWEN_URL", "http://127.0.0.1:18125/v1")
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		if !localQwenEnabled() {
+			t.Fatal("expected localQwenEnabled to be true")
+		}
+		if err := penpals(ctx, http.NewServeMux(), accounts); err != nil {
+			t.Fatalf("expected local qwen startup to succeed, got %v", err)
+		}
+	})
 }

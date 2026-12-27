@@ -16,14 +16,15 @@ import (
 
 	"github.com/Felix-LeeSM/heyagent/internal/budget"
 	"github.com/Felix-LeeSM/heyagent/internal/budget/store"
+	"github.com/Felix-LeeSM/heyagent/internal/genai"
 	"github.com/Felix-LeeSM/heyagent/internal/letters"
 	"github.com/Felix-LeeSM/heyagent/internal/world"
 )
 
 var (
-	ErrResponse  = errors.New("invalid model response")
-	ErrConfig    = errors.New("model unavailable")
-	ErrTemporary = errors.New("transient model failure")
+	ErrResponse  = genai.ErrResponse
+	ErrConfig    = genai.ErrConfig
+	ErrTemporary = genai.ErrTemporary
 	keyValue     = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
 	modelID      = regexp.MustCompile(`^gemini-[a-z0-9.-]+$`)
 )
@@ -50,11 +51,7 @@ func New(l store.Ledger, paidKey string) Client {
 	}
 }
 
-type Request struct {
-	Call   store.Call
-	Text   string
-	Images [][]byte
-}
+type Request = genai.Request
 
 func (c Client) request(ctx context.Context, r Request) (*http.Request, error) {
 	limit, output := 12000, 2048

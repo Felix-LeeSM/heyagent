@@ -87,7 +87,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	for _, s := range sheets {
 		languages[s.PersonaID] = s.Profile.PrimaryLanguage
 	}
-	api.RegisterAudit(mux, sheets, os.Getenv("HEYAGENT_PAID_FLEX") == "1")
+	api.RegisterAudit(mux, sheets, os.Getenv("HEYAGENT_PAID_FLEX") == "1" || localQwenEnabled())
 	api.RegisterAlerts(mux)
 	api.RegisterNotes(mux, languages)
 	httpapi.Media{API: api, Avatars: avatars, Get: worker.Get}.Register(mux)
@@ -105,8 +105,18 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		}
 	}(worker)
 	if os.Getenv("HEYAGENT_PAID_FLEX") != "1" {
+		started, err := startLocalQwen(ctx, mux, api, billing.Ledger{Pool: accounts.Pool}, worker)
+		if err != nil {
+			return err
+		}
+		if started {
+			return nil
+		}
 		httpapi.Controls{API: api, Ledger: billing.Ledger{Pool: accounts.Pool}, Worker: worker}.Register(mux)
 		return nil
+	}
+	if os.Getenv("HEYAGENT_LOCAL_QWEN_MODEL") != "" || os.Getenv("HEYAGENT_LOCAL_QWEN_URL") != "" {
+		return errSettings
 	}
 	model, key := os.Getenv("HEYAGENT_MODEL"), os.Getenv("GEMINI_API_KEY")
 	var rates budget.Rates

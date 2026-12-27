@@ -22,8 +22,8 @@ L3  cmd/heyagent                          (composition root: env, clock, signals
        │
 L2  internal/httpapi                      (HTTP routes, cookies, CSRF Origin, JSON codec, safe status mapping)
        │
-L1  internal/db, internal/*/store,        (Postgres SQL/transactions, advisory locks, Flex Gemini, OCI S3)
-    internal/genai/gemini,
+L1  internal/db, internal/*/store,        (Postgres SQL/transactions, advisory locks, genai adapters, OCI S3)
+    internal/genai, internal/genai/gemini,
     internal/photos/objectstore
        │
 L0  internal/{auth,budget,letters,world,  (pure domain types, validation, transitions, error codes, formulas)
@@ -110,10 +110,16 @@ literal references private tables (`users`, `user_profiles`, `user_favourites`,
 
 ## Gemini Flex Client Rules <a id="gemini-client"></a>
 
+- `internal/genai/genai.go#Client` defines the minimal one-method
+  `GenerateWith` contract shared by `internal/genai/gemini` and the
+  development-only `internal/genai/localqwen` adapter (excluded from
+  `-tags release` builds via `cmd/heyagent/local_qwen_release.go`).
 - `internal/genai/gemini/client.go#Client` reuses a stored `*http.Client`
   (falling back to a default client with a 15-minute timeout and disabled
   redirects when nil) rather than allocating per request.
-- Every call reserves budget via `Ledger.ReserveWith` before sending.
+- Every call reserves budget via `Ledger.ReserveWith` before sending (or
+  `Ledger.ReserveLocalWith` with `tier = 'local'` and `reserved_micros = 0` for
+  local development Qwen calls).
 - On failure after reservation where token usage is unknown (timeout, 429, 5xx,
   invalid JSON), `Ledger.Settle` records `status = 'failed'`,
   `settled_micros = NULL` (satisfying the `005_budget.sql` check constraint while

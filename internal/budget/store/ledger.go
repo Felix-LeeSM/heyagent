@@ -97,6 +97,49 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 	return id, nil
 }
 
+func (l Ledger) ReserveLocalWith(ctx context.Context, c Call, claim func(pgx.Tx) error) (string, error) {
+	var id string
+	err := pgx.BeginFunc(ctx, l.Pool, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, "SELECT singleton FROM app_settings FOR UPDATE"); err != nil {
+			return err
+		}
+		if c.Model == "" {
+			return budget.ErrLimit
+		}
+		if claim != nil {
+			if err := claim(tx); err != nil {
+				return err
+			}
+		}
+		purpose := "reply"
+		var thread, user any = c.Thread, c.User
+		if c.World {
+			if c.Thread != 0 || c.User != 0 {
+				return budget.ErrLimit
+			}
+			purpose = "world_tick"
+			thread, user = nil, nil
+		} else {
+			var previous int
+			if err := tx.QueryRow(ctx, "SELECT coalesce(max(attempt_no),0) FROM ai_budget_ledger WHERE purpose='reply' AND ref_id=$1", c.Ref).Scan(&previous); err != nil {
+				return err
+			}
+			if previous > 0 {
+				c.Attempt = previous + 1
+				c.Reason = "user_letter_reply_retry"
+			}
+		}
+		return tx.QueryRow(ctx, `INSERT INTO ai_budget_ledger
+ (purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros,trigger_meta)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'local',0,jsonb_build_object('photo_count',$9::int,'catchup',$10::boolean)) RETURNING call_id::text`,
+			purpose, c.Reason, c.Persona, user, thread, c.Ref, c.Attempt, c.Model, c.Photos, c.Catchup).Scan(&id)
+	})
+	if err != nil {
+		return "", err
+	}
+	return id, nil
+}
+
 func (l Ledger) ReleaseUnsent(ctx context.Context, id string) error {
 	return l.finish(ctx, id, true, nil, "")
 }
@@ -110,8 +153,8 @@ func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budge
 			return err
 		}
 		var reserved int64
-		var model string
-		err := tx.QueryRow(ctx, "SELECT reserved_micros,model FROM ai_budget_ledger WHERE call_id=$1 AND status='reserved' FOR UPDATE", id).Scan(&reserved, &model)
+		var model, tier string
+		err := tx.QueryRow(ctx, "SELECT reserved_micros,model,tier FROM ai_budget_ledger WHERE call_id=$1 AND status='reserved' FOR UPDATE", id).Scan(&reserved, &model, &tier)
 		if err != nil {
 			return err
 		}
@@ -119,28 +162,45 @@ func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budge
 		var cost any = reserved
 		var input, output, thinking any
 		var code any
-		switch {
-		case unsent:
-			state = "released"
-			cost = nil
-		case usage != nil:
-			if errorCode != "" {
-				code = errorCode
-			}
-			actual, e := l.Rates[model].Cost(*usage)
-			if e == nil {
-				cost = actual
+		if tier == "local" {
+			if usage != nil {
 				input, output, thinking = usage.Input, usage.Output, usage.Thinking
-				if actual > reserved {
-					if _, err = tx.Exec(ctx, "UPDATE app_settings SET ai_calls_paused=true"); err != nil {
-						return err
+			}
+			switch {
+			case unsent:
+				state = "released"
+				cost = nil
+			case errorCode != "":
+				state = "failed"
+				cost = nil
+				code = errorCode
+			default:
+				cost = int64(0)
+			}
+		} else {
+			switch {
+			case unsent:
+				state = "released"
+				cost = nil
+			case usage != nil:
+				if errorCode != "" {
+					code = errorCode
+				}
+				actual, e := l.Rates[model].Cost(*usage)
+				if e == nil {
+					cost = actual
+					input, output, thinking = usage.Input, usage.Output, usage.Thinking
+					if actual > reserved {
+						if _, err = tx.Exec(ctx, "UPDATE app_settings SET ai_calls_paused=true"); err != nil {
+							return err
+						}
 					}
 				}
+			case errorCode != "":
+				state = "failed"
+				cost = nil
+				code = errorCode
 			}
-		case errorCode != "":
-			state = "failed"
-			cost = nil
-			code = errorCode
 		}
 		_, err = tx.Exec(ctx, `UPDATE ai_budget_ledger SET status=$2,settled_micros=$3,input_tokens=$4,output_tokens=$5,thinking_tokens=$6,error_code=$7,
  finished_at=clock_timestamp(),latency_ms=GREATEST(0,extract(epoch FROM clock_timestamp()-started_at)*1000)::bigint WHERE call_id=$1`, id, state, cost, input, output, thinking, code)

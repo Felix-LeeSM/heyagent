@@ -7,7 +7,7 @@ import (
 	"time"
 
 	billing "github.com/Felix-LeeSM/heyagent/internal/budget/store"
-	"github.com/Felix-LeeSM/heyagent/internal/genai/gemini"
+	"github.com/Felix-LeeSM/heyagent/internal/genai"
 	"github.com/Felix-LeeSM/heyagent/internal/letters"
 	"github.com/Felix-LeeSM/heyagent/internal/world"
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
@@ -97,13 +97,13 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 	if err != nil {
 		return err
 	}
-	req := gemini.Request{Text: b.Text, Call: billing.Call{Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: w.World.Model, Attempt: j.Attempt + 1, Photos: len(b.Keys), Reason: "user_letter_reply"}}
+	req := genai.Request{Text: b.Text, Call: billing.Call{Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: w.World.Model, Attempt: j.Attempt + 1, Photos: len(b.Keys), Reason: "user_letter_reply"}}
 	if j.Attempt > 0 {
 		req.Call.Reason = "user_letter_reply_retry"
 	}
 	for _, key := range b.Keys {
 		if w.Get == nil {
-			return gemini.ErrConfig
+			return genai.ErrConfig
 		}
 		image, e := w.Get(ctx, key)
 		if e != nil {
