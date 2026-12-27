@@ -76,7 +76,7 @@ func New(l store.Ledger, endpoint, model string) (Client, error) {
 func (c Client) request(ctx context.Context, r genai.Request) (*http.Request, error) {
 	limit, output, temperature := 12000, 2048, 0.2
 	if r.Call.World {
-		limit, output, temperature = 4000, 800, 0.7
+		limit, output, temperature = 4000, 800, 0.6
 	}
 	if c.model == "" || r.Call.Model != c.model || len(r.Images) > 0 || r.Call.Photos > 0 {
 		return nil, genai.ErrConfig

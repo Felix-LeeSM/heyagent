@@ -59,8 +59,8 @@ INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,no
 			_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":"{\"ok\":true}"}}],"usage":{"prompt_tokens":42,"completion_tokens":8}}`))
 			return
 		}
-		if body.MaxTokens != 800 || body.Temperature != 0.7 {
-			t.Errorf("expected world max_tokens 800 and temperature 0.7, got %d %v", body.MaxTokens, body.Temperature)
+		if body.MaxTokens != 800 || body.Temperature != 0.6 {
+			t.Errorf("expected world max_tokens 800 and temperature 0.6, got %d %v", body.MaxTokens, body.Temperature)
 		}
 		_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":"{\"status\":\"fine\"}"}}]}`))
 	}))
