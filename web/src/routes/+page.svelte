@@ -69,7 +69,11 @@ onMount(() => {
 					mail.tab = '우편함';
 					void mail.load();
 				}}
-				onNavigate={(view) => {
+				onNavigate={(view, personaId) => {
+					if (view === 'persona') {
+						location.assign(`/admin/persona${personaId ? `?id=${encodeURIComponent(personaId)}` : ''}`);
+						return;
+					}
 					mail.tab = view === 'world' ? '펜팔들의 하루' : '운영 현황';
 				}}
 				onLogout={() => void mail.logout()}
@@ -80,7 +84,11 @@ onMount(() => {
 					mail.tab = '우편함';
 					void mail.load();
 				}}
-				onNavigate={(view) => {
+				onNavigate={(view, personaId) => {
+					if (view === 'persona') {
+						location.assign(`/admin/persona${personaId ? `?id=${encodeURIComponent(personaId)}` : ''}`);
+						return;
+					}
 					mail.tab = view === 'world' ? '펜팔들의 하루' : '운영 현황';
 				}}
 				onLogout={() => void mail.logout()}

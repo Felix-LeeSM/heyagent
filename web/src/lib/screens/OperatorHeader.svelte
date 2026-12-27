@@ -1,14 +1,22 @@
 <script lang="ts">
-import { ArrowLeft, Globe2, LayoutDashboard, LogOut, RefreshCw, ShieldCheck } from '@lucide/svelte';
+import {
+	ArrowLeft,
+	Globe2,
+	LayoutDashboard,
+	LogOut,
+	RefreshCw,
+	ShieldCheck,
+	UserRound
+} from '@lucide/svelte';
 import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 
 interface Props {
-	active: 'dashboard' | 'world';
+	active: 'dashboard' | 'world' | 'persona';
 	title: string;
 	busy?: boolean;
 	onBack: () => void;
-	onNavigate: (view: 'dashboard' | 'world') => void;
+	onNavigate: (view: 'dashboard' | 'world' | 'persona', personaId?: string) => void;
 	onReload?: () => void;
 	onLogout: () => void;
 }
@@ -52,6 +60,16 @@ let { active, title, busy = false, onBack, onNavigate, onReload, onLogout }: Pro
 			>
 				<Globe2 size={15} strokeWidth={2} aria-hidden="true" />
 				<span>펜팔들의 하루</span>
+			</Button>
+			<Button
+				variant={active === 'persona' ? 'default' : 'outline'}
+				size="sm"
+				aria-current={active === 'persona' ? 'page' : undefined}
+				class="min-h-10 rounded-tile"
+				onclick={() => onNavigate('persona')}
+			>
+				<UserRound size={15} strokeWidth={2} aria-hidden="true" />
+				<span>페르소나 설정</span>
 			</Button>
 			{#if onReload}
 				<Button variant="outline" size="sm" disabled={busy} class="min-h-10 rounded-tile text-ink-2" onclick={onReload}>

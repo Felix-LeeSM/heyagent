@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
 	type AdminCall,
+	callPurposeLabel,
+	callReasonLabel,
+	callStatusLabel,
 	callsInMonth,
 	computeDailyCounts,
 	cyclePercent,
 	densityMeta,
+	eventKindLabel,
 	filterAuditCalls,
 	formatUsd,
+	jobStatusLabel,
 	projectBudgetGauge,
+	schedulerLabel,
 	summarizeCalls
 } from './operator.ts';
 
@@ -109,5 +115,16 @@ describe('domain/operator', () => {
 		};
 		expect(cyclePercent(basePerson, Date.parse('2026-12-02T12:00:00Z'))).toBe(50);
 		expect(cyclePercent(basePerson, Date.parse('2026-12-10T12:00:00Z'))).toBe(100);
+	});
+
+	it('maps internal operator enums to plain Korean labels', () => {
+		expect(schedulerLabel('active')).toBe('정상 가동');
+		expect(jobStatusLabel('failed_hold')).toBe('오류 보류');
+		expect(jobStatusLabel('budget_hold')).toBe('예산 보류');
+		expect(callPurposeLabel('world_tick')).toBe('일상 갱신');
+		expect(callReasonLabel('user_letter_reply')).toBe('편지 답장');
+		expect(callReasonLabel('world_tick_regular')).toBe('정기 일상 갱신');
+		expect(callStatusLabel('settled')).toBe('정산 완료');
+		expect(eventKindLabel('watched')).toBe('감상 완료');
 	});
 });

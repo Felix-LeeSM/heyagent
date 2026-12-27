@@ -24,17 +24,17 @@ describe('describeWorldRuntime', () => {
 		{
 			name: 'active scheduler but worker disabled',
 			patch: { workerEnabled: false },
-			want: { autoTickRunning: false, tone: 'err', badge: '워커 비활성', idleDaysLeft: 12 }
+			want: { autoTickRunning: false, tone: 'err', badge: '자동 처리 꺼짐', idleDaysLeft: 12 }
 		},
 		{
 			name: 'active scheduler but paused in settings',
 			patch: { paused: true },
-			want: { autoTickRunning: false, tone: 'warn', badge: '호출 중지', idleDaysLeft: 12 }
+			want: { autoTickRunning: false, tone: 'warn', badge: '일시중지됨', idleDaysLeft: 12 }
 		},
 		{
 			name: 'worker disabled takes precedence over paused',
 			patch: { workerEnabled: false, paused: true },
-			want: { autoTickRunning: false, tone: 'err', badge: '워커 비활성', idleDaysLeft: 12 }
+			want: { autoTickRunning: false, tone: 'err', badge: '자동 처리 꺼짐', idleDaysLeft: 12 }
 		},
 		{
 			name: 'budget reached with held amount',

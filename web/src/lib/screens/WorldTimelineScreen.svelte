@@ -9,6 +9,7 @@ import {
 	Play,
 	ShieldCheck,
 	Sparkles,
+	UserRound,
 	Zap
 } from '@lucide/svelte';
 import { onMount } from 'svelte';
@@ -19,10 +20,12 @@ import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
 import {
 	cyclePercent,
 	densityMeta,
+	eventKindLabel,
 	formatDateTime,
 	personaLabel,
 	personaLanguage,
 	runtimeToneToBadge,
+	schedulerLabel,
 	slotBadgeTone,
 	stageOf
 } from '#lib/domain/operator.ts';
@@ -33,7 +36,7 @@ import { toast } from '#lib/ui/toast.svelte.ts';
 
 interface Props {
 	onBack: () => void;
-	onNavigate: (view: 'dashboard' | 'world') => void;
+	onNavigate: (view: 'dashboard' | 'world' | 'persona', personaId?: string) => void;
 	onLogout: () => void;
 }
 
@@ -53,7 +56,7 @@ const bannerToneClasses = {
 } as const;
 
 onMount(() => {
-	void ctrl.reload('월드 관측 데이터를 불러오지 못했어요.');
+	void ctrl.reload('펜팔 일상 현황을 불러오지 못했어요.');
 	const timer = setInterval(() => {
 		ctrl.elapsed += 1000;
 	}, 1000);
@@ -68,7 +71,7 @@ onMount(() => {
 		busy={ctrl.busy}
 		{onBack}
 		{onNavigate}
-		onReload={() => void ctrl.reload('월드 관측 데이터를 불러오지 못했어요.')}
+		onReload={() => void ctrl.reload('펜팔 일상 현황을 불러오지 못했어요.')}
 		{onLogout}
 	/>
 
@@ -91,7 +94,7 @@ onMount(() => {
 								{runtime.badge}
 							</Badge>
 							<span class="text-micro font-semibold opacity-90 tnum">
-								DB scheduler: {report.scheduler}
+								자동 일정: {schedulerLabel(report.scheduler)}
 							</span>
 						</div>
 						<h2 class="text-lg font-bold text-ink-1">{runtime.headline}</h2>
@@ -120,7 +123,7 @@ onMount(() => {
 					<div class="flex flex-wrap items-center justify-between gap-2 rounded-tile bg-card/80 px-3 py-2 text-caption text-ink-2">
 						<span class="inline-flex items-center gap-1.5 font-semibold text-ink-1">
 							<Clock3 size={14} class="text-accent" aria-hidden="true" />
-							<span>다음 예정 틱</span>
+							<span>다음 일상 갱신</span>
 						</span>
 						<span class="font-bold text-ink-1 tnum">
 							{!runtime.autoTickRunning
@@ -138,20 +141,20 @@ onMount(() => {
 					<div class="grid gap-0.5">
 						<h2 class="flex items-center gap-2 text-base font-bold text-ink-1">
 							<CalendarDays size={18} class="text-accent" aria-hidden="true" />
-							<span>16인 × 7일 타임라인 · 사건 밀도</span>
+							<span>16명 × 7일 일상 일정표 · 분위기 분포</span>
 						</h2>
-						<p class="text-micro text-ink-3">예정은 UTC 기준, 완료는 현지 날짜 기준이에요.</p>
+						<p class="text-micro text-ink-3">예정 시각은 UTC 기준, 완료 기록은 각 펜팔의 현지 날짜 기준이에요.</p>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
 						<div class="w-32">
-							<NativeSelect aria-label="월드 언어" class="min-h-10 bg-tile text-caption font-semibold" bind:value={ctrl.worldLanguage}>
+							<NativeSelect aria-label="언어 필터" class="min-h-10 bg-tile text-caption font-semibold" bind:value={ctrl.worldLanguage}>
 								<option value="">언어 전체</option>
 								<option value="ja">일본어</option>
 								<option value="en">영어</option>
 							</NativeSelect>
 						</div>
 						<div class="w-32">
-							<NativeSelect aria-label="월드 상태" class="min-h-10 bg-tile text-caption font-semibold" bind:value={ctrl.worldPhase}>
+							<NativeSelect aria-label="상태 필터" class="min-h-10 bg-tile text-caption font-semibold" bind:value={ctrl.worldPhase}>
 								<option value="">상태 전체</option>
 								{#each ['정지', '실행 중', '재시도', '오류', '대기', '예정'] as option (option)}
 									<option value={option}>{option}</option>
@@ -336,7 +339,16 @@ onMount(() => {
 										onclick={() => void ctrl.triggerManualTick(person.id)}
 									>
 										<Zap size={14} aria-hidden="true" />
-										<span>1회 실행</span>
+										<span>지금 하루 갱신</span>
+									</Button>
+									<Button
+										variant="outline"
+										size="sm"
+										class="min-h-10 rounded-tile border-card/40 bg-card/15 text-on-accent hover:bg-card/25"
+										onclick={() => onNavigate('persona', person.id)}
+									>
+										<UserRound size={14} aria-hidden="true" />
+										<span>페르소나 상세</span>
 									</Button>
 								</div>
 							</div>
@@ -363,7 +375,7 @@ onMount(() => {
 								<div class="mt-1 flex flex-wrap items-center gap-2 border-t border-hairline pt-3 text-micro text-ink-3 tnum">
 									<Badge tone="neutral" class="px-2.5 py-1 text-micro font-semibold">관람 예정 {person.pending}건</Badge>
 									<Badge tone="neutral" class="px-2.5 py-1 text-micro font-semibold">완료 {person.completed}건</Badge>
-									<span>다음 틱: {person.catchup && !person.retry ? '공백 요약 대기' : formatDateTime(person.retry || person.next)}</span>
+									<span>다음 갱신: {person.catchup && !person.retry ? '휴면 복귀 요약 대기' : formatDateTime(person.retry || person.next)}</span>
 								</div>
 							</div>
 						</article>
@@ -397,20 +409,20 @@ onMount(() => {
 						<Card variant="bordered" class="rounded-panel p-5 sm:px-7">
 							<h3 class="mb-3 flex items-center gap-2 text-base font-bold text-ink-1">
 								<Sparkles size={18} class="text-accent" aria-hidden="true" />
-								<span>공개 카탈로그 사건</span>
+								<span>추천받은 작품·행사</span>
 							</h3>
 							<div class="grid gap-2">
 								{#each person.events ?? [] as ev, idx (`${ev.workId}-${ev.kind}-${idx}`)}
 									<div class="flex flex-wrap items-center justify-between gap-2 rounded-tile bg-tile px-3 py-2 text-caption">
 										<span class="font-bold text-ink-1 [overflow-wrap:anywhere]">{ev.workId}</span>
 										<span class="flex items-center gap-1.5 text-micro text-ink-3 tnum">
-											<Badge tone="outline" class="text-micro">{ev.kind}</Badge>
+											<Badge tone="outline" class="text-micro">{eventKindLabel(ev.kind)}</Badge>
 											<span>{ev.date}</span>
 										</span>
 									</div>
 								{:else}
 									<p class="rounded-tile bg-tile px-3 py-4 text-center text-caption text-ink-3">
-										기록된 공개 카탈로그 사건이 없어요.
+										아직 기록된 작품·행사가 없어요.
 									</p>
 								{/each}
 							</div>
@@ -419,15 +431,15 @@ onMount(() => {
 						<p class="flex items-start gap-2 rounded-panel border border-hairline bg-tile p-4 text-caption leading-relaxed text-ink-2">
 							<ShieldCheck size={16} class="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
 							<span>
-								이 화면은 공용 세계선 상태(오늘의 일상 단서, 공용 에피소드, 공개 카탈로그 사건)만 표시해요.
-								개인 편지 본문, 표현 노트, 관계 기억, 사용자 첨부 사진, 추천인 신원은 표시하지 않아요.
+								이 화면은 모든 사용자에게 공통으로 보이는 펜팔의 일상 기록(일상 단서, 에피소드, 추천받은 작품·행사)만 표시해요.
+								개인 편지 본문, 표현 노트, 관계 기억, 사용자 첨부 사진, 추천인 정보는 표시하지 않아요.
 							</span>
 						</p>
 					</section>
 				</div>
 			{/if}
 		{:else if !ctrl.error}
-			<p class="py-16 text-center text-caption text-ink-3">월드 상태를 불러오는 중…</p>
+			<p class="py-16 text-center text-caption text-ink-3">펜팔 일상을 불러오는 중…</p>
 		{/if}
 	</main>
 </div>

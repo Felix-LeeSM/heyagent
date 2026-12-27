@@ -30,9 +30,9 @@ export function describeWorldRuntime(input: WorldRuntimeInput): WorldRuntimeStat
 		return {
 			autoTickRunning: false,
 			tone: 'err',
-			badge: '워커 비활성',
-			headline: '유료 워커 비활성 · 자동 진행 정지',
-			detail: `DB 스케줄러 상태는 "${input.scheduler}"이지만 서버 유료 호출 워커가 꺼져 있어 월드 틱과 자동 답장이 실행되지 않아요.`,
+			badge: '자동 처리 꺼짐',
+			headline: '자동 처리 꺼짐 · 일상 갱신 정지',
+			detail: '서버에서 자동 AI 처리가 꺼져 있어 정기 일상 갱신과 자동 답장이 실행되지 않아요.',
 			idleDaysLeft
 		};
 	}
@@ -41,9 +41,9 @@ export function describeWorldRuntime(input: WorldRuntimeInput): WorldRuntimeStat
 		return {
 			autoTickRunning: false,
 			tone: 'warn',
-			badge: '호출 중지',
-			headline: '유료 호출 일시중지 · 자동 진행 정지',
-			detail: `DB 스케줄러 상태는 "${input.scheduler}"이지만 운영 설정에서 유료 호출이 중지되어 자동 진행과 수동 1회 실행이 멈춰 있어요.`,
+			badge: '일시중지됨',
+			headline: 'AI 실행 일시중지 · 일상 갱신 정지',
+			detail: '운영 설정에서 실행이 중지되어 정기 일상 갱신과 수동 갱신이 잠시 멈춰 있어요.',
 			idleDaysLeft
 		};
 	}
@@ -53,9 +53,9 @@ export function describeWorldRuntime(input: WorldRuntimeInput): WorldRuntimeStat
 			autoTickRunning: false,
 			tone: 'warn',
 			badge: '예산 보류',
-			headline: '월 예산 한도 도달 · 예약 보류',
+			headline: '월 예산 한도 도달 · 새 실행 보류',
 			detail:
-				'이번 달 예산 한도에 도달해 새 월드 틱과 답장 호출을 보류하고 있어요. 한도 조정 또는 월초 리셋 후 자동 재개돼요.',
+				'이번 달 예산 한도에 도달해 새 일상 갱신과 답장 작성을 보류하고 있어요. 한도 조정 또는 월초 초기화 후 다시 이어져요.',
 			idleDaysLeft
 		};
 	}
@@ -66,7 +66,7 @@ export function describeWorldRuntime(input: WorldRuntimeInput): WorldRuntimeStat
 			tone: 'info',
 			badge: '첫 로그인 대기',
 			headline: '첫 로그인 대기 중',
-			detail: '첫 사용자가 로그인하기 전까지 공용 월드 스케줄러를 대기 상태로 유지해요.',
+			detail: '첫 사용자가 로그인하기 전까지 자동 일상 갱신을 대기 상태로 유지해요.',
 			idleDaysLeft
 		};
 	}
@@ -78,7 +78,7 @@ export function describeWorldRuntime(input: WorldRuntimeInput): WorldRuntimeStat
 			badge: '휴면 정지',
 			headline: '14일 무접속 휴면 정지',
 			detail:
-				'서비스 전체에서 14일간 인증된 활동이 없어 월드 틱이 자동 일시정지됐어요. 재접속 시 순차적으로 복귀해요.',
+				'서비스 전체에서 14일간 활동이 없어 일상 갱신이 자동으로 멈췄어요. 다시 접속하면 순서대로 재개돼요.',
 			idleDaysLeft: 0
 		};
 	}
@@ -88,8 +88,8 @@ export function describeWorldRuntime(input: WorldRuntimeInput): WorldRuntimeStat
 			autoTickRunning: true,
 			tone: 'ok',
 			badge: '자동 진행 중',
-			headline: '월드 자동 진행 중',
-			detail: '16인 캐릭터가 84시간 주기 위상 분산 일정에 맞춰 공용 일상을 갱신하고 있어요.',
+			headline: '일상 자동 갱신 중',
+			detail: '16명 펜팔이 84시간 간격으로 돌아가며 각자의 일상을 새로 쓰고 있어요.',
 			idleDaysLeft
 		};
 	}
@@ -98,8 +98,8 @@ export function describeWorldRuntime(input: WorldRuntimeInput): WorldRuntimeStat
 		autoTickRunning: false,
 		tone: 'info',
 		badge: '상태 확인 필요',
-		headline: `일정 대기 (${input.scheduler || '미지정'})`,
-		detail: '스케줄러 상태를 확인해 주세요.',
+		headline: `일정 상태 확인 필요 (${input.scheduler || '미지정'})`,
+		detail: '자동 일정 상태를 확인해 주세요.',
 		idleDaysLeft
 	};
 }

@@ -7,7 +7,7 @@ import type {
 	ProfileData,
 	ThreadDetail
 } from '#lib/domain/mail.ts';
-import type { AdminCall, AdminReport } from '#lib/domain/operator.ts';
+import type { AdminCall, AdminPersonaDetail, AdminReport } from '#lib/domain/operator.ts';
 import { type HttpTransport, httpRequest } from './http.ts';
 
 export type AdminSettingsInput = {
@@ -75,6 +75,8 @@ export function createApiClient(request: HttpTransport = httpRequest) {
 		},
 		admin: {
 			getWorldStatus: () => request<AdminReport>('admin/world-status'),
+			getPersonaDetail: (personaId: string) =>
+				request<AdminPersonaDetail>(`admin/personas/${encodeURIComponent(personaId)}`),
 			listLlmCalls: () => request<AdminCall[]>('admin/llm-calls'),
 			issueInvite: () => request<{ code: string }>('admin/invites', 'POST'),
 			issueRecoveryCode: (user: string) =>

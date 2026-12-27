@@ -109,6 +109,205 @@ export type BudgetGauge = {
 	heldPct: number;
 };
 
+export type AdminPersonaDetail = {
+	id: string;
+	version: number;
+	asOf: string;
+	profile: {
+		name: string;
+		handle: string;
+		language: string;
+		gender: string;
+		birthDate: string;
+		age: number;
+		hometown: string;
+		city: string;
+		country: string;
+		zone: string;
+		distanceKm: number;
+		replyTempo: string;
+		scheduleProfile: string;
+		photoCadence: string;
+		paceLabel: string;
+		traits: string[];
+		interests: string[];
+		dislikes: string[];
+		quote: string;
+		aboutNative?: string;
+		about: string;
+		hometownNoteNative?: string;
+		hometownNote: string;
+		avatarPhotoId: string;
+		visualBrief: string;
+	};
+	initialWorldState: {
+		currentStatus: string;
+		activeGoalNote: string;
+		anchors: WorldAnchors;
+	};
+	base: {
+		upbringingAndHabit: string;
+		educationAndWork: string;
+		weekdayAndWeekendRoutine: string;
+		moneyContradiction: { usual: string; exception: string };
+		people: { id: string; relationship: string; history: string }[];
+		voice: {
+			register: string;
+			lengthRhythm: string;
+			humorEmoji: string;
+			avoids: string[];
+			sampleLetters: {
+				ordinaryDay: string;
+				afterLongSilence: string;
+				disagreementOrBoundary: string;
+			};
+		};
+	};
+	trusted: { key: string; minToneStage: number; detail: string }[];
+	boundaries: string[];
+	photoCatalog: { id: string; tags: string[]; caption: string }[];
+};
+
+export function schedulerLabel(scheduler: string): string {
+	switch (scheduler) {
+		case 'active':
+			return '정상 가동';
+		case 'awaiting_first_login':
+			return '첫 로그인 대기';
+		case 'paused_idle':
+			return '휴면 정지';
+		default:
+			return scheduler || '미지정';
+	}
+}
+
+export function jobStatusLabel(status: string): string {
+	switch (status) {
+		case 'queued':
+			return '대기';
+		case 'generating':
+			return '작성 중';
+		case 'scheduled':
+			return '배달 대기';
+		case 'failed_hold':
+			return '오류 보류';
+		case 'budget_hold':
+			return '예산 보류';
+		case 'abandoned':
+			return '포기됨';
+		case 'delivered':
+			return '배달 완료';
+		default:
+			return status || '확인 필요';
+	}
+}
+
+export function callPurposeLabel(purpose: string): string {
+	if (purpose === 'reply') {
+		return '답장 작성';
+	}
+	if (purpose === 'world_tick') {
+		return '일상 갱신';
+	}
+	return purpose || '기타';
+}
+
+export function callReasonLabel(reason: string): string {
+	switch (reason) {
+		case 'user_letter_reply':
+			return '편지 답장';
+		case 'user_letter_reply_retry':
+			return '편지 답장 재시도';
+		case 'world_tick_regular':
+			return '정기 일상 갱신';
+		case 'world_tick_catchup':
+			return '휴면 복귀 요약';
+		case 'world_tick_manual':
+			return '수동 일상 갱신';
+		default:
+			return reason || '기타';
+	}
+}
+
+export function callStatusLabel(status: string): string {
+	switch (status) {
+		case 'reserved':
+			return '진행·예약';
+		case 'settled':
+			return '정산 완료';
+		case 'failed':
+			return '실패';
+		default:
+			return status || '확인 필요';
+	}
+}
+
+export function eventKindLabel(kind: string): string {
+	switch (kind) {
+		case 'recommended':
+			return '추천받음';
+		case 'watched':
+			return '감상 완료';
+		case 'scheduled':
+			return '감상 예정';
+		default:
+			return kind || '기록';
+	}
+}
+
+export function replyTempoLabel(tempo: string): string {
+	switch (tempo) {
+		case 'hours_to_day':
+			return '몇 시간~하루';
+		case 'half_day_to_day':
+			return '반나절~하루';
+		case 'day_to_few_days':
+			return '하루~며칠';
+		case 'weekend_batch':
+			return '주말 몰아쓰기';
+		default:
+			return tempo || '미지정';
+	}
+}
+
+export function scheduleProfileLabel(profile: string): string {
+	switch (profile) {
+		case 'weekday_office':
+			return '평일 주간 근무';
+		case 'evening_shift':
+			return '저녁·야간 근무';
+		case 'flexible_remote':
+			return '유연·재택 근무';
+		case 'weekend_retail':
+			return '주말 매장 근무';
+		default:
+			return profile || '미지정';
+	}
+}
+
+export function photoCadenceLabel(cadence: string): string {
+	switch (cadence) {
+		case 'rare':
+			return '드물게';
+		case 'occasional':
+			return '가끔';
+		case 'frequent':
+			return '자주';
+		default:
+			return cadence || '미지정';
+	}
+}
+
+export function personaGenderLabel(gender: string): string {
+	if (gender === 'female') {
+		return '여성';
+	}
+	if (gender === 'male') {
+		return '남성';
+	}
+	return gender || '미지정';
+}
+
 export function stageOf(p: WorldPerson, at: number): string {
 	if (p.status === 'paused') {
 		return '정지';

@@ -50,7 +50,14 @@ onMount(() => {
 		{/if}
 		<AdminDashboardScreen
 			onBack={() => location.assign('/')}
-			onNavigate={(view) => location.assign(view === 'world' ? '/admin/world' : '/admin')}
+			onNavigate={(view, personaId) =>
+				location.assign(
+					view === 'world'
+						? '/admin/world'
+						: view === 'persona'
+							? `/admin/persona${personaId ? `?id=${encodeURIComponent(personaId)}` : ''}`
+							: '/admin'
+				)}
 			onLogout={() => void logout()}
 		/>
 	{:else}

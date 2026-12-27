@@ -6,9 +6,14 @@ import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
 import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
 import {
+	callPurposeLabel,
+	callReasonLabel,
+	callStatusLabel,
 	formatDateTime,
 	formatUsd,
+	jobStatusLabel,
 	runtimeToneToBadge,
+	schedulerLabel,
 	stageOf,
 	summarizeCalls
 } from '#lib/domain/operator.ts';
@@ -19,7 +24,7 @@ import { toast } from '#lib/ui/toast.svelte.ts';
 
 interface Props {
 	onBack: () => void;
-	onNavigate: (view: 'dashboard' | 'world') => void;
+	onNavigate: (view: 'dashboard' | 'world' | 'persona', personaId?: string) => void;
 	onLogout: () => void;
 }
 
@@ -76,7 +81,7 @@ onMount(() => {
 							{runtime.badge}
 						</Badge>
 						<span class="text-micro font-semibold opacity-90 tnum">
-							DB scheduler: {data.scheduler} · D-{runtime.idleDaysLeft}
+							자동 일정: {schedulerLabel(data.scheduler)} · 휴면까지 D-{runtime.idleDaysLeft}
 						</span>
 					</div>
 					<h2 class="text-lg font-bold text-ink-1">{runtime.headline}</h2>
@@ -122,38 +127,38 @@ onMount(() => {
 							</span>
 							<span class="inline-flex items-center gap-1.5">
 								<span class="size-2 rounded-full bg-pending" aria-hidden="true"></span>
-								<span>예약·미확정 {formatUsd(ctrl.gauge.held)}</span>
+								<span>예약 금액 {formatUsd(ctrl.gauge.held)}</span>
 							</span>
 							<span class="font-bold text-ink-2">
-								{data.paused ? '호출 중지' : data.workerEnabled ? '호출 허용' : '워커 꺼짐'}
+								{data.paused ? 'AI 일시중지' : data.workerEnabled ? 'AI 자동 실행 중' : '자동 처리 꺼짐'}
 							</span>
 						</div>
 					</Card>
 
 					<section class="grid grid-cols-2 gap-3 sm:grid-cols-4">
 						<Card variant="bordered" class="gap-1 rounded-panel p-3.5">
-							<p class="text-micro font-bold text-ink-3">월 호출 수</p>
+							<p class="text-micro font-bold text-ink-3">이번 달 실행</p>
 							<p class="text-lg font-bold text-ink-1 tnum">{ctrl.monthCalls.length.toLocaleString('en-US')}회</p>
 						</Card>
 						<Card variant="bordered" class="gap-1 rounded-panel p-3.5">
-							<p class="text-micro font-bold text-ink-3">예약·미확정</p>
+							<p class="text-micro font-bold text-ink-3">예약 금액</p>
 							<p class="text-lg font-bold text-ink-1 tnum">{formatUsd(ctrl.gauge.held, 4)}</p>
 						</Card>
 						<Card variant="bordered" class="gap-1 rounded-panel p-3.5">
-							<p class="text-micro font-bold text-ink-3">활성 월드</p>
+							<p class="text-micro font-bold text-ink-3">운영 중인 펜팔</p>
 							<p class="text-lg font-bold text-ink-1 tnum">
 								{ctrl.activePersonas}<span class="text-sm font-medium text-ink-3"> / {data.people.length}</span>
 							</p>
 						</Card>
 						<Card variant="bordered" class="gap-1 rounded-panel p-3.5">
-							<p class="text-micro font-bold text-ink-3">답장 작업 큐</p>
+							<p class="text-micro font-bold text-ink-3">답장 대기 목록</p>
 							<p class="text-lg font-bold text-ink-1 tnum">{data.queue.length}건</p>
 						</Card>
 					</section>
 
 					<Card variant="bordered" class="gap-3 rounded-panel p-4 sm:p-5">
 						<div class="flex items-center justify-between gap-2">
-							<h2 class="text-base font-bold text-ink-1">최근 7일 호출 수</h2>
+							<h2 class="text-base font-bold text-ink-1">최근 7일 실행 횟수</h2>
 							<span class="text-micro text-ink-3 tnum">최대 {maxDaily}건</span>
 						</div>
 						<div class="grid h-36 grid-cols-7 items-end gap-2 pt-2">
@@ -179,7 +184,7 @@ onMount(() => {
 							<h2 class="text-base font-bold text-ink-1">목적 · 사용자별 비용</h2>
 							{#each ['reply', 'world_tick'] as purpose (purpose)}
 								<div class="grid gap-0.5 rounded-tile bg-tile p-3 text-caption">
-									<strong class="text-ink-1">{purpose === 'reply' ? '답장 생성' : '공용 월드 틱'}</strong>
+									<strong class="text-ink-1">{callPurposeLabel(purpose)}</strong>
 									<span class="text-ink-2 tnum">{summarizeCalls(ctrl.monthCalls.filter((c) => c.purpose === purpose))}</span>
 								</div>
 							{/each}
@@ -195,14 +200,14 @@ onMount(() => {
 
 						<Card variant="bordered" class="gap-2.5 rounded-panel p-4">
 							<div class="flex items-center justify-between gap-2">
-								<h2 class="text-base font-bold text-ink-1">답장 작업 큐</h2>
+								<h2 class="text-base font-bold text-ink-1">답장 대기 목록</h2>
 								<span class="text-micro font-bold text-ink-3 tnum">{data.queue.length}건</span>
 							</div>
 							{#each data.queue as job (job.id)}
 								<div class="grid gap-1 rounded-tile bg-tile p-3 text-caption">
 									<div class="flex flex-wrap items-center justify-between gap-1">
 										<strong class="text-ink-1">#{job.id} · {job.persona} · 사용자 #{job.user}</strong>
-										<Badge tone="outline" class="text-micro">{job.status}</Badge>
+										<Badge tone="outline" class="text-micro">{jobStatusLabel(job.status)}</Badge>
 									</div>
 									<p class="text-micro text-ink-2 tnum">
 										시도 {job.attempt}회 · {job.error || '오류 없음'} · 배달 {formatDateTime(job.due)}
@@ -210,7 +215,7 @@ onMount(() => {
 								</div>
 							{:else}
 								<p class="rounded-tile bg-tile px-3 py-6 text-center text-caption text-ink-3">
-									대기 중인 답장 작업이 없어요.
+									대기 중인 답장이 없어요.
 								</p>
 							{/each}
 						</Card>
@@ -218,7 +223,7 @@ onMount(() => {
 
 					<Card variant="bordered" class="gap-3 rounded-panel p-4 sm:p-5">
 						<div class="flex flex-wrap items-center justify-between gap-2">
-							<h2 class="text-base font-bold text-ink-1">호출 감사 · {ctrl.filteredCalls.length}건</h2>
+							<h2 class="text-base font-bold text-ink-1">AI 사용 기록 · {ctrl.filteredCalls.length}건</h2>
 							<span class="text-micro text-ink-3">본문·사진·기억 원문 미포함</span>
 						</div>
 
@@ -238,13 +243,13 @@ onMount(() => {
 							<NativeSelect aria-label="사유" class="min-h-10 bg-tile text-caption font-semibold" bind:value={ctrl.filters.reason}>
 								<option value="">사유 전체</option>
 								{#each [...new Set(ctrl.calls.map((c) => c.reason))] as v (v)}
-									<option value={v}>{v}</option>
+									<option value={v}>{callReasonLabel(v)}</option>
 								{/each}
 							</NativeSelect>
 							<NativeSelect aria-label="상태" class="min-h-10 bg-tile text-caption font-semibold" bind:value={ctrl.filters.status}>
 								<option value="">상태 전체</option>
 								{#each [...new Set(ctrl.calls.map((c) => c.status))] as v (v)}
-									<option value={v}>{v}</option>
+									<option value={v}>{callStatusLabel(v)}</option>
 								{/each}
 							</NativeSelect>
 						</div>
@@ -254,24 +259,24 @@ onMount(() => {
 								<div class="grid gap-1 rounded-tile bg-tile px-3 py-2.5 text-caption">
 									<div class="flex flex-wrap items-center justify-between gap-2">
 										<div class="flex min-w-0 flex-wrap items-center gap-1.5">
-											<strong class="text-ink-1">{c.reason}</strong>
+											<strong class="text-ink-1">{callReasonLabel(c.reason)}</strong>
 											<Badge tone="outline" class="text-micro">{c.persona}</Badge>
-											<Badge tone="outline" class="text-micro">{c.status}</Badge>
+											<Badge tone="outline" class="text-micro">{callStatusLabel(c.status)}</Badge>
 										</div>
 										<span class="font-bold text-ink-1 tnum">{formatUsd(c.cost ?? 0)}</span>
 									</div>
 									<p class="text-micro text-ink-2 [overflow-wrap:anywhere] tnum">
-										{formatDateTime(c.time)} · {c.user ? [c.name, c.handle ? `@${c.handle}` : '', `#${c.user}`].filter(Boolean).join(' ') : '공용 · 유저 무관'}
+										{formatDateTime(c.time)} · {c.user ? [c.name, c.handle ? `@${c.handle}` : '', `#${c.user}`].filter(Boolean).join(' ') : '공용 · 특정 사용자 없음'}
 										· {c.model} · {c.error || '—'} · 작업 {c.ref} · 시도 {c.attempt}
 									</p>
 									<p class="text-micro text-ink-3 tnum">
 										{c.catchup ? '공백 요약 · ' : ''}편지 {c.letters}통 · 사진 {c.photos ?? 0}장
-										· 입력 {c.input ?? 0} · 출력 {c.output ?? 0} · 사고 {c.thinking ?? 0} · {c.latency ?? 0}ms
+										· 입력 {c.input ?? 0} · 출력 {c.output ?? 0} · 추론 {c.thinking ?? 0} · {c.latency ?? 0}ms
 									</p>
 								</div>
 							{:else}
 								<p class="rounded-tile bg-tile px-3 py-6 text-center text-caption text-ink-3">
-									조건에 맞는 호출 기록이 없어요.
+									조건에 맞는 실행 기록이 없어요.
 								</p>
 							{/each}
 						</div>
@@ -294,13 +299,13 @@ onMount(() => {
 
 					<Card variant="bordered" class="gap-2.5 rounded-panel p-4">
 						<div class="flex items-center justify-between gap-2">
-							<h2 class="text-base font-bold text-ink-1">월드 상태 요약</h2>
+							<h2 class="text-base font-bold text-ink-1">펜팔 일상 요약</h2>
 							<Button variant="ghost" size="text" class="text-accent hover:underline" onclick={() => onNavigate('world')}>
 								전체 보기
 							</Button>
 						</div>
 						<p class="text-caption text-ink-2">
-							16인 캐릭터 타임라인·일상 장면·에피소드는 전용 화면에서 확인하고 제어할 수 있어요.
+							16명 펜팔의 일정표·일상 장면·에피소드와 상세 설정을 전용 화면에서 확인할 수 있어요.
 						</p>
 						<div class="flex flex-wrap gap-1.5">
 							{#each ['정지', '실행 중', '재시도', '오류', '대기', '예정'] as label (label)}
