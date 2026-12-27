@@ -276,9 +276,11 @@ func TestWorldPromptRecentEpisodesAndSize(t *testing.T) {
 		}
 	}
 	targetIdx := -1
+	var haruka persona.Sheet
 	for i, s := range sheets {
 		if s.PersonaID == "haruka" {
 			targetIdx = i
+			haruka = s
 			break
 		}
 	}
@@ -294,6 +296,14 @@ func TestWorldPromptRecentEpisodesAndSize(t *testing.T) {
 	r, err := w.prepare(ctx, targetIdx, "manual", at)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(r.prompt, "금요일") {
+		t.Fatal("expected Korean weekday 금요일 in prompt")
+	}
+	for _, forbidden := range []string{"밀도", "routine_variation", "goal_progress_or_hiccup", "social_or_local_happening", haruka.Profile.ShortQuote.Text, haruka.Base.Voice.SampleLetters.OrdinaryDay.Text} {
+		if forbidden != "" && strings.Contains(r.prompt, forbidden) {
+			t.Fatalf("unexpected token/sample %q in world prompt", forbidden)
+		}
 	}
 	if strings.Contains(r.prompt, "합성 에피소드 1") {
 		t.Fatal("expected only the 4 most recent episodes in prompt")
@@ -316,6 +326,11 @@ func TestWorldPromptRecentEpisodesAndSize(t *testing.T) {
 	if _, err := p.Exec(ctx, "DELETE FROM persona_episodes WHERE persona_id='haruka'"); err != nil {
 		t.Fatal(err)
 	}
+	longGoal := strings.Repeat("목", 50)
+	longAnchor := strings.Repeat("가", 45)
+	if _, err := p.Exec(ctx, `UPDATE persona_world_state SET active_goal_note=$1, daily_anchors=jsonb_build_object('meal_note',$2::text,'commute_note',$2::text,'small_detail',$2::text) WHERE persona_id='haruka'`, longGoal, longAnchor); err != nil {
+		t.Fatal(err)
+	}
 	for seq := 1; seq <= 4; seq++ {
 		summary := fmt.Sprintf("긴%d-%s", seq, strings.Repeat("가", 170))
 		if _, err := p.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary)
@@ -336,7 +351,8 @@ func TestWorldPromptRecentEpisodesAndSize(t *testing.T) {
 	if strings.Contains(r.prompt, "긴1-") {
 		t.Fatal("expected oldest episode 긴1- to be dropped under 4000B cap")
 	}
-	if pos3, pos4 := strings.Index(r.prompt, "긴3-"), strings.Index(r.prompt, "긴4-"); pos3 >= 0 && pos3 >= pos4 {
+	pos3, pos4 := strings.Index(r.prompt, "긴3-"), strings.Index(r.prompt, "긴4-")
+	if pos3 >= 0 && pos3 >= pos4 {
 		t.Fatalf("expected chronological order between 긴3- (%d) and 긴4- (%d)", pos3, pos4)
 	}
 }

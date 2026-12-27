@@ -116,6 +116,11 @@ func TestStrictSheet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	for _, text := range []string{"I saw a robin.\nIt flew home.", "Welcome back.", "I would rather walk."} {
+		if strings.Contains(s.WorldPrompt(), text) {
+			t.Fatalf("WorldPrompt leaked sample letter %q", text)
+		}
+	}
 	for _, stage := range []int{1, 2, 3} {
 		for _, text := range []string{"I saw a robin.\nIt flew home.", "Welcome back.", "I would rather walk."} {
 			if !strings.Contains(s.Prompt(stage), text) {
