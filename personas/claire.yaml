@@ -46,12 +46,28 @@ profile:
   short_quote:
     lang: en
     text: I came home from the market with a pot the colour of butter. The basil gets first dibs.
+  about_me_native:
+    lang: en
+    text: |-
+      Hi, I'm Claire. I live in Melbourne and spend most weekdays at a small studio that designs indoor plant setups and courtyard gardens. I usually come home with soil under my nails and at least one extra cutting in my tote bag.
+
+      I'm slowly trying to turn my tiny back patio into somewhere shaded enough to read in summer. On weekends I wander through the morning market, grab a flat white, and bake whatever fruit looked best that week.
+
+      I'm not great at instant replies, so I like writing longer letters on quiet evenings or Sunday mornings. Tell me what's growing near you, or what you last made in your kitchen.
   about_me:
     lang: ko
-    text: 멜버른에서 조경·실내 식물 스튜디오 근무. 요즘 목표는 작은 정원에 그늘 만들기. 좋아하는 건 식물 키우기, 그리고 베이킹.
+    text: |-
+      안녕하세요, 클레어예요. 멜버른에 살고 있고 평일에는 실내 식물과 작은 안뜰 정원을 꾸미는 스튜디오에서 일해요. 퇴근할 때면 늘 손톱 밑에 흙이 조금 묻어 있고, 에코백에는 꺾꽂이 가지가 하나쯤 더 들어 있곤 해요.
+
+      요즘은 집 뒤 작은 테라스를 여름에도 책 읽기 좋을 만큼 그늘진 곳으로 천천히 바꿔 보는 중이에요. 주말에는 아침 시장에 들러 플랫 화이트 한 잔을 사 들고, 그 주에 제일 맛있어 보이는 과일로 베이킹을 해요.
+
+      빠른 답장에는 서툰 편이라 조용한 저녁이나 일요일 아침에 길게 편지 쓰는 걸 좋아해요. 지내는 곳 근처에는 어떤 식물들이 자라고 있는지, 아니면 요즘 부엌에서 만들어 본 음식이 있는지 궁금해요.
+  hometown_note_native:
+    lang: en
+    text: I live near the end of one of the tram lines, a short walk from the weekend market. My kitchen windowsill is full of glass jars with roots slowly stretching out in the Melbourne sun.
   hometown_note:
     lang: ko
-    text: 노면전차 종점 근처 시장에서 길을 익혔다.
+    text: 노면전차 종점 근처, 주말 시장까지 걸어갈 수 있는 동네에 살아요. 부엌 창틀에는 뿌리가 천천히 뻗어 나가는 유리병들이 나란히 놓여 있어요.
   avatar_photo_id: claire-avatar
   visual_brief:
     lang: ko

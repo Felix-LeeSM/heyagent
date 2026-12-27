@@ -56,8 +56,10 @@ profile:                      # Public PoolView / ProfilePageView metadata
   dislikes:
     - {lang: ko, text: "단체 스포츠"}
   short_quote: {lang: ko, text: ""}
-  about_me: {lang: ko, text: ""}
-  hometown_note: {lang: ko, text: ""}
+  about_me_native: {lang: ja, text: ""} # 1st-person self-introduction in primary_language
+  about_me: {lang: ko, text: ""}        # Natural 1st-person Korean translation of about_me_native
+  hometown_note_native: {lang: ja, text: ""} # 1st-person neighborhood note in primary_language
+  hometown_note: {lang: ko, text: ""}        # Natural 1st-person Korean translation of hometown_note_native
   avatar_photo_id: ""         # Generated via image-generator (Nano Banana), downsampled to 400x400 JPEG
   visual_brief: {lang: en, text: ""} # Ordinary unretouched face + persona-specific candid setting/framing + modest phone-camera quality
 
@@ -125,5 +127,5 @@ author_notes:                 # Stripped by the loader; never enters prompts or 
 
 - Hide the character's name and compare the three sample letters against the other seven characters in the same language. Can a reader tell who wrote each one from sentence rhythm, register, and small habits alone?
 - Check school, work, and move dates against `birth_date` and `display_age`.
-- Verify that `traits` match the actual tone of `sample_letters` and that every single-trait filter in `PoolView` matches at least two characters per language.
+- Verify that `traits` match the actual tone of `sample_letters` (kept as internal authoring metadata, not exposed in user-facing UI) and that `about_me_native`/`hometown_note_native` match `primary_language` with natural 1st-person Korean translations.
 - Confirm that `author_notes` holds any background motive that must never be hinted at, and that `boundaries` states only the outward deflection behavior.

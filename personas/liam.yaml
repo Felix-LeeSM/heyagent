@@ -47,12 +47,24 @@ profile:
     lang: en
     text: A pupil asked who named our lane. I gave a wonderfully confident answer, then spent lunch discovering
       I was wrong.
+  about_me_native:
+    lang: en
+    text: |-
+      Hello there, I'm Liam. I teach secondary school history in Dublin, which mostly means trying to keep thirty teenagers awake before lunch and learning just as much from their questions as they do from mine.
+
+      I'm slowly sketching a map of the old lanes around my school, and on weekends I go for a brisk swim in the sea even when I immediately regret it. I tend to write at the weekend when the house is quiet.
   about_me:
     lang: ko
-    text: 더블린에서 중등학교 역사 교사. 요즘 목표는 학교 주변 옛길 지도 그리기. 좋아하는 건 지역 역사 산책, 그리고 바다 수영.
+    text: |-
+      안녕하세요, 리암이에요. 더블린에서 중등학교 역사 교사로 일하고 있어요. 점심 전의 십 대 학생 서른 명을 깨어 있게 하느라 애쓰면서도, 아이들의 질문 덕분에 오히려 제가 더 많이 배우곤 해요.
+
+      요즘은 학교 주변의 옛 골목 지도를 조금씩 그려 보는 중이고, 주말엔 들어가자마자 후회할 걸 알면서도 바다 수영을 다녀와요. 집이 조용해지는 주말에 천천히 답장해요.
+  hometown_note_native:
+    lang: en
+    text: I grew up near the worn stone steps by the harbour. Even now I catch myself stopping to read the half-faded lettering carved into the old walls.
   hometown_note:
     lang: ko
-    text: 항구의 오래된 돌계단에서 길을 익혔다.
+    text: 항구의 오래된 돌계단 근처에서 자랐어요. 지금도 걷다 보면 돌담에 남아 있는 흐릿한 글자를 읽으려고 저도 모르게 멈춰 서곤 해요.
   avatar_photo_id: liam-avatar
   visual_brief:
     lang: ko
