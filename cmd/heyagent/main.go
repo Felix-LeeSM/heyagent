@@ -72,6 +72,7 @@ func main() {
 	defer stop()
 
 	mux := routes()
+	var handler http.Handler = mux
 	if url := os.Getenv("HEYAGENT_DATABASE_URL"); url != "" {
 		connect, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		pool, err := db.Open(connect, url)
@@ -93,12 +94,17 @@ func main() {
 			slog.Error("authentication unavailable")
 			os.Exit(1)
 		}
+		handler, err = wrapLocalNoAuth(ctx, accounts, mux)
+		if err != nil {
+			slog.Error("authentication unavailable")
+			os.Exit(1)
+		}
 	} else if len(os.Args) > 1 && os.Args[1] == "bootstrap" {
 		os.Exit(1)
 	}
 	srv := &http.Server{
 		Addr:              addr,
-		Handler:           site.Protect(mux),
+		Handler:           site.Protect(handler),
 		ReadTimeout:       30 * time.Second,
 		ReadHeaderTimeout: 10 * time.Second,
 	}
