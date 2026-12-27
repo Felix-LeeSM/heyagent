@@ -41,3 +41,12 @@ while IFS= read -r ref; do
       ;;
   esac
 done < <(docker images --format '{{.Repository}}:{{.Tag}}' haradwaith/heyagent)
+
+keep_alpine=$(docker image inspect --format '{{.Id}}' "$certs" 2>/dev/null || true)
+if [[ -n "$keep_alpine" ]]; then
+  while IFS= read -r id; do
+    if [[ -n "$id" && "$id" != "$keep_alpine" ]]; then
+      docker image rm "$id" >/dev/null 2>&1 || true
+    fi
+  done < <(docker images --no-trunc --format '{{.ID}}' alpine)
+fi
