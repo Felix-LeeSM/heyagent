@@ -74,9 +74,9 @@ func New(l store.Ledger, endpoint, model string) (Client, error) {
 }
 
 func (c Client) request(ctx context.Context, r genai.Request) (*http.Request, error) {
-	limit, output := 12000, 2048
+	limit, output, temperature := 12000, 2048, 0.2
 	if r.Call.World {
-		limit, output = 4000, 800
+		limit, output, temperature = 4000, 800, 0.7
 	}
 	if c.model == "" || r.Call.Model != c.model || len(r.Images) > 0 || r.Call.Photos > 0 {
 		return nil, genai.ErrConfig
@@ -88,7 +88,7 @@ func (c Client) request(ctx context.Context, r genai.Request) (*http.Request, er
 		"model":           c.model,
 		"messages":        []any{map[string]string{"role": "user", "content": r.Text}},
 		"stream":          false,
-		"temperature":     0.2,
+		"temperature":     temperature,
 		"max_tokens":      output,
 		"response_format": map[string]string{"type": "json_object"},
 	})

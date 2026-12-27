@@ -90,8 +90,33 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		for _, photo := range s.PhotoCatalog {
 			r.tags = append(r.tags, photo.EpisodeTags...)
 		}
-		base := fmt.Sprintf("모든 문장은 한국어로 작성. JSON current_status(25자 이내), active_goal_note(80자 이내), episode_summary(180자 이내), daily_anchors 객체(meal_note, commute_note, small_detail), photo_tag(%v 중 하나 또는 null). 추천인을 추측하지 말 것. 현지 날짜 %s %s. 공백 요약 %t. 밀도 %s. 이전 상태 %s %s %s.\n%s", r.tags, r.date, now.In(loc).Weekday(), t.Catchup, r.density, status, goal, anchors, s.WorldPrompt())
+		rows, err := tx.Query(ctx, "SELECT occurred_on::text, summary FROM persona_episodes WHERE persona_id=$1 ORDER BY seq DESC LIMIT 4", r.id)
+		if err != nil {
+			return err
+		}
+		type recentEpisode struct{ date, summary string }
+		recent, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (recentEpisode, error) {
+			var e recentEpisode
+			return e, row.Scan(&e.date, &e.summary)
+		})
+		if err != nil {
+			return err
+		}
+		base := fmt.Sprintf("모든 문장은 한국어로 작성. 모든 필드 비우지 말고 current_status는 25자 이내, active_goal_note 80자 이내, episode_summary 180자 이내 JSON 반환(current_status, active_goal_note, episode_summary, daily_anchors{meal_note, commute_note, small_detail}, photo_tag(%v 중 하나 또는 null)). 추천인을 추측하지 말 것. 거주지·직업·성격 핵심 설정은 유지하되, 이전 상태·daily_anchors·최근 에피소드 문구를 그대로 복사하지 말고 현지 날짜·계절·요일·밀도에 맞춰 식사·동선·작은 관찰과 사건을 새롭게 바꿀 것. 현지 날짜 %s %s. 공백 요약 %t. 밀도 %s. 이전 상태 %s %s %s.\n%s", r.tags, r.date, now.In(loc).Weekday(), t.Catchup, r.density, status, goal, anchors, s.WorldPrompt())
 		r.prompt = base
+		remaining := 4000 - len(r.prompt)
+		var kept []string
+		for _, e := range recent {
+			line := fmt.Sprintf("\n최근 에피소드 %s: %s", e.date, e.summary)
+			if len(line) > remaining {
+				break
+			}
+			remaining -= len(line)
+			kept = append(kept, line)
+		}
+		for j := len(kept) - 1; j >= 0; j-- {
+			r.prompt += kept[j]
+		}
 		for _, event := range events {
 			line := fmt.Sprintf("\n%v", event)
 			if len(r.prompt)+len(line) > 4000 {

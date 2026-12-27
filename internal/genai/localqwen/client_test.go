@@ -49,18 +49,18 @@ INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,no
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 			t.Errorf("decode body: %v", err)
 		}
-		if body.Model != "qwen35-9b" || body.Stream || body.Temperature != 0.2 || body.ResponseFormat.Type != "json_object" || len(body.Messages) != 1 || body.Messages[0].Role != "user" {
+		if body.Model != "qwen35-9b" || body.Stream || body.ResponseFormat.Type != "json_object" || len(body.Messages) != 1 || body.Messages[0].Role != "user" {
 			t.Errorf("unexpected payload: %+v", body)
 		}
 		if n == 1 {
-			if body.MaxTokens != 2048 {
-				t.Errorf("expected reply max_tokens 2048, got %d", body.MaxTokens)
+			if body.MaxTokens != 2048 || body.Temperature != 0.2 {
+				t.Errorf("expected reply max_tokens 2048 and temperature 0.2, got %d %v", body.MaxTokens, body.Temperature)
 			}
 			_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":"{\"ok\":true}"}}],"usage":{"prompt_tokens":42,"completion_tokens":8}}`))
 			return
 		}
-		if body.MaxTokens != 800 {
-			t.Errorf("expected world max_tokens 800, got %d", body.MaxTokens)
+		if body.MaxTokens != 800 || body.Temperature != 0.7 {
+			t.Errorf("expected world max_tokens 800 and temperature 0.7, got %d %v", body.MaxTokens, body.Temperature)
 		}
 		_, _ = w.Write([]byte(`{"choices":[{"finish_reason":"stop","message":{"content":"{\"status\":\"fine\"}"}}]}`))
 	}))
