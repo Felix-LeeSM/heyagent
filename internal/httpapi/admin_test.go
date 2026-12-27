@@ -186,7 +186,9 @@ profile:
   interests: [{lang: ko, text: 필름 사진}]
   dislikes: [{lang: ko, text: 단체 스포츠}]
   short_quote: {lang: ja, text: 帰りに一枚。}
+  about_me_native: {lang: ja, text: 東京で編集事務をしています。}
   about_me: {lang: ko, text: 소개글}
+  hometown_note_native: {lang: ja, text: 駅裏の写真館の前を通ります。}
   hometown_note: {lang: ko, text: 동네}
   avatar_photo_id: haruka-avatar
   visual_brief: {lang: ko, text: 자연광}
@@ -259,7 +261,7 @@ author_notes: [{lang: ko, text: AUTHOR_ONLY}]
 		}
 		if tc.want == http.StatusOK {
 			body := res.Body.String()
-			for _, want := range []string{`"id":"haruka"`, `"속내2"`, `"今日も歩いた。"`, `"실명 비공개"`, `"ph1"`} {
+			for _, want := range []string{`"id":"haruka"`, `"aboutNative":"東京で編集事務をしています。"`, `"hometownNoteNative":"駅裏の写真館の前を通ります。"`, `"속내2"`, `"今日も歩いた。"`, `"실명 비공개"`, `"ph1"`} {
 				if !strings.Contains(body, want) {
 					t.Fatalf("missing %s in %s", want, body)
 				}
