@@ -151,3 +151,65 @@ INSERT INTO reply_jobs(id,thread_id,status,scheduled_write_at,deliver_at) VALUES
 		t.Fatal(err)
 	}
 }
+
+func TestLocalReservations(t *testing.T) {
+	ctx := t.Context()
+	p := database(t)
+	if err := Migrate(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	execute(t, p, `INSERT INTO users(id) VALUES(1);
+INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a');
+INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now())`)
+	l := store.Ledger{Pool: p}
+	sentinel := errors.New("claim failed")
+	worldCall := store.Call{World: true, Model: "qwen35-9b", Ref: 1, Persona: "a", Attempt: 1, Reason: "world_tick_regular"}
+	if _, err := l.ReserveLocalWith(ctx, worldCall, func(pgx.Tx) error { return sentinel }); !errors.Is(err, sentinel) {
+		t.Fatalf("expected claim error, got %v", err)
+	}
+	var count int
+	if err := p.QueryRow(ctx, "SELECT count(*) FROM ai_budget_ledger").Scan(&count); err != nil || count != 0 {
+		t.Fatalf("expected 0 rows after claim failure, got %d (%v)", count, err)
+	}
+
+	idWithUsage, err := l.ReserveLocalWith(ctx, worldCall, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Settle(ctx, idWithUsage, &budget.Usage{Input: 100, Output: 25}, ""); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := p.QueryRow(ctx, `SELECT tier='local' AND status='settled' AND reserved_micros=0 AND settled_micros=0
+		AND input_tokens=100 AND output_tokens=25 AND thinking_tokens=0 AND error_code IS NULL
+		FROM ai_budget_ledger WHERE call_id=$1`, idWithUsage).Scan(&ok); err != nil || !ok {
+		t.Fatalf("unexpected local settled row with usage: %v %v", ok, err)
+	}
+
+	replyCall := store.Call{Model: "qwen35-9b", Ref: 1, Thread: 1, User: 1, Persona: "a", Reason: "user_letter_reply", Attempt: 1}
+	idNoUsage, err := l.ReserveLocalWith(ctx, replyCall, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Settle(ctx, idNoUsage, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.QueryRow(ctx, `SELECT tier='local' AND status='settled' AND reserved_micros=0 AND settled_micros=0
+		AND input_tokens IS NULL AND output_tokens IS NULL AND thinking_tokens IS NULL AND attempt_no=1
+		FROM ai_budget_ledger WHERE call_id=$1`, idNoUsage).Scan(&ok); err != nil || !ok {
+		t.Fatalf("unexpected local settled row without usage: %v %v", ok, err)
+	}
+
+	idFailed, err := l.ReserveLocalWith(ctx, replyCall, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Settle(ctx, idFailed, nil, string(budget.ErrCodeTimeout)); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.QueryRow(ctx, `SELECT tier='local' AND status='failed' AND reserved_micros=0 AND settled_micros IS NULL
+		AND error_code='E_TIMEOUT' AND trigger_reason='user_letter_reply_retry' AND attempt_no=2
+		FROM ai_budget_ledger WHERE call_id=$1`, idFailed).Scan(&ok); err != nil || !ok {
+		t.Fatalf("unexpected local failed row: %v %v", ok, err)
+	}
+}

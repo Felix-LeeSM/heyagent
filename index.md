@@ -21,7 +21,8 @@ okf_version: "0.3"
 * [Public World Guide](internal/world/store/AGENTS.md) - Seed and serialize public persona world state and catalog events without reading private user or letter tables.
 * [Database Test Guide](internal/db/dbtest/AGENTS.md) - Create a disposable migrated PostgreSQL schema per test using HEYAGENT_TEST_DSN.
 * [Gemini Guide](internal/genai/gemini/AGENTS.md) - Send bounded paid Gemini Flex requests only after a committed budget reservation and settle failures with canonical error codes.
-* [Model Integrations Guide](internal/genai/AGENTS.md) - Keep external AI model HTTP clients behind the paid Gemini Flex budget ledger.
+* [Local Qwen Guide](internal/genai/localqwen/AGENTS.md) - Loopback-only, !release-only OpenAI-compatible Qwen adapter serialized through the local budget ledger with no image support.
+* [Model Integrations Guide](internal/genai/AGENTS.md) - Keep external AI model HTTP clients behind the shared genai.Client contract and budget ledger.
 * [Budget Store Guide](internal/budget/store/AGENTS.md) - Serialize Gemini Flex ledger reservations, settlements, releases, and settings changes under the app_settings lock.
 * [Budget Guide](internal/budget/AGENTS.md) - Calculate maximum Flex reservations and select eligible waiting tasks.
 * [Account Store Guide](internal/auth/store/AGENTS.md) - Persist registration, login, passkey credentials, profiles, admin codes, and sessions in PostgreSQL.

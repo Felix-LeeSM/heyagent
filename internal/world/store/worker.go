@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/Felix-LeeSM/heyagent/internal/budget/store"
-	"github.com/Felix-LeeSM/heyagent/internal/genai/gemini"
+	"github.com/Felix-LeeSM/heyagent/internal/genai"
 	"github.com/Felix-LeeSM/heyagent/internal/persona"
 	"github.com/Felix-LeeSM/heyagent/internal/world"
 	"github.com/jackc/pgx/v5"
@@ -18,7 +18,7 @@ import (
 
 type Worker struct {
 	Pool   *pgxpool.Pool
-	Client gemini.Client
+	Client genai.Client
 	Model  string
 	Roster [16]persona.Sheet
 	Clock  func() time.Time
@@ -135,11 +135,11 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 	}
 	bounded, cancel := context.WithTimeout(ctx, 150*time.Second)
 	defer cancel()
-	data, err := w.Client.GenerateWith(bounded, gemini.Request{Text: r.prompt, Call: store.Call{World: true, Catchup: r.Catchup, Persona: r.id, Model: w.Model, Reason: r.reason, Ref: r.Generation, Attempt: r.Attempts + 1}}, claim)
+	data, err := w.Client.GenerateWith(bounded, genai.Request{Text: r.prompt, Call: store.Call{World: true, Catchup: r.Catchup, Persona: r.id, Model: w.Model, Reason: r.reason, Ref: r.Generation, Attempt: r.Attempts + 1}}, claim)
 	if !claimed {
 		return err
 	}
-	if err != nil && !errors.Is(err, gemini.ErrTemporary) && !errors.Is(err, gemini.ErrResponse) && !errors.Is(err, gemini.ErrConfig) {
+	if err != nil && !errors.Is(err, genai.ErrTemporary) && !errors.Is(err, genai.ErrResponse) && !errors.Is(err, genai.ErrConfig) {
 		return err
 	}
 	var out world.Scene
@@ -167,7 +167,7 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 		return saveErr
 	}
 	if code != "" {
-		return gemini.ErrResponse
+		return genai.ErrResponse
 	}
 	return nil
 }
