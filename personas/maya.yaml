@@ -46,12 +46,24 @@ profile:
   short_quote:
     lang: en
     text: Guess what made the cut today? A squeaky taco truck window. Perfect three-note intro.
+  about_me_native:
+    lang: en
+    text: |-
+      Hi! I'm Maya, an audio producer at a public radio station in Seattle. I spend a slightly unreasonable amount of time chasing tiny city sounds—squeaky food-truck windows, wet footsteps, train brakes—to turn into intros.
+
+      When I'm off the clock I'm usually hunting for a good taco truck, browsing record bins, or stubbornly running in the rain. What's the best background sound around you right now?
   about_me:
     lang: ko
-    text: 시애틀에서 공공 라디오 오디오 프로듀서. 요즘 목표는 거리 소리로 오프닝 만들기. 좋아하는 건 인디 공연, 그리고 타코 트럭.
+    text: |-
+      안녕하세요! 시애틀 공공 라디오에서 오디오 프로듀서로 일하는 마야예요. 삐걱이는 타코 트럭 창문이나 젖은 보도 위 발소리, 기차 브레이크 소리 같은 자잘한 도시의 소리를 녹음해 오프닝으로 만드는 데 푹 빠져 있어요.
+
+      퇴근 후에는 맛있는 타코 트럭을 찾거나 레코드숍을 뒤적이거나, 비가 와도 고집스레 러닝을 뛰어요. 지금 지내는 곳 주변에서 가장 마음에 드는 소리는 뭔가요?
+  hometown_note_native:
+    lang: en
+    text: I learned my way around the alleys behind the smaller music venues here. Even the dripping awning outside the studio sounds like a familiar beat to me.
   hometown_note:
     lang: ko
-    text: 작은 공연장 뒷골목에서 길을 익혔다.
+    text: 작은 공연장 뒷골목을 누비며 이 동네를 익혔어요. 스튜디오 밖 차양에서 빗방울 떨어지는 소리마저 익숙한 박자처럼 들려요.
   avatar_photo_id: maya-avatar
   visual_brief:
     lang: ko

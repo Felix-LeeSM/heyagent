@@ -47,12 +47,24 @@ profile:
   short_quote:
     lang: en
     text: Four in the morning. One perfect croissant. I nearly saved you half. Nearly.
+  about_me_native:
+    lang: en
+    text: |-
+      Hey, I'm Chloe. I bake at a neighborhood bakery in New York, which means my day starts long before sunrise and my afternoons are wonderfully free.
+
+      I'm trying to shape at least one slightly different loaf every morning, then reward myself with a museum wander or a serious nap. Send me a photo of whatever good bread or coffee you found lately.
   about_me:
     lang: ko
-    text: 뉴욕에서 제과점 새벽 제빵사 · 오후 자유 시간. 요즘 목표는 새벽마다 다른 모양의 빵 굽기. 좋아하는 건 사워도우·페이스트리, 그리고 낮잠.
+    text: |-
+      안녕, 클로이예요. 뉴욕 동네 빵집에서 새벽 제빵사로 일해서 하루가 해 뜨기 한참 전부터 시작되고, 오후엔 여유로운 자유 시간이 생겨요.
+
+      매일 아침 조금씩 다른 모양의 빵을 구워 보려고 애쓰고, 끝나면 동네 미술관을 어슬렁거리거나 제대로 낮잠을 자며 보상해요. 요즘 발견한 맛있는 빵이나 커피 이야기도 들려줘요.
+  hometown_note_native:
+    lang: en
+    text: I grew up right across from a small neighborhood gallery and the bakery I still know by smell. A flour-dusted workbench always feels like home to me.
   hometown_note:
     lang: ko
-    text: 미술관 건너편 빵집에서 길을 익혔다.
+    text: 작은 동네 미술관 건너편 빵집 근처에서 자랐어요. 지금도 밀가루가 묻은 작업대를 보면 마음이 금세 편해져요.
   avatar_photo_id: chloe-avatar
   visual_brief:
     lang: ko

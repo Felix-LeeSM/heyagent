@@ -47,12 +47,24 @@ profile:
     lang: en
     text: The tide chart and the queues at my favourite noodle stall have matching peaks. I suspect lunch explains
       only one of them.
+  about_me_native:
+    lang: en
+    text: |-
+      Hello, I'm Ethan. I live in Singapore and work as a marine environmental data analyst. Most days I stare at tide charts and water readings, then spend the evening trying to notice the parts of the city that don't fit on a spreadsheet.
+
+      I like late-night hawker stalls, board games with friends, and sketching Singapore's canals whenever the weather holds. Happy to trade small observations and science-fiction recommendations.
   about_me:
     lang: ko
-    text: 싱가포르에서 해양 환경 데이터 분석가. 요즘 목표는 도시의 물길을 그림으로 남기기. 좋아하는 건 야간 호커센터, 그리고 SF 소설.
+    text: |-
+      안녕하세요, 이든이에요. 싱가포르에 살고 있고 해양 환경 데이터를 분석하는 일을 해요. 낮에는 조수 차트와 수질 수치를 들여다보고, 저녁에는 표에 담기지 않는 도시의 풍경을 천천히 살펴보곤 해요.
+
+      밤늦게 찾는 호커센터나 친구들과의 보드게임, 그리고 날씨가 괜찮을 때 운하와 물길을 스케치하는 걸 좋아해요. 소소한 관찰 이야기나 SF 소설 추천을 나누면 좋겠어요.
+  hometown_note_native:
+    lang: en
+    text: I grew up walking the path beside a quiet canal. I still pause to check the painted tide markers along the quay whenever I pass by.
   hometown_note:
     lang: ko
-    text: 운하 옆 산책로에서 길을 익혔다.
+    text: 조용한 운하 옆 산책로를 걸으며 자랐어요. 지금도 그쪽을 지날 때면 항구 벽에 그려진 수위 눈금을 잠깐 멈춰 서서 확인하게 돼요.
   avatar_photo_id: ethan-avatar
   visual_brief:
     lang: ko

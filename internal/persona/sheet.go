@@ -49,29 +49,31 @@ type InitialWorldState struct {
 	DailyAnchors   DailyAnchors `yaml:"daily_anchors"`
 }
 type Profile struct {
-	DisplayName     NaturalText   `yaml:"display_name"`
-	Handle          string        `yaml:"handle"`
-	PrimaryLanguage string        `yaml:"primary_language"`
-	Gender          string        `yaml:"gender"`
-	BirthDate       string        `yaml:"birth_date"`
-	DisplayAge      int           `yaml:"display_age"`
-	Hometown        NaturalText   `yaml:"hometown"`
-	CurrentCity     NaturalText   `yaml:"current_city"`
-	Country         NaturalText   `yaml:"country"`
-	TimeZone        string        `yaml:"time_zone"`
-	DistanceKm      int           `yaml:"distance_km"`
-	ReplyTempo      string        `yaml:"reply_tempo"`
-	ScheduleProfile string        `yaml:"schedule_profile"`
-	PhotoCadence    string        `yaml:"photo_cadence"`
-	ReplyPaceLabel  NaturalText   `yaml:"reply_pace_label"`
-	Traits          []string      `yaml:"traits"`
-	Interests       []NaturalText `yaml:"interests"`
-	Dislikes        []NaturalText `yaml:"dislikes"`
-	ShortQuote      NaturalText   `yaml:"short_quote"`
-	AboutMe         NaturalText   `yaml:"about_me"`
-	HometownNote    NaturalText   `yaml:"hometown_note"`
-	AvatarPhotoID   string        `yaml:"avatar_photo_id"`
-	VisualBrief     NaturalText   `yaml:"visual_brief"`
+	DisplayName        NaturalText   `yaml:"display_name"`
+	Handle             string        `yaml:"handle"`
+	PrimaryLanguage    string        `yaml:"primary_language"`
+	Gender             string        `yaml:"gender"`
+	BirthDate          string        `yaml:"birth_date"`
+	DisplayAge         int           `yaml:"display_age"`
+	Hometown           NaturalText   `yaml:"hometown"`
+	CurrentCity        NaturalText   `yaml:"current_city"`
+	Country            NaturalText   `yaml:"country"`
+	TimeZone           string        `yaml:"time_zone"`
+	DistanceKm         int           `yaml:"distance_km"`
+	ReplyTempo         string        `yaml:"reply_tempo"`
+	ScheduleProfile    string        `yaml:"schedule_profile"`
+	PhotoCadence       string        `yaml:"photo_cadence"`
+	ReplyPaceLabel     NaturalText   `yaml:"reply_pace_label"`
+	Traits             []string      `yaml:"traits"`
+	Interests          []NaturalText `yaml:"interests"`
+	Dislikes           []NaturalText `yaml:"dislikes"`
+	ShortQuote         NaturalText   `yaml:"short_quote"`
+	AboutMeNative      NaturalText   `yaml:"about_me_native"`
+	AboutMe            NaturalText   `yaml:"about_me"`
+	HometownNoteNative NaturalText   `yaml:"hometown_note_native"`
+	HometownNote       NaturalText   `yaml:"hometown_note"`
+	AvatarPhotoID      string        `yaml:"avatar_photo_id"`
+	VisualBrief        NaturalText   `yaml:"visual_brief"`
 }
 type Photo struct {
 	PhotoID        string      `yaml:"photo_id"`
@@ -260,10 +262,11 @@ func (s Sheet) valid() bool {
 		}
 	}
 	v, a := b.Voice, w.DailyAnchors
-	if !complete(p.DisplayName, p.Hometown, p.CurrentCity, p.Country, p.ReplyPaceLabel, p.ShortQuote, p.AboutMe, p.HometownNote, p.VisualBrief,
+	if !complete(p.DisplayName, p.Hometown, p.CurrentCity, p.Country, p.ReplyPaceLabel, p.ShortQuote, p.AboutMeNative, p.AboutMe, p.HometownNoteNative, p.HometownNote, p.VisualBrief,
 		w.CurrentStatus, w.ActiveGoalNote, a.MealNote, a.CommuteNote, a.SmallDetail, b.UpbringingAndHabit, b.EducationAndWork, b.WeekdayAndWeekendRoutine,
 		b.MoneyContradiction.UsualBehavior, b.MoneyContradiction.ExceptionAndTrigger, v.RegisterAndProgression, v.LengthRhythmAndPunctuation, v.HumorAndEmojiPolicy) ||
-		!complete(p.Interests...) || !complete(p.Dislikes...) || !complete(v.Avoids...) || !complete(s.Boundaries...) || w.CurrentStatus.Lang != "ko" || utf8.RuneCountInString(w.CurrentStatus.Text) > 25 {
+		!complete(p.Interests...) || !complete(p.Dislikes...) || !complete(v.Avoids...) || !complete(s.Boundaries...) || w.CurrentStatus.Lang != "ko" || utf8.RuneCountInString(w.CurrentStatus.Text) > 25 ||
+		string(p.AboutMeNative.Lang) != p.PrimaryLanguage || string(p.HometownNoteNative.Lang) != p.PrimaryLanguage {
 		return false
 	}
 	l := v.SampleLetters
@@ -309,9 +312,9 @@ func (s Sheet) WorldPrompt() string {
 		}
 	}
 	add("이름", p.DisplayName)
-	add("고향", p.Hometown, p.HometownNote)
+	add("고향", p.Hometown)
 	add("거주", p.Country, p.CurrentCity)
-	add("소개", p.AboutMe, p.ShortQuote)
+	add("소개", p.ShortQuote)
 	add("관심", p.Interests...)
 	add("비관심", p.Dislikes...)
 	add("일상", b.UpbringingAndHabit, b.EducationAndWork, b.WeekdayAndWeekendRoutine, m.UsualBehavior, m.ExceptionAndTrigger)

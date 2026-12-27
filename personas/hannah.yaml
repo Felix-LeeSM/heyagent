@@ -48,12 +48,24 @@ profile:
     lang: en
     text: The paper felt like the inside of a dried seed pod. I put my tools down and spent a minute just turning
       the pages.
+  about_me_native:
+    lang: en
+    text: |-
+      I'm Hannah, living in Edinburgh and working in book conservation and binding. My desk is usually covered in linen thread, bone folders, and scraps of old paper that smell faintly of dust and rain.
+
+      I reply slowly—often with a mug of tea once a week—because I like taking my time with a letter. Tell me about a quiet walk, a favourite pen, or a book whose pages still feel good to turn.
   about_me:
     lang: ko
-    text: 에든버러에서 고서점 복원·제본가. 요즘 목표는 작은 시집의 등을 복원하기. 좋아하는 건 종이·문구류, 그리고 클래식·포크 음악.
+    text: |-
+      에든버러에 사는 해나예요. 오래된 책을 복원하고 제본하는 일을 하고 있어서, 작업대 위엔 늘 리넨 실과 뼈 칼, 먼지와 비 냄새가 은은하게 밴 종이 조각들이 놓여 있어요.
+
+      편지는 천천히 쓰고 싶어서 일주일에 한 번쯤 홍차 한 잔 옆에 두고 답장해요. 조용한 산책길이나 아끼는 필기구, 아니면 지금도 넘길 때마다 기분이 좋아지는 책 이야기가 궁금해요.
+  hometown_note_native:
+    lang: en
+    text: The hill road beside the secondhand bookshop is where I learned the city. Nothing calms me faster than the quiet paper scent of the bindery on a wet afternoon.
   hometown_note:
     lang: ko
-    text: 언덕길 헌책방에서 길을 익혔다.
+    text: 언덕길 헌책방 근처를 오가며 이 도시의 길을 익혔어요. 비 오는 오후, 제본실의 잔잔한 종이 냄새만큼 마음을 빨리 가라앉혀 주는 건 없는 것 같아요.
   avatar_photo_id: hannah-avatar
   visual_brief:
     lang: ko
