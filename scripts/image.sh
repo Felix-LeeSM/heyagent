@@ -29,3 +29,24 @@ if [[ $native != arm64 ]]; then
   build_image arm64
 fi
 docker tag "haradwaith/heyagent:sha-$revision-arm64" "haradwaith/heyagent:sha-$revision"
+
+while IFS= read -r ref; do
+  case "$ref" in
+    "haradwaith/heyagent:sha-$revision" | \
+    "haradwaith/heyagent:sha-$revision-arm64" | \
+    "haradwaith/heyagent:sha-$revision-$native")
+      ;;
+    haradwaith/heyagent:sha-*)
+      docker image rm "$ref" >/dev/null 2>&1 || true
+      ;;
+  esac
+done < <(docker images --format '{{.Repository}}:{{.Tag}}' haradwaith/heyagent)
+
+keep_alpine=$(docker image inspect --format '{{.Id}}' "$certs" 2>/dev/null || true)
+if [[ -n "$keep_alpine" ]]; then
+  while IFS= read -r id; do
+    if [[ -n "$id" && "$id" != "$keep_alpine" ]]; then
+      docker image rm "$id" >/dev/null 2>&1 || true
+    fi
+  done < <(docker images --no-trunc --format '{{.ID}}' alpine)
+fi
