@@ -29,3 +29,15 @@ if [[ $native != arm64 ]]; then
   build_image arm64
 fi
 docker tag "haradwaith/heyagent:sha-$revision-arm64" "haradwaith/heyagent:sha-$revision"
+
+while IFS= read -r ref; do
+  case "$ref" in
+    "haradwaith/heyagent:sha-$revision" | \
+    "haradwaith/heyagent:sha-$revision-arm64" | \
+    "haradwaith/heyagent:sha-$revision-$native")
+      ;;
+    haradwaith/heyagent:sha-*)
+      docker image rm "$ref" >/dev/null 2>&1 || true
+      ;;
+  esac
+done < <(docker images --format '{{.Repository}}:{{.Tag}}' haradwaith/heyagent)
