@@ -10,10 +10,12 @@ cleanup() {
     kill "$srv" 2>/dev/null || true
     wait "$srv" || true
   fi
-  if [[ -n "$container" ]]; then docker rm -f "$container" >/dev/null; fi
+  if [[ -n "$container" ]]; then docker rm -f -v "$container" >/dev/null 2>&1 || true; fi
   rm -rf "$root"
 }
 trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 go build -tags release -o "$root/app" ./cmd/heyagent
 password=$(openssl rand -hex 24)
 container=$(docker run --rm -d -p 127.0.0.1::5432 -e POSTGRES_PASSWORD="$password" -e POSTGRES_DB=heyagent_test postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325)
