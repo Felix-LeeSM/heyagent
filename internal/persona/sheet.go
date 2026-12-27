@@ -300,8 +300,7 @@ func (s Sheet) valid() bool {
 
 func (s Sheet) WorldPrompt() string {
 	p, b := s.Profile, s.Base
-	v, m := b.Voice, b.MoneyContradiction
-	l := v.SampleLetters
+	m := b.MoneyContradiction
 	var lines []string
 	add := func(label string, items ...NaturalText) {
 		for _, item := range items {
@@ -311,22 +310,31 @@ func (s Sheet) WorldPrompt() string {
 	add("이름", p.DisplayName)
 	add("고향", p.Hometown, p.HometownNote)
 	add("거주", p.Country, p.CurrentCity)
-	add("소개", p.AboutMe, p.ShortQuote)
+	add("소개", p.AboutMe)
 	add("관심", p.Interests...)
 	add("비관심", p.Dislikes...)
 	add("일상", b.UpbringingAndHabit, b.EducationAndWork, b.WeekdayAndWeekendRoutine, m.UsualBehavior, m.ExceptionAndTrigger)
 	for _, person := range b.People {
 		add("주변 인물", person.RelationshipAndName, person.HistoryAndCurrentVibe)
 	}
-	add("문체", v.RegisterAndProgression, v.LengthRhythmAndPunctuation, v.HumorAndEmojiPolicy)
-	add("금지", v.Avoids...)
 	add("경계", s.Boundaries...)
-	add("예시", l.OrdinaryDay, l.AfterALongSilence, l.DisagreementOrBoundary)
 	return strings.Join(lines, "\n")
 }
 
 func (s Sheet) Prompt(stage int) string {
-	text := s.WorldPrompt()
+	v := s.Base.Voice
+	l := v.SampleLetters
+	lines := []string{s.WorldPrompt()}
+	add := func(label string, items ...NaturalText) {
+		for _, item := range items {
+			lines = append(lines, label+" — "+item.Text)
+		}
+	}
+	add("짧은 인용", s.Profile.ShortQuote)
+	add("문체", v.RegisterAndProgression, v.LengthRhythmAndPunctuation, v.HumorAndEmojiPolicy)
+	add("금지", v.Avoids...)
+	add("예시", l.OrdinaryDay, l.AfterALongSilence, l.DisagreementOrBoundary)
+	text := strings.Join(lines, "\n")
 	for _, fact := range s.trusted {
 		if stage >= fact.MinToneStage && stage <= 3 {
 			text += "\n속내 — " + fact.Detail.Text

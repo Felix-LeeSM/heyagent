@@ -26,6 +26,38 @@ type Worker struct {
 
 var ErrUnavailable = errors.New("world not due")
 
+func koreanWeekday(d time.Weekday) string {
+	switch d {
+	case time.Sunday:
+		return "일요일"
+	case time.Monday:
+		return "월요일"
+	case time.Tuesday:
+		return "화요일"
+	case time.Wednesday:
+		return "수요일"
+	case time.Thursday:
+		return "목요일"
+	case time.Friday:
+		return "금요일"
+	case time.Saturday:
+		return "토요일"
+	default:
+		return ""
+	}
+}
+
+func densityHint(kind string) string {
+	switch kind {
+	case "goal_progress_or_hiccup":
+		return "개인 목표의 작은 진전이나 변수"
+	case "social_or_local_happening":
+		return "지인과의 짧은 만남이나 동네의 작은 일"
+	default:
+		return "평범한 일상의 작은 변주"
+	}
+}
+
 type run struct {
 	world.Tick
 	tags                              []string
@@ -102,7 +134,7 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		if err != nil {
 			return err
 		}
-		base := fmt.Sprintf("모든 문장은 한국어로 작성. 모든 필드 비우지 말고 글자 수 엄수 JSON 반환: current_status(짧은 구 15자 이내), active_goal_note(한 문장 45자 이내), episode_summary(2문장 110자 이내), daily_anchors{meal_note, commute_note, small_detail}(각 20자 이내), photo_tag(%v 중 하나 또는 null). 추천인 추측 금지. 거주지·직업·성격은 유지하되 이전 상태·daily_anchors·최근 에피소드 문구를 복사하지 말고 현지 날짜·계절·요일·밀도에 맞춰 식사·동선·작은 관찰과 사건을 새롭게 바꿀 것. 현지 날짜 %s %s. 공백 요약 %t. 밀도 %s. 이전 상태 %s %s %s.\n%s", r.tags, r.date, now.In(loc).Weekday(), t.Catchup, r.density, status, goal, anchors, s.WorldPrompt())
+		base := fmt.Sprintf("모든 문장은 한국어로 작성. 모든 필드 비우지 말고 글자 수 엄수 JSON 반환: current_status(짧은 구 15자 이내), active_goal_note(한 문장 45자 이내), episode_summary(2문장 110자 이내), daily_anchors{meal_note, commute_note, small_detail}(각 20자 이내), photo_tag(%v 중 하나 또는 null). 추천인 추측 금지. 거주지·직업·성격은 유지하되 이전 상태·daily_anchors·최근 에피소드 문구를 복사하지 말고 현지 날짜·계절·요일·오늘 흐름에 맞춰 식사·동선·작은 관찰과 사건을 새롭게 바꿀 것. 현지 날짜 %s %s. 공백 요약 %t. 오늘 흐름: %s. 이전 상태 %s %s %s.\n%s", r.tags, r.date, koreanWeekday(now.In(loc).Weekday()), t.Catchup, densityHint(r.density), status, goal, anchors, s.WorldPrompt())
 		r.prompt = base
 		remaining := 4000 - len(r.prompt)
 		var kept []string
