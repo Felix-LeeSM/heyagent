@@ -4,13 +4,16 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
+	"github.com/Felix-LeeSM/heyagent/internal/auth"
 	"github.com/Felix-LeeSM/heyagent/internal/auth/store"
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
+	"github.com/Felix-LeeSM/heyagent/internal/httpapi"
 )
 
 func TestPenpals(t *testing.T) {
@@ -83,6 +86,69 @@ func TestPenpalsLocalQwenGuard(t *testing.T) {
 		}
 		if err := penpals(ctx, http.NewServeMux(), accounts); err != nil {
 			t.Fatalf("expected local qwen startup to succeed, got %v", err)
+		}
+	})
+}
+
+func TestWrapLocalNoAuth(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	accounts := store.Store{Pool: p}
+	mux := http.NewServeMux()
+	site := httpapi.Site{Local: true}
+	if err := site.Register(mux, accounts); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("disabled-by-default", func(t *testing.T) {
+		t.Setenv("HEYAGENT_LOCAL_NO_AUTH", "")
+		t.Setenv("HEYAGENT_LOCAL_AUTH", "1")
+		t.Setenv("HEYAGENT_PAID_FLEX", "")
+		h, err := wrapLocalNoAuth(ctx, accounts, mux)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res := httptest.NewRecorder()
+		site.Protect(h).ServeHTTP(res, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/session", nil))
+		if res.Code != http.StatusUnauthorized {
+			t.Fatalf("expected 401, got %d", res.Code)
+		}
+	})
+
+	t.Run("requires-local-auth", func(t *testing.T) {
+		t.Setenv("HEYAGENT_LOCAL_NO_AUTH", "1")
+		t.Setenv("HEYAGENT_LOCAL_AUTH", "")
+		t.Setenv("HEYAGENT_PAID_FLEX", "")
+		if _, err := wrapLocalNoAuth(ctx, accounts, mux); !errors.Is(err, errSettings) {
+			t.Fatalf("expected errSettings, got %v", err)
+		}
+	})
+
+	t.Run("rejects-with-paid-flex", func(t *testing.T) {
+		t.Setenv("HEYAGENT_LOCAL_NO_AUTH", "1")
+		t.Setenv("HEYAGENT_LOCAL_AUTH", "1")
+		t.Setenv("HEYAGENT_PAID_FLEX", "1")
+		if _, err := wrapLocalNoAuth(ctx, accounts, mux); !errors.Is(err, errSettings) {
+			t.Fatalf("expected errSettings, got %v", err)
+		}
+	})
+
+	t.Run("injects-admin-session", func(t *testing.T) {
+		t.Setenv("HEYAGENT_LOCAL_NO_AUTH", "1")
+		t.Setenv("HEYAGENT_LOCAL_AUTH", "1")
+		t.Setenv("HEYAGENT_PAID_FLEX", "")
+		h, err := wrapLocalNoAuth(ctx, accounts, mux)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res := httptest.NewRecorder()
+		site.Protect(h).ServeHTTP(res, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/session", nil))
+		if res.Code != http.StatusOK {
+			t.Fatalf("expected 200, got %d", res.Code)
+		}
+		var acct auth.Account
+		if err := json.Unmarshal(res.Body.Bytes(), &acct); err != nil || !acct.Admin || acct.ID <= 0 {
+			t.Fatalf("expected admin account, got %q (%v)", res.Body.String(), err)
 		}
 	})
 }

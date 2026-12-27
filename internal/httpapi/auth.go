@@ -17,7 +17,8 @@ import (
 	"github.com/go-webauthn/webauthn/webauthn"
 )
 
-const sessionCookie = "__Host-heyagent"
+const SessionCookie = "__Host-heyagent"
+const sessionCookie = SessionCookie
 const flowCookie = "__Host-ceremony"
 
 type API struct {
