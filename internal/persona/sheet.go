@@ -325,6 +325,12 @@ func (s Sheet) WorldPrompt() string {
 	return strings.Join(lines, "\n")
 }
 
+func (s Sheet) TrustedFacts() []TrustedFact {
+	out := make([]TrustedFact, len(s.trusted))
+	copy(out, s.trusted)
+	return out
+}
+
 func (s Sheet) Prompt(stage int) string {
 	text := s.WorldPrompt()
 	for _, fact := range s.trusted {

@@ -17,6 +17,9 @@ func (a API) RegisterAudit(mux *http.ServeMux, roster [16]persona.Sheet, workerE
 	mux.HandleFunc("GET /api/admin/world-status", a.Guard(true, func(w http.ResponseWriter, r *http.Request, u auth.Account) {
 		a.status(w, r, u, roster, workerEnabled)
 	}))
+	mux.HandleFunc("GET /api/admin/personas/{id}", a.Guard(true, func(w http.ResponseWriter, r *http.Request, _ auth.Account) {
+		a.personaDetail(w, r, roster)
+	}))
 }
 
 type adminCallView struct {
@@ -192,5 +195,118 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 		"queue":         queue,
 		"languages":     languages,
 		"workerEnabled": workerEnabled,
+	})
+}
+
+func textsOf(items []persona.NaturalText) []string {
+	out := make([]string, 0, len(items))
+	for _, item := range items {
+		out = append(out, item.Text)
+	}
+	return out
+}
+
+func (a API) personaDetail(w http.ResponseWriter, r *http.Request, roster [16]persona.Sheet) {
+	id := r.PathValue("id")
+	var found *persona.Sheet
+	for i := range roster {
+		if roster[i].PersonaID == id && id != "" {
+			found = &roster[i]
+			break
+		}
+	}
+	if found == nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	p := found.Profile
+	b := found.Base
+	wstate := found.InitialWorldState
+	people := make([]map[string]string, 0, len(b.People))
+	for _, person := range b.People {
+		people = append(people, map[string]string{
+			"id":           person.PersonID,
+			"relationship": person.RelationshipAndName.Text,
+			"history":      person.HistoryAndCurrentVibe.Text,
+		})
+	}
+	trusted := make([]map[string]any, 0)
+	for _, fact := range found.TrustedFacts() {
+		trusted = append(trusted, map[string]any{
+			"key":          fact.Key,
+			"minToneStage": fact.MinToneStage,
+			"detail":       fact.Detail.Text,
+		})
+	}
+	photos := make([]map[string]any, 0, len(found.PhotoCatalog))
+	for _, photo := range found.PhotoCatalog {
+		photos = append(photos, map[string]any{
+			"id":      photo.PhotoID,
+			"tags":    photo.EpisodeTags,
+			"caption": photo.DefaultCaption.Text,
+		})
+	}
+	respond(w, map[string]any{
+		"id":      found.PersonaID,
+		"version": found.Version,
+		"asOf":    found.AsOf,
+		"profile": map[string]any{
+			"name":            p.DisplayName.Text,
+			"handle":          p.Handle,
+			"language":        p.PrimaryLanguage,
+			"gender":          p.Gender,
+			"birthDate":       p.BirthDate,
+			"age":             p.DisplayAge,
+			"hometown":        p.Hometown.Text,
+			"city":            p.CurrentCity.Text,
+			"country":         p.Country.Text,
+			"zone":            p.TimeZone,
+			"distanceKm":      p.DistanceKm,
+			"replyTempo":      p.ReplyTempo,
+			"scheduleProfile": p.ScheduleProfile,
+			"photoCadence":    p.PhotoCadence,
+			"paceLabel":       p.ReplyPaceLabel.Text,
+			"traits":          p.Traits,
+			"interests":       textsOf(p.Interests),
+			"dislikes":        textsOf(p.Dislikes),
+			"quote":           p.ShortQuote.Text,
+			"about":           p.AboutMe.Text,
+			"hometownNote":    p.HometownNote.Text,
+			"avatarPhotoId":   p.AvatarPhotoID,
+			"visualBrief":     p.VisualBrief.Text,
+		},
+		"initialWorldState": map[string]any{
+			"currentStatus":  wstate.CurrentStatus.Text,
+			"activeGoalNote": wstate.ActiveGoalNote.Text,
+			"anchors": map[string]string{
+				"meal":    wstate.DailyAnchors.MealNote.Text,
+				"commute": wstate.DailyAnchors.CommuteNote.Text,
+				"detail":  wstate.DailyAnchors.SmallDetail.Text,
+			},
+		},
+		"base": map[string]any{
+			"upbringingAndHabit":       b.UpbringingAndHabit.Text,
+			"educationAndWork":         b.EducationAndWork.Text,
+			"weekdayAndWeekendRoutine": b.WeekdayAndWeekendRoutine.Text,
+			"moneyContradiction": map[string]string{
+				"usual":     b.MoneyContradiction.UsualBehavior.Text,
+				"exception": b.MoneyContradiction.ExceptionAndTrigger.Text,
+			},
+			"people": people,
+			"voice": map[string]any{
+				"register":     b.Voice.RegisterAndProgression.Text,
+				"lengthRhythm": b.Voice.LengthRhythmAndPunctuation.Text,
+				"humorEmoji":   b.Voice.HumorAndEmojiPolicy.Text,
+				"avoids":       textsOf(b.Voice.Avoids),
+				"sampleLetters": map[string]string{
+					"ordinaryDay":            b.Voice.SampleLetters.OrdinaryDay.Text,
+					"afterLongSilence":       b.Voice.SampleLetters.AfterALongSilence.Text,
+					"disagreementOrBoundary": b.Voice.SampleLetters.DisagreementOrBoundary.Text,
+				},
+			},
+		},
+		"trusted":      trusted,
+		"boundaries":   textsOf(found.Boundaries),
+		"photoCatalog": photos,
 	})
 }
