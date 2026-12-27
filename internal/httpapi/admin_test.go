@@ -242,13 +242,16 @@ author_notes: [{lang: ko, text: AUTHOR_ONLY}]
 		path string
 		want int
 	}{
+		{"unauthenticated blocked", "", "/api/admin/personas/haruka", http.StatusUnauthorized},
 		{"non-admin blocked", userTok, "/api/admin/personas/haruka", http.StatusUnauthorized},
 		{"unknown persona", adminTok, "/api/admin/personas/missing", http.StatusNotFound},
 		{"admin ok", adminTok, "/api/admin/personas/haruka", http.StatusOK},
 	}
 	for _, tc := range cases {
 		req := httptest.NewRequestWithContext(ctx, "GET", tc.path, nil)
-		req.Header.Set("Cookie", sessionCookie+"="+tc.tok)
+		if tc.tok != "" {
+			req.Header.Set("Cookie", sessionCookie+"="+tc.tok)
+		}
 		res := httptest.NewRecorder()
 		mux.ServeHTTP(res, req)
 		if res.Code != tc.want {

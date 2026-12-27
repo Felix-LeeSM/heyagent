@@ -111,7 +111,7 @@ onMount(() => {
 									{p.age}세 · {personaGenderLabel(p.gender)} · {p.city}, {p.country} · {lang}
 								</p>
 								<p class="text-micro text-ink-3 tnum">
-									고향 {p.hometown} · 생년월일 {p.birthDate} · 시차 기준 {p.zone} · 거리 {p.distanceKm.toLocaleString()}km · 버전 v{d.version} ({d.asOf})
+									고향 {p.hometown} · 생년월일 {p.birthDate} · 시차 기준 {p.zone} · 거리 {p.distanceKm.toLocaleString('en-US')}km · 버전 v{d.version} ({d.asOf})
 								</p>
 							</div>
 						</div>

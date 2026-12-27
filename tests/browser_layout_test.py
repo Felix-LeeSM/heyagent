@@ -916,17 +916,22 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
     detail_p = make_persona_detail(long_text=False)
     page.route(
         "**/api/**",
-        lambda route: route.fulfill(
-            json={
-                "session": {"id": 1, "admin": True},
-                "admin/world-status": rep_p,
-                "admin/personas/p1": detail_p,
-            }.get(route.request.url.split("/api/")[-1], [])
+        lambda route: (
+            route.fulfill(status=404)
+            if "/api/avatars/" in route.request.url
+            else route.fulfill(
+                json={
+                    "session": {"id": 1, "admin": True},
+                    "admin/world-status": rep_p,
+                    "admin/personas/p1": detail_p,
+                }.get(route.request.url.split("/api/")[-1], [])
+            )
         ),
     )
     page.goto(base.rstrip("/") + "/admin/persona?id=p1", wait_until="networkidle")
     main_box = page.locator("main").bounding_box()
     assert main_box and main_box["width"] >= 900, f"/admin/persona too narrow: {main_box}"
+    page.locator("[data-photo-fallback='initial']").first.wait_for(state="visible")
     for text in ("배경과 일상", "말투와 경계선", "친밀도별 공개 속내", "대표 예시 편지 3통", "일상 사진 목록"):
         page.get_by_text(text, exact=False).first.wait_for()
     assert not errors, errors

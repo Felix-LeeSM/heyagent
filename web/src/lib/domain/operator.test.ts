@@ -125,6 +125,7 @@ describe('domain/operator', () => {
 		expect(callReasonLabel('user_letter_reply')).toBe('편지 답장');
 		expect(callReasonLabel('world_tick_regular')).toBe('정기 일상 갱신');
 		expect(callStatusLabel('settled')).toBe('정산 완료');
+		expect(callStatusLabel('released')).toBe('예약 해제');
 		expect(eventKindLabel('watched')).toBe('감상 완료');
 	});
 });

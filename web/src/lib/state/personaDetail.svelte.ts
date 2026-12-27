@@ -7,24 +7,31 @@ export function createPersonaDetailState(client: ApiClient = apiClient) {
 	let detail = $state<AdminPersonaDetail | null>(null);
 	let busy = $state(false);
 	let error = $state('');
+	let requestSeq = 0;
 
 	async function loadRoster(preferredId = ''): Promise<void> {
+		const seq = ++requestSeq;
 		busy = true;
 		error = '';
 		try {
 			const report = await client.admin.getWorldStatus();
+			if (seq !== requestSeq) {
+				return;
+			}
 			people = report.people;
-			const target =
-				preferredId && report.people.some((p) => p.id === preferredId)
-					? preferredId
-					: preferredId || report.people[0]?.id || '';
+			const target = preferredId || report.people[0]?.id || '';
 			if (target) {
 				await select(target);
 			}
 		} catch {
+			if (seq !== requestSeq) {
+				return;
+			}
 			error = '펜팔 목록을 불러오지 못했어요.';
 		} finally {
-			busy = false;
+			if (seq === requestSeq) {
+				busy = false;
+			}
 		}
 	}
 
@@ -32,16 +39,26 @@ export function createPersonaDetailState(client: ApiClient = apiClient) {
 		if (!id) {
 			return;
 		}
+		const seq = ++requestSeq;
 		selectedId = id;
 		busy = true;
 		error = '';
 		try {
-			detail = await client.admin.getPersonaDetail(id);
+			const result = await client.admin.getPersonaDetail(id);
+			if (seq !== requestSeq) {
+				return;
+			}
+			detail = result;
 		} catch {
+			if (seq !== requestSeq) {
+				return;
+			}
 			detail = null;
 			error = '페르소나 설정을 불러오지 못했어요.';
 		} finally {
-			busy = false;
+			if (seq === requestSeq) {
+				busy = false;
+			}
 		}
 	}
 

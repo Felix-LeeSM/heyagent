@@ -235,6 +235,8 @@ export function callStatusLabel(status: string): string {
 			return '진행·예약';
 		case 'settled':
 			return '정산 완료';
+		case 'released':
+			return '예약 해제';
 		case 'failed':
 			return '실패';
 		default:
