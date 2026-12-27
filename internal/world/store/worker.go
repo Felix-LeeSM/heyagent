@@ -104,12 +104,18 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		}
 		base := fmt.Sprintf("모든 문장은 한국어로 작성. 모든 필드 비우지 말고 current_status는 25자 이내, active_goal_note 80자 이내, episode_summary 180자 이내 JSON 반환(current_status, active_goal_note, episode_summary, daily_anchors{meal_note, commute_note, small_detail}, photo_tag(%v 중 하나 또는 null)). 추천인을 추측하지 말 것. 거주지·직업·성격 핵심 설정은 유지하되, 이전 상태·daily_anchors·최근 에피소드 문구를 그대로 복사하지 말고 현지 날짜·계절·요일·밀도에 맞춰 식사·동선·작은 관찰과 사건을 새롭게 바꿀 것. 현지 날짜 %s %s. 공백 요약 %t. 밀도 %s. 이전 상태 %s %s %s.\n%s", r.tags, r.date, now.In(loc).Weekday(), t.Catchup, r.density, status, goal, anchors, s.WorldPrompt())
 		r.prompt = base
-		for j := len(recent) - 1; j >= 0; j-- {
-			line := fmt.Sprintf("\n최근 에피소드 %s: %s", recent[j].date, recent[j].summary)
-			if len(r.prompt)+len(line) > 4000 {
+		remaining := 4000 - len(r.prompt)
+		var kept []string
+		for _, e := range recent {
+			line := fmt.Sprintf("\n최근 에피소드 %s: %s", e.date, e.summary)
+			if len(line) > remaining {
 				break
 			}
-			r.prompt += line
+			remaining -= len(line)
+			kept = append(kept, line)
+		}
+		for j := len(kept) - 1; j >= 0; j-- {
+			r.prompt += kept[j]
 		}
 		for _, event := range events {
 			line := fmt.Sprintf("\n%v", event)

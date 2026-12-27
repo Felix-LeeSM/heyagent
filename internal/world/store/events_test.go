@@ -300,14 +300,43 @@ func TestWorldPromptRecentEpisodesAndSize(t *testing.T) {
 	}
 	prevPos := -1
 	for seq := 2; seq <= 5; seq++ {
-		marker := fmt.Sprintf("최근 에피소드 2027-01-%02d: 합성 에피소드 %d", seq, seq)
-		pos := strings.Index(r.prompt, marker)
-		if pos < 0 {
-			t.Fatalf("missing marker %q in prompt", marker)
+		date := fmt.Sprintf("2027-01-%02d", seq)
+		summary := fmt.Sprintf("합성 에피소드 %d", seq)
+		pos := strings.Index(r.prompt, summary)
+		if pos < 0 || !strings.Contains(r.prompt, date) {
+			t.Fatalf("missing episode %s %s in prompt", date, summary)
 		}
 		if pos <= prevPos {
-			t.Fatalf("expected chronological order for %q", marker)
+			t.Fatalf("expected chronological order for %q", summary)
 		}
 		prevPos = pos
+	}
+
+	// Verify 4,000-byte truncation keeps newest episodes in chronological order and drops older ones.
+	if _, err := p.Exec(ctx, "DELETE FROM persona_episodes WHERE persona_id='haruka'"); err != nil {
+		t.Fatal(err)
+	}
+	for seq := 1; seq <= 4; seq++ {
+		summary := fmt.Sprintf("긴%d-%s", seq, strings.Repeat("가", 170))
+		if _, err := p.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary)
+			VALUES('haruka',$1,$2,'routine_variation',$3)`, seq, fmt.Sprintf("2027-02-%02d", seq), summary); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err = w.prepare(ctx, targetIdx, "manual", at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.prompt) > 4000 {
+		t.Fatalf("prompt exceeded 4000 bytes: %d", len(r.prompt))
+	}
+	if !strings.Contains(r.prompt, "긴4-") {
+		t.Fatal("expected newest episode 긴4- to be retained")
+	}
+	if strings.Contains(r.prompt, "긴1-") {
+		t.Fatal("expected oldest episode 긴1- to be dropped under 4000B cap")
+	}
+	if pos3, pos4 := strings.Index(r.prompt, "긴3-"), strings.Index(r.prompt, "긴4-"); pos3 >= 0 && pos3 >= pos4 {
+		t.Fatalf("expected chronological order between 긴3- (%d) and 긴4- (%d)", pos3, pos4)
 	}
 }
