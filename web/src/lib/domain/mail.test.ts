@@ -9,6 +9,7 @@ import {
 	normalizeProfile,
 	noteKindBadge,
 	type Penpal,
+	splitParagraphs,
 	validateProfileInterests
 } from './mail.ts';
 
@@ -49,10 +50,16 @@ describe('domain/mail', () => {
 		expect(formatTimeDiffFromSeoul('Europe/London', '2026-07-02T12:15:00Z')).toBe('-8시간');
 	});
 
-	it('filters pool people by language and all selected traits', () => {
-		expect(filterPoolPeople(samplePeople, 'all', []).map((p) => p.id)).toEqual(['haruka', 'sam']);
-		expect(filterPoolPeople(samplePeople, 'ja', ['담백함']).map((p) => p.id)).toEqual(['haruka']);
-		expect(filterPoolPeople(samplePeople, 'ja', ['장난기'])).toEqual([]);
+	it('filters pool people by language and splits paragraphs cleanly', () => {
+		expect(filterPoolPeople(samplePeople, 'all').map((p) => p.id)).toEqual(['haruka', 'sam']);
+		expect(filterPoolPeople(samplePeople, 'ja').map((p) => p.id)).toEqual(['haruka']);
+		expect(filterPoolPeople(samplePeople, 'en').map((p) => p.id)).toEqual(['sam']);
+		expect(splitParagraphs('첫 문단\n\n둘째 문단\n  \n셋째 문단')).toEqual([
+			'첫 문단',
+			'둘째 문단',
+			'셋째 문단'
+		]);
+		expect(splitParagraphs('')).toEqual([]);
 	});
 
 	it('normalizes profiles, validates interest limits, and maps semantic note badges', () => {
