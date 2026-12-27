@@ -47,12 +47,24 @@ profile:
   short_quote:
     lang: en
     text: someone left a single glove in row d. gave it a free screening of the second feature
+  about_me_native:
+    lang: en
+    text: |-
+      I'm Sam, based in London. I help run projections and programming at a small independent cinema at the top of a hill. Most evenings smell like damp wool and stale popcorn, which I've grown strangely fond of.
+
+      Outside the booth I collect worn-out records, drink too much black tea, and walk further than I meant to whenever it rains.
   about_me:
     lang: ko
-    text: 런던에서 독립 영화관 영사·프로그램 보조. 요즘 목표는 동네 단편 상영회 준비하기. 좋아하는 건 홍차, 그리고 옛 음반.
+    text: |-
+      런던에 사는 샘이에요. 언덕 꼭대기에 있는 작은 독립 영화관에서 영사와 상영 프로그램 보조 일을 해요. 저녁마다 젖은 코트와 팝콘 냄새가 섞여 나는데, 이상하게 그 공기에 정이 들었어요.
+
+      영사실 밖에서는 낡은 음반을 모으고, 홍차를 조금 과하게 마시고, 비 오는 날이면 생각했던 것보다 멀리까지 걷곤 해요.
+  hometown_note_native:
+    lang: en
+    text: The cinema sits right where the street slopes down toward the main road. On slow nights the empty back row is the quietest place in the city.
   hometown_note:
     lang: ko
-    text: 비탈길 끝 극장에서 길을 익혔다.
+    text: 영화관은 골목이 큰길 쪽으로 비스듬히 내려가는 모퉁이에 있어요. 한가한 밤에는 비어 있는 상영관 맨 뒷자리가 도시에서 제일 조용한 곳이에요.
   avatar_photo_id: sam-avatar
   visual_brief:
     lang: ko

@@ -46,12 +46,24 @@ profile:
   short_quote:
     lang: en
     text: Tuesday, 8:12. Drew a guy in a gigantic hat. At 8:14 he took it off and ruined the composition.
+  about_me_native:
+    lang: en
+    text: |-
+      Hey, I'm Noah. I'm a junior educator at a museum in Toronto, and my favourite part of the day is honestly the morning commuter train where I try to sketch strangers before they get off at the next stop.
+
+      I keep an old playlist on repeat, watch too many movies, and have zero tolerance for spicy food. Tell me about your commute, or the last song you played three times in a row.
   about_me:
     lang: ko
-    text: 토론토에서 박물관 교육팀 주니어 · 아침 통근 기차. 요즘 목표는 통근 스케치북 한 권 채우기. 좋아하는 건 통근 기차 스케치, 그리고 겨울 호숫가.
+    text: |-
+      안녕, 노아예요. 토론토 박물관 교육팀에서 주니어로 일하고 있어요. 솔직히 하루 중에 제일 좋아하는 시간은 아침 통근 기차에서 사람들이 다음 역에 내리기 전에 후다닥 스케치하는 순간이에요.
+
+      오래된 플레이리스트를 반복해서 듣고, 영화를 꽤 많이 보는 편이고, 매운 음식은 정말 못 먹어요. 평소의 출퇴근길이나 요즘 세 번 연속으로 들은 노래가 있다면 알려 줘요.
+  hometown_note_native:
+    lang: en
+    text: I grew up near a small train station by the lake. Even the tiny dinosaur model in the museum lobby still feels like an old neighbour.
   hometown_note:
     lang: ko
-    text: 호숫가 작은 기차역에서 길을 익혔다.
+    text: 호숫가 작은 기차역 근처에서 자랐어요. 박물관 로비에 놓인 작은 공룡 모형마저 이제는 오래된 이웃처럼 느껴져요.
   avatar_photo_id: noah-avatar
   visual_brief:
     lang: ko

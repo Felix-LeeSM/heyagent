@@ -11,6 +11,7 @@ export type Penpal = {
 	hometown?: string;
 	city: string;
 	country?: string;
+	hometownNoteNative?: string;
 	hometownNote?: string;
 	quote?: string;
 	zone: string;
@@ -20,6 +21,7 @@ export type Penpal = {
 	status: string;
 	traits: string[];
 	interests?: string[];
+	aboutNative?: string;
 	about: string;
 	favourite: boolean;
 };
@@ -90,15 +92,6 @@ export type NoticeItem = {
 	persona: string | null;
 	created: string;
 };
-
-export const ALL_TRAITS = [
-	'이모지 적음',
-	'담백함',
-	'장난기',
-	'플러팅 가능',
-	'답장 며칠',
-	'반말'
-] as const;
 
 export const PROFICIENCY_LEVELS = ['기초', '일상', '모국어'] as const;
 
@@ -276,20 +269,18 @@ export function formatArrivalLabel(thread: InboxThread): string {
 	return '최근 대화';
 }
 
-export function filterPoolPeople(
-	people: Penpal[],
-	language: 'all' | 'ja' | 'en',
-	selectedTraits: string[]
-): Penpal[] {
-	return people.filter((person) => {
-		if (language !== 'all' && person.language !== language) {
-			return false;
-		}
-		if (selectedTraits.length === 0) {
-			return true;
-		}
-		return selectedTraits.every((trait) => person.traits.includes(trait));
-	});
+export function splitParagraphs(text?: string): string[] {
+	if (!text) {
+		return [];
+	}
+	return text
+		.split(/\n+/)
+		.map((part) => part.trim())
+		.filter(Boolean);
+}
+
+export function filterPoolPeople(people: Penpal[], language: 'all' | 'ja' | 'en'): Penpal[] {
+	return people.filter((person) => language === 'all' || person.language === language);
 }
 
 export function filterNotifications(items: NoticeItem[], filter: 'all' | 'unread'): NoticeItem[] {

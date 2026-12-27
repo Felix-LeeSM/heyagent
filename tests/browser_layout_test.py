@@ -163,21 +163,14 @@ def check_signup(browser, base):
     page.get_by_text("일본어", exact=True).click()
     page.set_viewport_size({"width": 568, "height": 320})
     page.evaluate("document.documentElement.style.fontSize = '150%'")
-    page.get_by_role("button", name="성향 선택").click()
-    sheet = page.get_by_role("dialog")
-    reset = sheet.get_by_role("button", name="전체")
-    reset.wait_for()
-    page.wait_for_timeout(450)
-    assert reset.bounding_box()["y"] >= 0, "trait reset is clipped"
-    sheet.get_by_role("button", name="반말").click()
-    sheet.get_by_role("button", name="적용 (1명)").click()
-    sheet.wait_for(state="hidden")
-    page.get_by_role("button", name="성향 선택 (1개 적용됨)").click()
-    sheet.get_by_role("button", name="전체").click()
-    sheet.get_by_role("button", name="적용 (1명)").click()
-    sheet.wait_for(state="hidden")
     page.get_by_text("Aya", exact=True).click()
     page.get_by_role("heading", name="Aya 프로필", exact=True).wait_for()
+    assert page.get_by_role("heading", name="한눈에 보기").count() == 0
+    clipped = page.evaluate(
+        """() => Array.from(document.querySelector('[data-profile-scroll]')?.children ?? [])
+            .filter(el => el.scrollHeight > el.clientHeight + 2).length"""
+    )
+    assert clipped == 0, f"PartnerProfile scroll child clipped: {clipped}"
     assert page.get_by_role("dialog").count() == 0
     button = page.get_by_role("button", name="즐겨찾기", exact=True)
     button.evaluate("b => { b.click(); b.click() }")
@@ -533,7 +526,13 @@ def check_css_and_motion(browser, base: str) -> None:
             "el => getComputedStyle(el).backgroundColor"
         )
         assert all_lang_bg == "rgb(22, 107, 91)", f"active filter pill should be teal accent: {all_lang_bg}"
-        page.get_by_role("button", name="성향 선택").click()
+        page.get_by_text("Aya", exact=True).click()
+        page.get_by_role("button", name="즐겨찾기", exact=True).click()
+        toast = page.locator("[popover] [role='status']").first
+        toast.wait_for(state="visible")
+        assert "담았어요" in toast.inner_text(), toast.inner_text()
+        page.get_by_role("button", name="편지함 열기", exact=True).click()
+        page.get_by_role("button", name="편지 쓰기", exact=True).click()
         sheet_panel = page.get_by_role("dialog").locator("[role='presentation']")
         sheet_panel.wait_for(state="visible")
         if not reduced:
@@ -545,12 +544,6 @@ def check_css_and_motion(browser, base: str) -> None:
             assert has_motion, "bottom sheet opened without transition/animation"
         page.keyboard.press("Escape")
         page.get_by_role("dialog").wait_for(state="detached")
-
-        page.get_by_text("Aya", exact=True).click()
-        page.get_by_role("button", name="즐겨찾기", exact=True).click()
-        toast = page.locator("[popover] [role='status']").first
-        toast.wait_for(state="visible")
-        assert "담았어요" in toast.inner_text(), toast.inner_text()
         assert not errors, errors
         context.close()
 
