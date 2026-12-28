@@ -81,7 +81,7 @@ func TestActivityAndFence(t *testing.T) {
 		t.Fatal(err)
 	}
 	ids := Population{"a"}
-	w := Worker{Pool: p, Clock: func() time.Time { return at }}
+	w := Worker{Pool: p, Clock: func() time.Time { return at }, Roster: make([]persona.Sheet, 1)}
 	w.Roster[0].PersonaID = "a"
 	w.Roster[0].PhotoCatalog = []persona.Photo{{EpisodeTags: []string{"walk"}}}
 	w.Roster[0].Profile.TimeZone = "Asia/Tokyo"
@@ -171,7 +171,7 @@ func TestPublication(t *testing.T) {
 	http.DefaultTransport = localOnly{dest, srv.Client().Transport}
 	defer func() { http.DefaultTransport = old }()
 	l := billing.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000000, Output: 1000000}}}
-	w := Worker{Pool: p, Clock: func() time.Time { return at }, Model: "gemini-test", Client: gemini.New(l, "synthetic")}
+	w := Worker{Pool: p, Clock: func() time.Time { return at }, Model: "gemini-test", Client: gemini.New(l, "synthetic"), Roster: make([]persona.Sheet, 1)}
 	w.Roster[0].PersonaID = "a"
 	w.Roster[0].PhotoCatalog = []persona.Photo{{EpisodeTags: []string{"walk"}}}
 	w.Roster[0].Profile.TimeZone = "Asia/Tokyo"
@@ -258,7 +258,7 @@ func TestWorldPromptRecentEpisodesAndSize(t *testing.T) {
 	if err := SeedWorld(ctx, p, at, sheets); err != nil {
 		t.Fatal(err)
 	}
-	var ids Population
+	ids := make(Population, len(sheets))
 	for i, s := range sheets {
 		ids[i] = s.PersonaID
 	}

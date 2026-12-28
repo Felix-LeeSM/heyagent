@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/Felix-LeeSM/heyagent/internal/auth/store"
@@ -37,7 +38,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		Budget:   billing.Ledger{Pool: accounts.Pool},
 	}
 	inbox := httpapi.Mail{API: api, Roster: sheets, Clock: time.Now}
-	workerRoster := sheets
+	workerRoster := slices.Clone(sheets)
 	worker := mail.Worker{World: public.Worker{Roster: workerRoster, Pool: accounts.Pool, Clock: time.Now}, Catalog: personas.Works()}
 	avatars := map[string]string{}
 	assets := map[string]map[string]mail.Asset{}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Felix-LeeSM/heyagent/internal/genai/gemini"
+	"github.com/Felix-LeeSM/heyagent/internal/persona"
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
 
 	"github.com/Felix-LeeSM/heyagent/internal/budget"
@@ -47,7 +48,7 @@ INSERT INTO letter_photos(letter_id,source,object_key,width,height) SELECT i,'us
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := Worker{}
+	w := Worker{World: public.Worker{Roster: make([]persona.Sheet, 1)}}
 	w.World.Clock = func() time.Time { return now }
 	w.World.Roster[0].PersonaID = "a"
 	w.World.Model = "a"
@@ -175,7 +176,7 @@ INSERT INTO relationship_facts(user_id,persona_id,thread_id,fact_key,value,sourc
 	if err = l.Configure(ctx, 100000, []string{"gemini-test"}, false); err != nil {
 		t.Fatal(err)
 	}
-	w := Worker{World: public.Worker{Pool: p, Clock: func() time.Time { return at }, Model: "gemini-test", Client: gemini.New(l, "synthetic")}, Catalog: public.Catalog{"book": "Book"}}
+	w := Worker{World: public.Worker{Pool: p, Clock: func() time.Time { return at }, Model: "gemini-test", Client: gemini.New(l, "synthetic"), Roster: make([]persona.Sheet, 1)}, Catalog: public.Catalog{"book": "Book"}}
 	w.World.Roster[0].PersonaID = "a"
 	w.World.Roster[0].Profile.PrimaryLanguage = "en"
 	for n := 1; n <= 5; n++ {

@@ -108,6 +108,19 @@ ON CONFLICT(user_id,persona_id) DO UPDATE SET last_activity_at=now() RETURNING i
 SELECT $1,coalesce(max(seq),0)+1,'user',$2,$3,now(),now() FROM letters WHERE thread_id=$1 RETURNING id`, thread, letters.Split(text), text).Scan(&id); err != nil {
 			return err
 		}
+		if _, err := tx.Exec(ctx, `UPDATE persona_world_state
+SET last_interaction_at = GREATEST(coalesce(last_interaction_at, $2), $2),
+    pending_catchup = CASE
+        WHEN last_interaction_at IS NOT NULL AND $2 - last_interaction_at >= interval '14 days' THEN true
+        ELSE pending_catchup
+    END,
+    next_tick_at = CASE
+        WHEN last_interaction_at IS NULL OR $2 - last_interaction_at >= interval '90 days' THEN $2
+        ELSE next_tick_at
+    END
+WHERE persona_id = $1`, sheet.PersonaID, at); err != nil {
+			return err
+		}
 		for _, u := range uploads {
 			if err := u.Attach(ctx, tx, id); err != nil {
 				return err
@@ -284,7 +297,7 @@ FROM letter_photos f JOIN letters l ON l.id=f.letter_id JOIN threads t ON t.id=l
 	return rec, err
 }
 
-func (s Store) AdminTransitionJob(ctx context.Context, id int64, action string, roster [16]persona.Sheet, at time.Time) error {
+func (s Store) AdminTransitionJob(ctx context.Context, id int64, action string, roster []persona.Sheet, at time.Time) error {
 	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
 		var thread int64
 		var person, current string

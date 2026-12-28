@@ -33,6 +33,7 @@ INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) VALUES(1,1,1);`)
 	w := Worker{}
 	w.World.Pool = p
 	w.World.Clock = func() time.Time { return at }
+	w.World.Roster = make([]persona.Sheet, 2)
 	w.World.Roster[0] = persona.Sheet{PersonaID: "a", Profile: persona.Profile{TimeZone: "Asia/Tokyo", ReplyTempo: "hours_to_day", ScheduleProfile: "weekday_office"}}
 	if err := w.Deliver(ctx, nil); !errors.Is(err, pgx.ErrNoRows) {
 		t.Fatal(err)

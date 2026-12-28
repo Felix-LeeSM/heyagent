@@ -13,7 +13,7 @@ func TestSeedWorld(t *testing.T) {
 	p := dbtest.Open(t)
 	ctx := t.Context()
 	now := time.Unix(0, 0)
-	var sheets [16]persona.Sheet
+	sheets := make([]persona.Sheet, 16)
 	for i := range sheets {
 		s := &sheets[i]
 		s.PersonaID = fmt.Sprintf("p%02d", i)

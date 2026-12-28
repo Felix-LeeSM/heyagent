@@ -39,7 +39,7 @@ INSERT INTO notifications(id,user_id,kind) VALUES(1,1,'delayed'),(2,1,'delivered
 	mux := http.NewServeMux()
 	c := Controls{API: a}
 	c.Ledger.Pool = p
-	c.Worker.World.Roster[0] = persona.Sheet{PersonaID: "a", Profile: persona.Profile{TimeZone: "Asia/Tokyo", ReplyTempo: "hours_to_day", ScheduleProfile: "weekday_office"}}
+	c.Worker.World.Roster = []persona.Sheet{{PersonaID: "a", Profile: persona.Profile{TimeZone: "Asia/Tokyo", ReplyTempo: "hours_to_day", ScheduleProfile: "weekday_office"}}}
 	c.Worker.World.Clock = func() time.Time { return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC) }
 	c.Register(mux)
 	call := func(user int, origin, method, path, body string, status int) string {

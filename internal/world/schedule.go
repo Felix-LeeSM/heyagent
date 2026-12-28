@@ -6,19 +6,68 @@ import (
 )
 
 const period = 84 * time.Hour
+const relaxedPeriod = 14 * 24 * time.Hour
+const lowPeriod = 30 * 24 * time.Hour
 const idle = 14 * 24 * time.Hour
+const relaxedAfter = 14 * 24 * time.Hour
+const lowAfter = 45 * 24 * time.Hour
+const dormantAfter = 90 * 24 * time.Hour
 
-func NextSlot(now time.Time, index int) time.Time {
-	const seconds = int64(period / time.Second)
-	offset := int64(index) * seconds / 16
+func DecayTier(now, lastInteraction time.Time) string {
+	if lastInteraction.IsZero() {
+		return "dormant"
+	}
+	elapsed := now.Sub(lastInteraction)
+	switch {
+	case elapsed < relaxedAfter:
+		return "active"
+	case elapsed < lowAfter:
+		return "relaxed"
+	case elapsed < dormantAfter:
+		return "low"
+	default:
+		return "dormant"
+	}
+}
+
+func DecayInterval(now, lastInteraction time.Time) (time.Duration, bool) {
+	switch DecayTier(now, lastInteraction) {
+	case "active":
+		return period, true
+	case "relaxed":
+		return relaxedPeriod, true
+	case "low":
+		return lowPeriod, true
+	default:
+		return 0, false
+	}
+}
+
+func NextSlotFor(now time.Time, index, total int, interval time.Duration) time.Time {
+	if total < 1 {
+		total = 1
+	}
+	if interval <= 0 {
+		interval = period
+	}
+	seconds := int64(interval / time.Second)
+	if seconds < 1 {
+		seconds = int64(period / time.Second)
+	}
+	offset := int64(index) * seconds / int64(total)
 	delta := seconds - ((now.Unix()-offset)%seconds+seconds)%seconds
 	return time.Unix(now.Unix()+delta, 0).UTC()
+}
+
+func NextSlot(now time.Time, index int) time.Time {
+	return NextSlotFor(now, index, 16, period)
 }
 
 type Tick struct {
 	Status             string
 	Attempts           int
 	Next, Retry, Lease time.Time
+	LastInteraction    time.Time
 	Generation         int64
 	Catchup            bool
 }
@@ -26,7 +75,7 @@ type Tick struct {
 type Scheduler struct {
 	State  string
 	Last   time.Time
-	People [16]Tick
+	People []Tick
 }
 
 func (s Scheduler) Sync(now time.Time, activity bool) Scheduler {
@@ -46,13 +95,26 @@ func (s Scheduler) Sync(now time.Time, activity bool) Scheduler {
 		s.Last = now
 	}
 	if first || asleep {
+		people := make([]Tick, len(s.People))
+		total := len(s.People)
 		for i, p := range s.People {
 			status := "ok"
 			if p.Status == "paused" {
 				status = "paused"
 			}
-			s.People[i] = Tick{Status: status, Next: NextSlot(now, i), Generation: p.Generation + 1, Catchup: asleep}
+			interval, active := DecayInterval(now, p.LastInteraction)
+			if !active {
+				interval = period
+			}
+			people[i] = Tick{
+				Status:          status,
+				Next:            NextSlotFor(now, i, total, interval),
+				LastInteraction: p.LastInteraction,
+				Generation:      p.Generation + 1,
+				Catchup:         asleep && active,
+			}
 		}
+		s.People = people
 	}
 	return s
 }
@@ -65,6 +127,13 @@ func (s Scheduler) Claim(now time.Time, index int) (Tick, bool) {
 	if p.Status == "paused" || p.Lease.After(now) {
 		return Tick{}, false
 	}
+	interval, active := DecayInterval(now, p.LastInteraction)
+	if !active && !p.Catchup {
+		return Tick{}, false
+	}
+	if !active {
+		interval = period
+	}
 	if p.Status == "retrying" {
 		if p.Retry.IsZero() || now.Before(p.Retry) {
 			return Tick{}, false
@@ -72,12 +141,16 @@ func (s Scheduler) Claim(now time.Time, index int) (Tick, bool) {
 	} else if !p.Catchup && now.Before(p.Next) {
 		return Tick{}, false
 	}
-	p.Catchup = p.Catchup || now.Sub(p.Next) >= period
+	p.Catchup = p.Catchup || now.Sub(p.Next) >= interval
 	p.Generation++
 	return p, true
 }
 
 func (p Tick) Finish(now time.Time, index int, success bool) Tick {
+	return p.FinishFor(now, index, 16, success)
+}
+
+func (p Tick) FinishFor(now time.Time, index, total int, success bool) Tick {
 	delays := [...]time.Duration{10 * time.Minute, 30 * time.Minute, 2 * time.Hour}
 	if !success && p.Attempts >= 0 && p.Attempts < len(delays) {
 		p.Lease = time.Time{}
@@ -90,7 +163,16 @@ func (p Tick) Finish(now time.Time, index int, success bool) Tick {
 	if !success {
 		status = "error"
 	}
-	return Tick{Status: status, Next: NextSlot(now, index), Generation: p.Generation}
+	interval, active := DecayInterval(now, p.LastInteraction)
+	if !active {
+		interval = period
+	}
+	return Tick{
+		Status:          status,
+		Next:            NextSlotFor(now, index, total, interval),
+		LastInteraction: p.LastInteraction,
+		Generation:      p.Generation,
+	}
 }
 
 func Density(roll uint64) string {

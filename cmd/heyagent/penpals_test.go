@@ -39,7 +39,7 @@ func TestPenpals(t *testing.T) {
 		}
 	}
 	var ok bool
-	if err := p.QueryRow(ctx, "SELECT count(*)=16 AND NOT EXISTS(SELECT FROM ai_budget_ledger) FROM persona_world_state").Scan(&ok); err != nil || !ok {
+	if err := p.QueryRow(ctx, "SELECT count(*)>=16 AND NOT EXISTS(SELECT FROM ai_budget_ledger) FROM persona_world_state").Scan(&ok); err != nil || !ok {
 		t.Fatal(err)
 	}
 }

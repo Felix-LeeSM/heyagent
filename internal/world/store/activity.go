@@ -9,7 +9,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-type Population [16]string
+type Population []string
 
 func (ids Population) Sync(ctx context.Context, pool *pgxpool.Pool, now time.Time, activity bool) error {
 	// Skip FOR UPDATE on steady-state reads and polls when no scheduler transition is due.
@@ -32,11 +32,18 @@ func (ids Population) Sync(ctx context.Context, pool *pgxpool.Pool, now time.Tim
 		if last != nil {
 			s.Last = *last
 		}
+		isFirst := last == nil
+		isAsleep := !isFirst && s.Sync(now, false).State == "paused_idle"
+		s.People = make([]world.Tick, len(ids))
 		update := s.Sync(now, activity)
-		if activity && (last == nil || s.Sync(now, false).State == "paused_idle") {
+		if activity && (isFirst || isAsleep) {
 			for i, id := range ids {
-				_, err := tx.Exec(ctx, `UPDATE persona_world_state SET next_tick_at=$2,pending_catchup=$3,lease_generation=lease_generation+1,lease_until=NULL,
-status=CASE WHEN status='paused' THEN status ELSE 'ok' END,attempt_count=0,next_attempt_at=NULL,last_error_code=NULL WHERE persona_id=$1`, id, update.People[i].Next, update.People[i].Catchup)
+				_, err := tx.Exec(ctx, `UPDATE persona_world_state SET
+next_tick_at=$2,
+pending_catchup=CASE WHEN $3 AND last_interaction_at IS NOT NULL AND last_interaction_at > $4::timestamptz - interval '90 days' THEN true ELSE false END,
+lease_generation=lease_generation+1,lease_until=NULL,
+status=CASE WHEN status='paused' THEN status ELSE 'ok' END,attempt_count=0,next_attempt_at=NULL,last_error_code=NULL
+WHERE persona_id=$1`, id, update.People[i].Next, isAsleep, now)
 				if err != nil {
 					return err
 				}
