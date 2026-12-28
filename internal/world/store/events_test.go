@@ -28,7 +28,7 @@ func TestConcurrentEvents(t *testing.T) {
 	ctx := t.Context()
 	p := dbtest.Open(t)
 	at := time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC)
-	if _, err := p.Exec(ctx, "INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',current_date,now())"); err != nil {
+	if _, err := p.Exec(ctx, "INSERT INTO persona_world_state(persona_id,local_date,next_tick_at,last_interaction_at) VALUES('a',current_date,now(),$1)", at.Add(-2*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	c := Catalog{"1": "one", "2": "two", "3": "three", "4": "four"}
@@ -131,7 +131,7 @@ func TestPublication(t *testing.T) {
 	ctx := t.Context()
 	p := dbtest.Open(t)
 	at := time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC)
-	if _, err := p.Exec(ctx, "INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',current_date,now())"); err != nil {
+	if _, err := p.Exec(ctx, "INSERT INTO persona_world_state(persona_id,local_date,next_tick_at,last_interaction_at) VALUES('a',current_date,now(),$1)", at.Add(-2*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if err := (Population{"a"}).Sync(ctx, p, at, true); err != nil {
@@ -416,16 +416,19 @@ NOT EXISTS(SELECT FROM persona_episodes WHERE persona_id='a' AND seq=3) AND
 EXISTS(SELECT FROM persona_episodes WHERE persona_id='a' AND seq=5)`).Scan(&ok); err != nil || !ok {
 		t.Fatal("episode compaction did not preserve milestones and recent 12 rows", err)
 	}
-	// Verify a failed manual tick on a dormant persona does not arm background retries.
-	if _, err := p.Exec(ctx, "UPDATE persona_world_state SET last_interaction_at=NULL,pending_catchup=false,lease_until=$1,lease_generation=2,version=17 WHERE persona_id='a'", at.Add(time.Minute)); err != nil {
+	// Verify a failed manual tick on a dormant persona clears pending_catchup and does not arm background retries.
+	if _, err := p.Exec(ctx, "UPDATE persona_world_state SET last_interaction_at=NULL,pending_catchup=true,lease_until=NULL,lease_generation=2,version=17 WHERE persona_id='a'"); err != nil {
 		t.Fatal(err)
 	}
-	dr := run{
-		Tick:    world.Tick{Status: "ok", Generation: 2, Next: at.Add(-96 * time.Hour), Catchup: false},
-		id:      "a",
-		date:    "2027-01-15",
-		density: "routine_variation",
-		version: 17,
+	dr, err := w.prepare(ctx, 0, "manual", at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dr.Catchup {
+		t.Fatal("expected manual dormant tick to clear Catchup")
+	}
+	if _, err := p.Exec(ctx, "UPDATE persona_world_state SET lease_until=$1,lease_generation=$2,pending_catchup=$3 WHERE persona_id='a'", at.Add(time.Minute), dr.Generation, dr.Catchup); err != nil {
+		t.Fatal(err)
 	}
 	if err := pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		return dr.finish(ctx, tx, 0, 1, at, world.Scene{}, world.ErrCodeWorld)
