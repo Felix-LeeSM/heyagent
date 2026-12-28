@@ -2,6 +2,7 @@ package genai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 
 	"github.com/Felix-LeeSM/heyagent/internal/budget/store"
@@ -14,10 +15,21 @@ var (
 	ErrTemporary = errors.New("transient model failure")
 )
 
+type Tool struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Parameters  map[string]any `json:"parameters,omitempty"`
+}
+
+type ToolHandler func(ctx context.Context, name string, args json.RawMessage) (map[string]any, error)
+
 type Request struct {
-	Call   store.Call
-	Text   string
-	Images [][]byte
+	Call          store.Call
+	Text          string
+	Images        [][]byte
+	Tools         []Tool
+	HandleTool    ToolHandler
+	MaxToolRounds int
 }
 
 type Client interface {

@@ -97,7 +97,17 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 	if err != nil {
 		return err
 	}
-	req := genai.Request{Text: b.Text, Call: billing.Call{Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: w.World.Model, Attempt: j.Attempt + 1, Photos: len(b.Keys), Reason: "user_letter_reply"}}
+	zone := s.Profile.TimeZone
+	if zone == "" {
+		zone = "UTC"
+	}
+	req := genai.Request{
+		Text:          b.Text,
+		Tools:         RecallToolDefs(),
+		HandleTool:    j.RecallHandler(p, zone),
+		MaxToolRounds: 2,
+		Call:          billing.Call{Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: w.World.Model, Attempt: j.Attempt + 1, Photos: len(b.Keys), Reason: "user_letter_reply"},
+	}
 	if j.Attempt > 0 {
 		req.Call.Reason = "user_letter_reply_retry"
 	}

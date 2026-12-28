@@ -1,6 +1,7 @@
 package gemini
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"testing"
 
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
+	"github.com/Felix-LeeSM/heyagent/internal/genai"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/Felix-LeeSM/heyagent/internal/budget"
@@ -208,5 +210,98 @@ func TestHeliumThinkingLevelWorldAndInt64Overflow(t *testing.T) {
 	var failedAttempt2 bool
 	if err := p.QueryRow(ctx, "SELECT status='failed' AND error_code='E_WORLD' AND settled_micros IS NULL FROM ai_budget_ledger WHERE attempt_no=2").Scan(&failedAttempt2); err != nil || !failedAttempt2 {
 		t.Fatalf("expected attempt 2 to be rejected by send() overflow guard: %v %v", failedAttempt2, err)
+	}
+}
+
+func TestToolCallingLoopPrefixAndCaps(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1); INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a'); INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now())`); err != nil {
+		t.Fatal(err)
+	}
+	l := store.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000000, Output: 2000000, Thinking: 3000000, Cap: 64}}}
+	if err := l.Configure(ctx, 200000, []string{"gemini-test"}, false); err != nil {
+		t.Fatal(err)
+	}
+
+	var step atomic.Int32
+	var firstPrefix string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Contents []json.RawMessage `json:"contents"`
+			Tools    []json.RawMessage `json:"tools"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Errorf("decode body: %v", err)
+			return
+		}
+		switch step.Add(1) {
+		case 1:
+			firstPrefix = string(body.Contents[0])
+			if len(body.Tools) != 1 || len(body.Contents) != 1 {
+				t.Errorf("turn 1 unexpected tools=%d contents=%d", len(body.Tools), len(body.Contents))
+			}
+			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"role":"model","parts":[{"functionCall":{"name":"recall_our_letters","args":{"must_any_groups":[["coffee"]]}},"thoughtSignature":"sig-abc"}]}}],"usageMetadata":{"promptTokenCount":50,"candidatesTokenCount":10,"thoughtsTokenCount":0,"totalTokenCount":60,"serviceTier":"flex"}}`))
+		case 2:
+			if string(body.Contents[0]) != firstPrefix {
+				t.Errorf("turn 2 altered prefix content for implicit cache")
+			}
+			if len(body.Tools) != 1 || len(body.Contents) != 3 {
+				t.Errorf("turn 2 unexpected tools=%d contents=%d", len(body.Tools), len(body.Contents))
+			}
+			if !strings.Contains(string(body.Contents[1]), `"thoughtSignature":"sig-abc"`) {
+				t.Errorf("turn 2 lost thoughtSignature: %s", body.Contents[1])
+			}
+			if !strings.Contains(string(body.Contents[2]), `"error":"unavailable"`) {
+				t.Errorf("turn 2 expected safe unavailable error: %s", body.Contents[2])
+			}
+			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"role":"model","parts":[{"functionCall":{"name":"recall_world_history","args":{}}}]}}],"usageMetadata":{"promptTokenCount":13500,"candidatesTokenCount":10,"thoughtsTokenCount":0,"totalTokenCount":13510,"serviceTier":"flex"}}`))
+		case 3:
+			if len(body.Tools) != 0 || len(body.Contents) != 5 {
+				t.Errorf("turn 3 must omit tools: tools=%d contents=%d", len(body.Tools), len(body.Contents))
+			}
+			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"role":"model","parts":[{"text":"{\"reply_paragraphs\":[[\"ok\"]]}"}]}}],"usageMetadata":{"promptTokenCount":15000,"candidatesTokenCount":12,"thoughtsTokenCount":0,"totalTokenCount":15012,"serviceTier":"flex"}}`))
+		}
+	}))
+	defer srv.Close()
+
+	c := New(l, "synthetic")
+	c.endpoint = srv.URL + "/"
+	var claims atomic.Int32
+	var toolCalls atomic.Int32
+	req := Request{
+		Text: "synthetic prompt",
+		Call: store.Call{Model: "gemini-test", Ref: 1, User: 1, Persona: "a", Thread: 1, Reason: "user_letter_reply", Attempt: 1},
+		Tools: []genai.Tool{{
+			Name:        "recall_our_letters",
+			Description: "search",
+			Parameters:  map[string]any{"type": "OBJECT"},
+		}},
+		MaxToolRounds: 5, // must clamp to 2
+		HandleTool: func(_ context.Context, name string, _ json.RawMessage) (map[string]any, error) {
+			if toolCalls.Add(1) == 1 {
+				return nil, errors.New("raw db error must not leak")
+			}
+			return map[string]any{"results": []string{"hit"}}, nil
+		},
+	}
+	data, err := c.GenerateWith(ctx, req, func(pgx.Tx) error {
+		claims.Add(1)
+		return nil
+	})
+	if err != nil || string(data) != `{"reply_paragraphs":[["ok"]]}` {
+		t.Fatalf("unexpected result: %s %v", data, err)
+	}
+	if claims.Load() != 1 || toolCalls.Load() != 2 || step.Load() != 3 {
+		t.Fatalf("claims=%d toolCalls=%d steps=%d", claims.Load(), toolCalls.Load(), step.Load())
+	}
+	var settledCount int
+	if err := p.QueryRow(ctx, "SELECT count(*) FROM ai_budget_ledger WHERE status='settled'").Scan(&settledCount); err != nil || settledCount != 3 {
+		t.Fatalf("expected 3 settled ledger rows, got %d (%v)", settledCount, err)
+	}
+	worldReq := req
+	worldReq.Call.World = true
+	if _, err := c.Generate(ctx, worldReq); !errors.Is(err, ErrConfig) {
+		t.Fatalf("world call with tools must fail closed: %v", err)
 	}
 }
