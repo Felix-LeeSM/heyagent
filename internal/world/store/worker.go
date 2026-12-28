@@ -188,7 +188,7 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 				digestHint = fmt.Sprintf(" 이정표가 쌓였으니 필요하면 오래된 사건을 season_digest{season:%q,summary(120자 이내)}로 압축할 것.", season)
 			}
 		}
-		base := fmt.Sprintf("모든 문장은 한국어로 작성. 모든 필드 비우지 말고 글자 수 엄수 JSON 반환: current_status(짧은 구 15자 이내), active_goal_note(한 문장 45자 이내), episode_summary(2문장 110자 이내), daily_anchors{meal_note, commute_note, small_detail}(각 20자 이내), photo_tag(%v 중 하나 또는 null), milestone_note(몇 달 뒤에도 기억할 굵직한 사건·진전일 때만 50자 이내 한 줄, 평범한 일상은 null), keywords(검색용 핵심어 3~6개 배열). 추천인 추측 금지. 거주지·직업·성격은 유지하되 이전 상태·daily_anchors·최근 에피소드 문구를 복사하지 말고 현지 날짜·계절·요일·오늘 흐름에 맞춰 식사·동선·작은 관찰과 사건을 새롭게 바꿀 것.%s%s 현지 날짜 %s %s. 공백 요약 %t. 오늘 흐름: %s. 이전 상태 %s %s %s.\n%s", r.tags, decayHint, digestHint, r.date, koreanWeekday(now.In(loc).Weekday()), t.Catchup, densityHint(r.density), status, goal, anchors, s.WorldPrompt())
+		base := fmt.Sprintf("한국어 JSON 반환(글자수 엄수): current_status(15자), active_goal_note(45자), episode_summary(2문장 110자), daily_anchors{meal_note,commute_note,small_detail}(각 20자), photo_tag(%v|null), milestone_note(중요 사건 50자|null), keywords(핵심어 3~6개). 추천인 추측 금지. 거주지·직업·성격 유지, 이전 문구 복사 금지, 현지 날짜·계절·흐름 반영.%s%s 현지 날짜 %s %s. 공백 요약 %t. 오늘 흐름: %s. 이전 상태 %s %s %s.\n%s", r.tags, decayHint, digestHint, r.date, koreanWeekday(now.In(loc).Weekday()), t.Catchup, densityHint(r.density), status, goal, anchors, s.WorldPrompt())
 		r.prompt = base
 		remaining := 4000 - len(r.prompt)
 		var keptSeasons []string
