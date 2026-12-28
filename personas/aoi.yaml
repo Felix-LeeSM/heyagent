@@ -179,7 +179,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 서점 창가
+    text: 가모가와 징검다리
 trusted:
 - key: cookbook_dream
   min_tone_stage: 2

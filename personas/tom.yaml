@@ -179,7 +179,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 흐린 들판 헛간
+    text: 캔터베리 평원과 설산
 trusted:
 - key: lonely_workshop
   min_tone_stage: 2

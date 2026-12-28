@@ -173,13 +173,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 종이 샘플 묶음
+    text: 세토내해 페리 선착장
 - photo_id: chisato-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 좁은 시장 아케이드
+    text: 방파제 끝 붉은 등대
 trusted:
 - key: eyes_getting_tired
   min_tone_stage: 2

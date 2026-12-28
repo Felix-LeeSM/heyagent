@@ -179,7 +179,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 비 젖은 운하 보도
+    text: 붉은 벽돌 운하와 철교
 trusted:
 - key: invisible_craft
   min_tone_stage: 2

@@ -172,13 +172,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 보온병과 장보기 메모
+    text: 사찰 석등과 기와 처마
 - photo_id: noriko-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 사슴 없는 조용한 공원
+    text: 오후 햇빛 드는 나라 공원
 trusted:
 - key: empty_nest_approaching
   min_tone_stage: 2

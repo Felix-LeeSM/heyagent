@@ -180,7 +180,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 비 오는 고가 밑
+    text: 해 질 녘 고베 항구
 trusted:
 - key: stage_comparison
   min_tone_stage: 2

@@ -171,13 +171,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 말리는 흙 컵
+    text: 언덕길 케이블카 선로
 - photo_id: mei-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 안개 낀 언덕 전차
+    text: 안개 속 금문교 주탑
 trusted:
 - key: layoff_anxiety
   min_tone_stage: 2

@@ -179,7 +179,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 새벽 어시장 항구
+    text: 새벽 하코다테 만
 trusted:
 - key: dawn_loneliness
   min_tone_stage: 2

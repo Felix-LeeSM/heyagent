@@ -181,7 +181,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 갓 구운 작은 과자
+    text: 눈 덮인 붉은 벽돌 청사
 trusted:
 - key: lost_recipe
   min_tone_stage: 2

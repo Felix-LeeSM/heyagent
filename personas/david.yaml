@@ -174,13 +174,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 먼지 묻은 작업 장갑
+    text: 인도양 석회암 해안
 - photo_id: david-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 건조한 해안 도로
+    text: 붉은 흙길과 유칼립투스
 trusted:
 - key: heat_exhaustion_age
   min_tone_stage: 2

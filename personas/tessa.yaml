@@ -178,7 +178,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 흐린 날 페리 터미널
+    text: 항구 너머 화산섬
 trusted:
 - key: seasickness_secret
   min_tone_stage: 2

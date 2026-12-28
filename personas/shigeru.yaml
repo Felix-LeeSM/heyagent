@@ -172,13 +172,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 나무 빨래집게 통
+    text: 돌다리 옆 노면전차
 - photo_id: shigeru-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 비탈길 돌계단
+    text: 항구가 보이는 비탈길
 trusted:
 - key: shop_succession
   min_tone_stage: 2

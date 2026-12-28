@@ -178,7 +178,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 구름 낀 방파제
+    text: 맑은 날 오키나와 바다
 trusted:
 - key: island_restlessness
   min_tone_stage: 2

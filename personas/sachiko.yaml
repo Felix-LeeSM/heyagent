@@ -172,13 +172,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 수채 물감 팔레트
+    text: 아침 북알프스 설산
 - photo_id: sachiko-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 아침 서리 낀 뜰
+    text: 해자에 비친 마쓰모토 성
 trusted:
 - key: lonely_closing_hours
   min_tone_stage: 2

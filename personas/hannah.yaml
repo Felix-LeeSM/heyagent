@@ -183,7 +183,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 언덕의 마른 풀
+    text: 에든버러 석조 지붕들
 trusted:
 - key: fathers_book
   min_tone_stage: 2
