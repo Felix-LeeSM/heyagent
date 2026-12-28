@@ -35,7 +35,7 @@ status: draft
 | --- | --- | --- |
 | 불변 정체성 경계 | 직업, 거주 도시, 가족 구성, 고정 주변 인물 3~5명 명단(변경 금지 검사) | 불변 경계 안에서 자연스럽게 이어지는 주변 인물 안부와 직장·동네 소묘 |
 | 변화 밀도 주사위 | `routine_variation 60%` / `goal_progress_or_hiccup 25%` / `social_or_local_happening 15%` (동일 패턴 과밀 방지) | 주사위 등급에 맞춘 이번 3~4일간의 생활 에피소드 1건(`episode_summary`) |
-| 장기 목표·계절 흐름 | 캐릭터 현지 날짜·계절·요일, 현재 진행 중인 취미·목표 경과 일수 | 목표 진행 메모(`active_goal_note`)와 `펜팔 찾기` 카드용 한 줄 근황(`current_status`, 25자 이내) |
+| 장기 목표·계절 흐름 | 캐릭터 현지 날짜·계절·요일, 현재 진행 중인 취미·목표 경과 일수 | 목표 진행 메모(`active_goal_note`)와 운영 월드 화면(`오늘의 장면`)용 한 줄 근황(`current_status`, 25자 이내) |
 | 공용 문화·일상 단서 | 해당 구간의 공개 행사 및 정산 완료된 추천 관람(`persona_events`) | 사용자 A·B 누가 물어도 일관되게 답할 식사·통근길·소품 단서(`daily_anchors`)와 사진 태그(`photo_tag?`) |
 
 정적 캐릭터 시트의 다국어 문구만 [NaturalText](../architecture/persona-text.md#natural-text)로 검증하며, 월드 틱의 런타임 JSON 출력과 DB 저장 값은 일반 UTF-8 문자열을 사용한다.

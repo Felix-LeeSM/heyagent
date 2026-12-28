@@ -5,7 +5,13 @@ import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
 import Photo from '#lib/components/ui/Photo.svelte';
-import { avatarPhoto, filterPoolPeople, formatLocalTime, type Penpal } from '#lib/domain/mail.ts';
+import {
+	avatarPhoto,
+	filterPoolPeople,
+	formatLocalTime,
+	langAttr,
+	type Penpal
+} from '#lib/domain/mail.ts';
 
 interface Props {
 	people: Penpal[];
@@ -155,9 +161,14 @@ const langOptions = [
 									</span>
 								</div>
 
-								<p class="line-clamp-2 text-caption leading-snug text-ink-2 [overflow-wrap:anywhere]">
-									{person.status}
-								</p>
+								{#if person.quote}
+									<p
+										lang={langAttr(person.language)}
+										class="pp-letter-font line-clamp-2 text-caption leading-snug text-ink-2 [overflow-wrap:anywhere]"
+									>
+										{person.quote}
+									</p>
+								{/if}
 
 								{#if interests.length > 0}
 									<div class="flex flex-wrap items-center gap-1">
