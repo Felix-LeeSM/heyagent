@@ -88,10 +88,10 @@ func truncateRunes(s string, limit int) string {
 func capItems[T any](items []T, maxBytes int) []T {
 	out := make([]T, 0, len(items))
 	for _, item := range items {
-		candidate := append(out, item)
+		candidate := append(out[:len(out):len(out)], item)
 		raw, err := json.Marshal(candidate)
 		if err != nil || len(raw) > maxBytes {
-			break
+			continue
 		}
 		out = candidate
 	}

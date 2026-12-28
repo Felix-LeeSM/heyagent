@@ -41,6 +41,27 @@ func TestLimits(t *testing.T) {
 	if _, err := (Price{Input: 750000, Output: 3750000, Thinking: 1000000, Cap: 2048, Level: "low"}).Maximum(false, 0); err == nil {
 		t.Fatal("mismatched thinking/output rate accepted for thinkingLevel")
 	}
+	if n, err := rates["a"].MaximumWithExtraInput(false, 0, 4000); err != nil || n != 1815 {
+		t.Fatal("extra input reply max", n, err)
+	}
+	if rates.AllowsWithExtraInput(1814, "a", false, 0, 4000) || !rates.AllowsWithExtraInput(1815, "a", false, 0, 4000) {
+		t.Fatal("extra input allows boundary")
+	}
+	for _, tc := range []struct {
+		world bool
+		extra int
+	}{
+		{false, -1},
+		{false, MaxExtraInput + 1},
+		{true, 1},
+	} {
+		if _, err := rates["a"].MaximumWithExtraInput(tc.world, 0, tc.extra); err == nil {
+			t.Fatalf("expected error for world=%v extra=%d", tc.world, tc.extra)
+		}
+		if rates.AllowsWithExtraInput(100000, "a", tc.world, 0, tc.extra) {
+			t.Fatalf("expected AllowsWithExtraInput false for world=%v extra=%d", tc.world, tc.extra)
+		}
+	}
 }
 
 func TestValidateSettings(t *testing.T) {

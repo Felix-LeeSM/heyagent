@@ -260,7 +260,7 @@ func TestToolCallingLoopPrefixAndCaps(t *testing.T) {
 			if len(body.Tools) != 0 || len(body.Contents) != 5 {
 				t.Errorf("turn 3 must omit tools: tools=%d contents=%d", len(body.Tools), len(body.Contents))
 			}
-			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"role":"model","parts":[{"text":"{\"reply_paragraphs\":[[\"ok\"]]}"}]}}],"usageMetadata":{"promptTokenCount":15000,"candidatesTokenCount":12,"thoughtsTokenCount":0,"totalTokenCount":15012,"serviceTier":"flex"}}`))
+			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"role":"model","parts":[{"text":"{\"reply_paragraphs\":[[\"ok\"]]}"}]}}],"usageMetadata":{"promptTokenCount":15000,"candidatesTokenCount":1500,"thoughtsTokenCount":64,"totalTokenCount":16564,"serviceTier":"flex"}}`))
 		}
 	}))
 	defer srv.Close()
@@ -295,9 +295,13 @@ func TestToolCallingLoopPrefixAndCaps(t *testing.T) {
 	if claims.Load() != 1 || toolCalls.Load() != 2 || step.Load() != 3 {
 		t.Fatalf("claims=%d toolCalls=%d steps=%d", claims.Load(), toolCalls.Load(), step.Load())
 	}
-	var settledCount int
-	if err := p.QueryRow(ctx, "SELECT count(*) FROM ai_budget_ledger WHERE status='settled'").Scan(&settledCount); err != nil || settledCount != 3 {
-		t.Fatalf("expected 3 settled ledger rows, got %d (%v)", settledCount, err)
+	var ledgerOK bool
+	if err := p.QueryRow(ctx, "SELECT count(*)=3 AND min(reserved_micros)=16288 AND max(reserved_micros)=20288 FROM ai_budget_ledger WHERE status='settled'").Scan(&ledgerOK); err != nil || !ledgerOK {
+		t.Fatalf("expected 3 settled ledger rows with expanded follow-up reservation: %v (%v)", ledgerOK, err)
+	}
+	var notPaused bool
+	if err := p.QueryRow(ctx, "SELECT NOT ai_calls_paused FROM app_settings").Scan(&notPaused); err != nil || !notPaused {
+		t.Fatalf("follow-up tool round unexpectedly paused AI calls: %v (%v)", notPaused, err)
 	}
 	worldReq := req
 	worldReq.Call.World = true

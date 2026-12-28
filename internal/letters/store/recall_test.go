@@ -199,7 +199,8 @@ func TestPromptChronicleShedding(t *testing.T) {
 		}
 	}
 	now := time.Date(2026, 6, 15, 12, 0, 0, 0, time.UTC)
-	seasonJSON := `[{"season":"2026년 봄","summary":"` + strings.Repeat("봄", 100) + `"},{"season":"2025년 겨울","summary":"` + strings.Repeat("겨", 100) + `"}]`
+	// Seed oldest-first matching MergeSeasonDigests production order.
+	seasonJSON := `[{"season":"2025년 겨울","summary":"` + strings.Repeat("겨", 100) + `"},{"season":"2026년 봄","summary":"` + strings.Repeat("봄", 100) + `"}]`
 	exec(`INSERT INTO users(id) VALUES(1);
 INSERT INTO user_profiles(user_id,display_name,handle,japanese_level,english_level) VALUES(1,'test','test',1,1);
 INSERT INTO persona_world_state(persona_id,local_date,next_tick_at,season_digests) VALUES('a','2026-06-15',now(),'` + seasonJSON + `');
@@ -234,8 +235,22 @@ INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,mil
 		t.Fatalf("expected full seasons and milestones under 12000B (len=%d)", len(text))
 	}
 
-	// Inflate letter so oldest milestones shed before seasons; newest season stays longest.
-	huge := strings.Repeat("b", 10200)
+	// Compute letter length that exceeds 12,000B with both seasons + milestones, yet fits with 0 milestones and 1 newest season.
+	var fullPayload struct {
+		Milestones []json.RawMessage
+		Seasons    []json.RawMessage
+	}
+	idx0 := strings.Index(text, `{"Profile"`)
+	if idx0 < 0 || json.Unmarshal([]byte(text[idx0:]), &fullPayload) != nil {
+		t.Fatalf("failed to decode initial prompt payload JSON")
+	}
+	mRaw, _ := json.Marshal(fullPayload.Milestones)
+	oldestSeasonRaw, _ := json.Marshal(fullPayload.Seasons[0])
+	// With letter id=1 ("a"*2000), both seasons and all 3 milestones are present in `text`.
+	// Adding `delta` grows `original_text`/paragraphs by ~`delta` bytes (in `Letters[0].Body`),
+	// so subtracting `len(mRaw)` and `len(oldestSeasonRaw)/2` forces all milestones and the oldest season out while keeping the newest season.
+	delta := 12000 - len(text) + len(mRaw) + len(oldestSeasonRaw)/2
+	huge := strings.Repeat("b", 2000+delta)
 	if _, err := p.Exec(ctx, `UPDATE letters SET paragraphs=jsonb_build_array(jsonb_build_array($1::text)) WHERE id=1`, huge); err != nil {
 		t.Fatal(err)
 	}
@@ -253,14 +268,11 @@ INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,mil
 		Seasons    []json.RawMessage
 		Milestones []json.RawMessage
 	}
-	idx := strings.Index(text, "{\"Profile\"")
+	idx := strings.Index(text, `{"Profile"`)
 	if idx < 0 || json.Unmarshal([]byte(text[idx:]), &payload) != nil {
 		t.Fatalf("failed to decode prompt payload JSON")
 	}
-	if len(payload.Milestones) != 0 {
-		t.Fatalf("expected milestones to shed before seasons, got %d milestones and %d seasons", len(payload.Milestones), len(payload.Seasons))
-	}
-	if len(payload.Seasons) > 0 && !strings.Contains(string(payload.Seasons[0]), "2026년 봄") {
-		t.Fatalf("expected newest season retained when shedding oldest seasons: %s", payload.Seasons)
+	if len(payload.Milestones) != 0 || len(payload.Seasons) != 1 || !strings.Contains(string(payload.Seasons[0]), "2026년 봄") {
+		t.Fatalf("expected 0 milestones and only newest season 2026년 봄, got milestones=%d seasons=%s", len(payload.Milestones), payload.Seasons)
 	}
 }

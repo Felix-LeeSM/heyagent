@@ -151,10 +151,12 @@ func (c Client) GenerateWith(ctx context.Context, r Request, claim func(pgx.Tx) 
 			return nil, err
 		}
 		roundClaim := claim
+		roundCall := r.Call
 		if round > 0 {
 			roundClaim = nil
+			roundCall.ExtraInput = extraToolRoundInput
 		}
-		id, err := c.ledger.ReserveWith(ctx, r.Call, roundClaim)
+		id, err := c.ledger.ReserveWith(ctx, roundCall, roundClaim)
 		if err != nil {
 			return nil, err
 		}
