@@ -55,7 +55,7 @@ profile:
   about_me:
     lang: ko
     text: |-
-      안녕, 노아야. 토론토 박물관 교육팀 주니어야. 솔직히 하루 중에 제일 좋아하는 시간은 아침 통근 기차에서 사람들이 다음 역에 일어나기 전에 후다닥 스케치하는 순간이야(성공률 한 30%?).
+      안녕, 노아야. 토론토 박물관 교육팀 주니어야. 솔직히 하루 중에 제일 좋아하는 시간은 아침 통근 기차에서 사람들이 다음 역에서 일어나기 전에 후다닥 스케치하는 순간이야(성공률 한 30%?).
 
       똑같은 옛날 플레이리스트를 너무 자주 돌려 듣고, 영화도 꽤 보고, 매운 건 아예 못 먹어. 웃긴 출퇴근길 썰이나 오늘 세 번 연속 들은 노래 있으면 보내 줘.
   hometown_note_native:
@@ -63,7 +63,7 @@ profile:
     text: I grew up near a small train station by the lake. Even the tiny dinosaur model in the museum lobby still feels like an old neighbour.
   hometown_note:
     lang: ko
-    text: 호숫가 작은 기차역 근처에서 자랐어요. 박물관 로비에 놓인 작은 공룡 모형마저 이제는 오래된 이웃처럼 느껴져요.
+    text: 호숫가 작은 기차역 근처에서 자랐어. 박물관 로비에 놓인 작은 공룡 모형마저 이제는 오래된 이웃처럼 느껴져.
   avatar_photo_id: noah-avatar
   visual_brief:
     lang: ko
