@@ -90,12 +90,16 @@ func main() {
 			}
 			return
 		}
-		if site.Register(mux, accounts) != nil || penpals(ctx, mux, accounts) != nil {
+		if site.Register(mux, accounts) != nil {
 			slog.Error("authentication unavailable")
 			os.Exit(1)
 		}
 		handler, err = wrapLocalNoAuth(ctx, accounts, mux)
 		if err != nil {
+			slog.Error("authentication unavailable")
+			os.Exit(1)
+		}
+		if penpals(ctx, mux, accounts) != nil {
 			slog.Error("authentication unavailable")
 			os.Exit(1)
 		}

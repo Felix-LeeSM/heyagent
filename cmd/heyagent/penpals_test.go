@@ -150,5 +150,13 @@ func TestWrapLocalNoAuth(t *testing.T) {
 		if err := json.Unmarshal(res.Body.Bytes(), &acct); err != nil || !acct.Admin || acct.ID <= 0 {
 			t.Fatalf("expected admin account, got %q (%v)", res.Body.String(), err)
 		}
+		logoutReq := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/auth/logout", nil)
+		logoutReq.Header.Set("Origin", "http://127.0.0.1:8080")
+		site.Protect(h).ServeHTTP(httptest.NewRecorder(), logoutReq)
+		after := httptest.NewRecorder()
+		site.Protect(h).ServeHTTP(after, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/session", nil))
+		if after.Code != http.StatusOK {
+			t.Fatalf("expected logout in local no-auth mode not to delete startup session, got %d", after.Code)
+		}
 	})
 }
