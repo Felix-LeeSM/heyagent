@@ -40,6 +40,7 @@ type Reply struct {
 	Works              []string
 	Photo              string
 	Memory             memory.Change
+	Index              LetterIndex
 }
 
 func field[T any](data json.RawMessage) T {
@@ -146,5 +147,27 @@ func (s Scope) Parse(raw []byte) (Reply, error) {
 		Resolve: list[string](m["resolve_open_loop_ids"]), Moments: list[memory.Entry](m["add_shared_moments"]),
 		Used: list[string](m["used_shared_moment_ids"]), Stage: field[int](m["requested_tone_stage"]),
 	})
+	idx := field[map[string]json.RawMessage](fields["letter_index"])
+	r.Index = LetterIndex{
+		ReplyTopic:    cleanTopic(field[string](idx["reply_topic"])),
+		ReplyKeywords: NormalizeKeywords(list[string](idx["reply_keywords"]), MaxLetterKw),
+	}
+	seenUser := map[string]bool{}
+	for _, entry := range list[UserLetterIndex](idx["user_letters"]) {
+		if s.source(entry.LetterID).Seq == 0 || seenUser[entry.LetterID] {
+			continue
+		}
+		topic := cleanTopic(entry.Topic)
+		kws := NormalizeKeywords(entry.Keywords, MaxLetterKw)
+		if topic == "" && len(kws) == 0 {
+			continue
+		}
+		seenUser[entry.LetterID] = true
+		r.Index.UserLetters = append(r.Index.UserLetters, UserLetterIndex{
+			LetterID: entry.LetterID,
+			Topic:    topic,
+			Keywords: kws,
+		})
+	}
 	return r, nil
 }

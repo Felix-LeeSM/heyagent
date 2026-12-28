@@ -41,7 +41,10 @@ type Price struct {
 	Level                        string
 }
 
-const PhotoInputTokens = 2048
+const (
+	PhotoInputTokens = 2048
+	MaxExtraInput    = 8000
+)
 
 type Rates map[string]Price
 type Usage struct{ Input, Output, Thinking int64 }
@@ -65,17 +68,25 @@ func (p Price) Cost(u Usage) (int64, error) {
 }
 
 func (p Price) Maximum(world bool, photos int) (int64, error) {
-	if photos < 0 || photos > 4 || world && photos != 0 {
+	return p.MaximumWithExtraInput(world, photos, 0)
+}
+
+func (p Price) MaximumWithExtraInput(world bool, photos, extraInput int) (int64, error) {
+	if photos < 0 || photos > 4 || extraInput < 0 || extraInput > MaxExtraInput || world && (photos != 0 || extraInput != 0) {
 		return 0, ErrLimit
 	}
 	if world {
 		return p.Cost(Usage{4000, 800, p.Cap})
 	}
-	return p.Cost(Usage{12000 + PhotoInputTokens*int64(photos), 2048, p.Cap})
+	return p.Cost(Usage{12000 + PhotoInputTokens*int64(photos) + int64(extraInput), 2048, p.Cap})
 }
 
 func (r Rates) Allows(available int64, model string, world bool, photos int) bool {
-	cost, err := r[model].Maximum(world, photos)
+	return r.AllowsWithExtraInput(available, model, world, photos, 0)
+}
+
+func (r Rates) AllowsWithExtraInput(available int64, model string, world bool, photos, extraInput int) bool {
+	cost, err := r[model].MaximumWithExtraInput(world, photos, extraInput)
 	if err != nil || available < cost {
 		return false
 	}

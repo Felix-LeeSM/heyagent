@@ -232,6 +232,15 @@ assert claim_tick(171, 0, p, "active") == "catchup_once"
 3. **계절 요약(`Season Digest`)**: 활성 이정표가 8건 이상 쌓이면 `season_digest{season, summary}`(120자 이내 지침, 상한 160자)로 오래된 이정표를 계절 단위 문단으로 접고 `persona_world_state.season_digests`(최근 4계절)에 보존한다. 접힌 뒤에는 최신 8건 외의 `milestone_note`를 내려 활성 목록 크기를 유지한다.
 4. **키워드 색인(`keywords`)**: `persona_episodes.keywords`(`text[] NOT NULL DEFAULT '{}'`, GIN 인덱스)에 검색용 핵심어 최대 8개를 정규화 저장해 추후 온디맨드 회상 쿼리에 활용한다. 답장 프롬프트(`internal/letters/store/prompt.go`)에도 `Seasons`와 `Milestones`를 함께 넣어 캐릭터가 과거 사건을 자연스럽게 이어 말할 수 있게 한다.
 
+## OKF 편지 색인과 온디맨드 회상 도구 <a id="recall-memory"></a>
+
+추가 LLM 호출 없이 기존 답장 생성 응답의 `letter_index`로 사적 편지 검색 색인을 축적하고, 과거 세부 맥락이 필요할 때만 읽기 전용 회상 도구를 최대 2라운드 호출한다(`internal/db/010_letter_recall_index.sql`, `internal/letters/recall.go`, `internal/genai/gemini/client.go`, `internal/letters/store/recall.go`):
+
+1. **OKF 편지 색인(`letter_index`)**: `letters.topic_summary`(80자 이내)와 `letters.keywords`(`text[] NOT NULL DEFAULT '{}'`, 소문자 최대 6개, GIN 인덱스)를 답장 배달 트랜잭션(`internal/letters/store/deliver.go`)에서 원자적으로 저장한다. `user_letters`는 현재 작업의 `reply_job_inputs`에 속한 사용자 편지만 갱신한다. 색인은 사적 데이터이므로 로그와 Admin API에 노출하지 않는다.
+2. **구조화 JSON CNF 회상 쿼리**: `recall_world_history`와 `recall_our_letters`는 자유 문자열 DSL 대신 `must_any_groups`(그룹 간 AND, 그룹 내 OR, 최대 `4×4`), `exclude`(NOT, 최대 6), `from_date`/`to_date`(`YYYY-MM-DD`), `limit`(기본 5, 상한 8), 편지 전용 `sender`(`user`|`persona`)만 받는다.
+3. **서버 바인딩 격리와 시간 경계**: SQL 조건에 `persona_id`, `thread_id`, `user_id`, `delivered_at IS NOT NULL`, `occurred_on`/`delivered_at <= written`을 서버가 강제 주입해 타 사용자·타 캐릭터·미배달·미래 기록 누출을 차단한다. 반환 크기는 월드 `2,000B`, 편지 `2,400B`(발췌 `220자`) 이내로 제한한다.
+4. **Flex prefix caching과 라운드·토큰 상한**: 초기 사용자 입력 `contents[0]`(본문+사진)를 라운드 간 바이트 단위로 유지해 Gemini Flex 암묵적 prefix caching을 활용한다. 도구 라운드마다 `ai_budget_ledger` 예약·정산을 수행하며, 마지막 라운드에서는 `tools`를 생략해 JSON 답장을 보장하고 후속 라운드(`round > 0`)에는 회상 결과용 입력 토큰 여유 `+4,000`을 허용한다.
+
 ## 현실 정보와 문화 경험 <a id="reality"></a>
 
 - POC에서는 현지 날짜·요일·계절과 사전 준비한 공개 작품·행사 카탈로그(`work_catalog`)를 사용한다. 아직 공개되지 않은 작품이나 완료 근거(`persona_events`)가 없는 관람·독서·참석을 경험담으로 지어내지 않는다.

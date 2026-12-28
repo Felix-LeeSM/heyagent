@@ -17,10 +17,10 @@ type Ledger struct {
 }
 
 type Call struct {
-	Reason, Persona, Model string
-	Thread, User, Ref      int64
-	Photos, Attempt        int
-	World, Catchup         bool
+	Reason, Persona, Model      string
+	Thread, User, Ref           int64
+	Photos, Attempt, ExtraInput int
+	World, Catchup              bool
 }
 
 func (l Ledger) available(ctx context.Context, tx pgx.Tx) (budget.Rates, int64, error) {
@@ -56,10 +56,10 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 		if err != nil {
 			return err
 		}
-		if !rates.Allows(free, c.Model, c.World, c.Photos) {
+		if !rates.AllowsWithExtraInput(free, c.Model, c.World, c.Photos, c.ExtraInput) {
 			return budget.ErrLimit
 		}
-		maxCost, err := rates[c.Model].Maximum(c.World, c.Photos)
+		maxCost, err := rates[c.Model].MaximumWithExtraInput(c.World, c.Photos, c.ExtraInput)
 		if err != nil {
 			return err
 		}

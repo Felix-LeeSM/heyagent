@@ -54,13 +54,35 @@ func New(l store.Ledger, paidKey string) Client {
 
 type Request = genai.Request
 
-func (c Client) request(ctx context.Context, r Request) (*http.Request, error) {
+type toolCall struct {
+	Name string          `json:"name"`
+	Args json.RawMessage `json:"args"`
+}
+
+const (
+	maxToolRoundsCap     = 2
+	maxToolCallsPerRound = 4
+	extraToolRoundInput  = 4000
+)
+
+func initialContents(r Request) ([]any, error) {
+	parts := []any{map[string]string{"text": r.Text}}
+	for _, img := range r.Images {
+		if len(img) == 0 || len(img) > 4<<20 {
+			return nil, ErrConfig
+		}
+		parts = append(parts, map[string]any{"inlineData": map[string]any{"mimeType": "image/jpeg", "data": img}})
+	}
+	return []any{map[string]any{"role": "user", "parts": parts}}, nil
+}
+
+func (c Client) request(ctx context.Context, r Request, contents []any, includeTools bool) (*http.Request, error) {
 	limit, output := 12000, 2048
 	if r.Call.World {
 		limit, output = 4000, 800
 	}
 	rate, ok := c.ledger.Rates[r.Call.Model]
-	if !ok || !modelID.MatchString(r.Call.Model) || !keyValue.MatchString(c.key) || len(r.Images) != r.Call.Photos || len(r.Images) > 4 || r.Call.World && len(r.Images) != 0 {
+	if !ok || !modelID.MatchString(r.Call.Model) || !keyValue.MatchString(c.key) || len(r.Images) != r.Call.Photos || len(r.Images) > 4 || r.Call.World && (len(r.Images) != 0 || len(r.Tools) > 0) {
 		return nil, ErrConfig
 	}
 	if _, err := rate.Maximum(r.Call.World, r.Call.Photos); err != nil {
@@ -69,13 +91,6 @@ func (c Client) request(ctx context.Context, r Request) (*http.Request, error) {
 	if !utf8.ValidString(r.Text) || len(r.Text) == 0 || len(r.Text) > limit {
 		return nil, ErrConfig
 	}
-	parts := []any{map[string]string{"text": r.Text}}
-	for _, img := range r.Images {
-		if len(img) == 0 || len(img) > 4<<20 {
-			return nil, ErrConfig
-		}
-		parts = append(parts, map[string]any{"inlineData": map[string]any{"mimeType": "image/jpeg", "data": img}})
-	}
 	maxOutput := int64(output)
 	thinkingConfig := map[string]any{"thinkingBudget": rate.Cap}
 	if rate.Level != "" {
@@ -83,8 +98,19 @@ func (c Client) request(ctx context.Context, r Request) (*http.Request, error) {
 		maxOutput = int64(output) + rate.Cap
 		thinkingConfig = map[string]any{"thinkingLevel": rate.Level}
 	}
-	body, err := json.Marshal(map[string]any{"serviceTier": "flex", "contents": []any{map[string]any{"role": "user", "parts": parts}},
-		"generationConfig": map[string]any{"responseMimeType": "application/json", "maxOutputTokens": maxOutput, "thinkingConfig": thinkingConfig}})
+	payload := map[string]any{
+		"serviceTier": "flex",
+		"contents":    contents,
+		"generationConfig": map[string]any{
+			"responseMimeType": "application/json",
+			"maxOutputTokens":  maxOutput,
+			"thinkingConfig":   thinkingConfig,
+		},
+	}
+	if includeTools && len(r.Tools) > 0 {
+		payload["tools"] = []any{map[string]any{"functionDeclarations": r.Tools}}
+	}
+	body, err := json.Marshal(payload)
 	if err != nil {
 		return nil, ErrConfig
 	}
@@ -100,42 +126,93 @@ func (c Client) request(ctx context.Context, r Request) (*http.Request, error) {
 func (c Client) Generate(ctx context.Context, r Request) ([]byte, error) {
 	return c.GenerateWith(ctx, r, nil)
 }
+
 func (c Client) GenerateWith(ctx context.Context, r Request, claim func(pgx.Tx) error) ([]byte, error) {
-	req, err := c.request(ctx, r)
+	if r.Call.World && len(r.Tools) > 0 {
+		return nil, ErrConfig
+	}
+	contents, err := initialContents(r)
 	if err != nil {
 		return nil, err
 	}
-	id, err := c.ledger.ReserveWith(ctx, r.Call, claim)
-	if err != nil {
-		return nil, err
+	toolsEnabled := len(r.Tools) > 0 && r.HandleTool != nil && r.MaxToolRounds > 0
+	maxRounds := 0
+	if toolsEnabled {
+		maxRounds = min(r.MaxToolRounds, maxToolRoundsCap)
 	}
 	httpClient := c.httpClient
 	if httpClient == nil {
 		httpClient = defaultHTTPClient()
 	}
-	data, usage, timedOut, err := send(httpClient, req)
-	errCode := failureCode(r.Call.World, ctx, timedOut, err)
-	settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
-	if c.ledger.Settle(settle, id, usage, errCode) != nil {
-		return nil, ErrTemporary
-	}
-	if usage != nil {
-		rate := c.ledger.Rates[r.Call.Model]
-		inCap, outCap := int64(12000)+int64(r.Call.Photos)*budget.PhotoInputTokens, int64(2048)
-		if r.Call.World {
-			inCap, outCap = 4000, 800
+	for round := 0; round <= maxRounds; round++ {
+		includeTools := toolsEnabled && round < maxRounds
+		req, err := c.request(ctx, r, contents, includeTools)
+		if err != nil {
+			return nil, err
 		}
-		over := usage.Input > inCap || usage.Output > outCap || usage.Thinking > rate.Cap
-		if rate.Level != "" {
-			combinedCap := outCap + rate.Cap
-			over = usage.Input > inCap || usage.Output > combinedCap || usage.Thinking > combinedCap-usage.Output
+		roundClaim := claim
+		roundCall := r.Call
+		if round > 0 {
+			roundClaim = nil
+			roundCall.ExtraInput = extraToolRoundInput
 		}
-		if over {
+		id, err := c.ledger.ReserveWith(ctx, roundCall, roundClaim)
+		if err != nil {
+			return nil, err
+		}
+		res := send(httpClient, req, includeTools)
+		errCode := failureCode(r.Call.World, ctx, res.timedOut, res.err)
+		settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		settleErr := c.ledger.Settle(settle, id, res.usage, errCode)
+		cancel()
+		if settleErr != nil {
+			return nil, ErrTemporary
+		}
+		if res.usage != nil {
+			rate := c.ledger.Rates[r.Call.Model]
+			inCap, outCap := int64(12000)+int64(r.Call.Photos)*budget.PhotoInputTokens, int64(2048)
+			if r.Call.World {
+				inCap, outCap = 4000, 800
+			} else if round > 0 {
+				// Allow recalled episode/letter context on follow-up tool rounds.
+				inCap += extraToolRoundInput
+			}
+			over := res.usage.Input > inCap || res.usage.Output > outCap || res.usage.Thinking > rate.Cap
+			if rate.Level != "" {
+				combinedCap := outCap + rate.Cap
+				over = res.usage.Input > inCap || res.usage.Output > combinedCap || res.usage.Thinking > combinedCap-res.usage.Output
+			}
+			if over {
+				return nil, ErrResponse
+			}
+		}
+		if res.err != nil {
+			return nil, res.err
+		}
+		if len(res.calls) == 0 {
+			return res.text, nil
+		}
+		if !includeTools || len(res.calls) > maxToolCallsPerRound {
 			return nil, ErrResponse
 		}
+		// Keep raw model content (including thoughtSignature) intact for Gemini multi-turn tool calls.
+		contents = append(contents, res.content)
+		responseParts := make([]any, 0, len(res.calls))
+		for _, call := range res.calls {
+			out, hErr := r.HandleTool(ctx, call.Name, call.Args)
+			if hErr != nil || out == nil {
+				out = map[string]any{"error": "unavailable"}
+			}
+			responseParts = append(responseParts, map[string]any{
+				"functionResponse": map[string]any{
+					"name":     call.Name,
+					"response": out,
+				},
+			})
+		}
+		contents = append(contents, map[string]any{"role": "user", "parts": responseParts})
 	}
-	return data, err
+	return nil, ErrResponse
 }
 
 func failureCode(isWorld bool, ctx context.Context, timedOut bool, err error) string {
@@ -151,29 +228,33 @@ func failureCode(isWorld bool, ctx context.Context, timedOut bool, err error) st
 	return string(letters.ErrCodeGeneration)
 }
 
-func send(client *http.Client, req *http.Request) ([]byte, *budget.Usage, bool, error) {
+type sendResult struct {
+	text     []byte
+	content  json.RawMessage
+	calls    []toolCall
+	usage    *budget.Usage
+	timedOut bool
+	err      error
+}
+
+func send(client *http.Client, req *http.Request, allowTools bool) sendResult {
 	resp, err := client.Do(req)
 	if err != nil {
 		var netErr net.Error
 		timedOut := errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout())
-		return nil, nil, timedOut, ErrTemporary
+		return sendResult{timedOut: timedOut, err: ErrTemporary}
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == 429 || resp.StatusCode >= 500 {
-		return nil, nil, false, ErrTemporary
+		return sendResult{err: ErrTemporary}
 	}
 	if resp.StatusCode != 200 {
-		return nil, nil, false, ErrConfig
+		return sendResult{err: ErrConfig}
 	}
 	var result struct {
 		Candidates []struct {
 			FinishReason string
-			Content      struct {
-				Parts []struct {
-					Text    string
-					Thought bool
-				}
-			}
+			Content      json.RawMessage
 		}
 		UsageMetadata struct {
 			PromptTokenCount, CandidatesTokenCount, ThoughtsTokenCount, TotalTokenCount int64
@@ -182,27 +263,48 @@ func send(client *http.Client, req *http.Request) ([]byte, *budget.Usage, bool, 
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
 	if err != nil || len(raw) > 1<<20 || json.Unmarshal(raw, &result) != nil {
-		return nil, nil, false, ErrResponse
+		return sendResult{err: ErrResponse}
 	}
 	m := result.UsageMetadata
 	if m.ServiceTier != "flex" || m.PromptTokenCount < 1 || m.CandidatesTokenCount < 1 || m.ThoughtsTokenCount < 0 {
-		return nil, nil, false, ErrResponse
+		return sendResult{err: ErrResponse}
 	}
 	if m.PromptTokenCount > math.MaxInt64-m.CandidatesTokenCount || m.PromptTokenCount+m.CandidatesTokenCount > math.MaxInt64-m.ThoughtsTokenCount || m.TotalTokenCount != m.PromptTokenCount+m.CandidatesTokenCount+m.ThoughtsTokenCount {
-		return nil, nil, false, ErrResponse
+		return sendResult{err: ErrResponse}
 	}
 	usage := &budget.Usage{Input: m.PromptTokenCount, Output: m.CandidatesTokenCount, Thinking: m.ThoughtsTokenCount}
 	if len(result.Candidates) != 1 || result.Candidates[0].FinishReason != "STOP" {
-		return nil, usage, false, ErrResponse
+		return sendResult{usage: usage, err: ErrResponse}
+	}
+	var parsedContent struct {
+		Parts []struct {
+			Text         string
+			Thought      bool
+			FunctionCall *toolCall
+		}
+	}
+	if json.Unmarshal(result.Candidates[0].Content, &parsedContent) != nil {
+		return sendResult{usage: usage, err: ErrResponse}
 	}
 	var text []byte
-	for _, p := range result.Candidates[0].Content.Parts {
+	var calls []toolCall
+	for _, p := range parsedContent.Parts {
+		if p.FunctionCall != nil {
+			calls = append(calls, *p.FunctionCall)
+			continue
+		}
 		if !p.Thought {
 			text = append(text, p.Text...)
 		}
 	}
-	if !json.Valid(text) {
-		return nil, usage, false, ErrResponse
+	if len(calls) > 0 {
+		if !allowTools {
+			return sendResult{usage: usage, err: ErrResponse}
+		}
+		return sendResult{content: result.Candidates[0].Content, calls: calls, usage: usage}
 	}
-	return text, usage, false, nil
+	if !json.Valid(text) {
+		return sendResult{usage: usage, err: ErrResponse}
+	}
+	return sendResult{text: text, usage: usage}
 }
