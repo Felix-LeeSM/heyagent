@@ -1,0 +1,121 @@
+<script lang="ts">
+import { onMount } from 'svelte';
+import ToastHost from '#lib/components/ui/ToastHost.svelte';
+import {
+	isPublicAppPath,
+	resolveAppRedirect,
+	tabDirection,
+	tabForPath
+} from '#lib/domain/routes.ts';
+import { apiClient } from '#lib/platform/apiClient.ts';
+import { passkey } from '#lib/platform/passkey.ts';
+import BottomNav from '#lib/screens/BottomNav.svelte';
+import { createMailboxState } from '#lib/state/mailbox.svelte.ts';
+import { prefersReducedMotion } from '#lib/ui/motion.ts';
+import { toast } from '#lib/ui/toast.svelte.ts';
+import { afterNavigate, goto } from '$app/navigation';
+import { page } from '$app/state';
+import type { LayoutProps } from './$types';
+import { setAppContext } from './context.ts';
+
+let { children }: LayoutProps = $props();
+
+const mail = createMailboxState({
+	client: apiClient,
+	passkey: (code) => passkey(code, apiClient.auth),
+	nowIso: () => new Date().toISOString(),
+	takeInvite: () => window.takeInvite?.() ?? '',
+	isFileProtocol: () => location.protocol === 'file:',
+	notify: (message) => toast.show(message)
+});
+
+let screenArea = $state<HTMLDivElement>();
+let previousTabPath = $state<string | null>(null);
+let lastInAppPath: string | null = null;
+
+function goBackOr(fallback: string): void {
+	if (lastInAppPath && lastInAppPath !== page.url.pathname) {
+		history.back();
+		return;
+	}
+	void goto(fallback);
+}
+
+setAppContext({ mail, goBackOr });
+
+const activeTab = $derived(tabForPath(page.url.pathname));
+const redirectTarget = $derived(
+	resolveAppRedirect({
+		pathname: page.url.pathname,
+		ready: mail.ready,
+		authenticated: Boolean(mail.account),
+		hasInviteCode: Boolean(mail.code)
+	})
+);
+const showBottomNav = $derived(
+	Boolean(mail.account && activeTab !== null && !(activeTab === '내 프로필' && mail.editingProfile))
+);
+
+afterNavigate(({ from, to }) => {
+	const fromPath = from?.url.pathname ?? null;
+	const toPath = to?.url.pathname ?? null;
+	if (fromPath && fromPath !== toPath) {
+		lastInAppPath = fromPath;
+	}
+	if (fromPath === '/profile' && toPath !== '/profile') {
+		mail.editingProfile = false;
+	}
+	if (mail.account && toPath && tabForPath(toPath) !== null) {
+		mail.refreshDrafts();
+		void mail.load();
+	}
+});
+
+$effect(() => {
+	if (redirectTarget) {
+		void goto(redirectTarget, { replaceState: true });
+	}
+});
+
+$effect(() => {
+	const nextPath = showBottomNav ? page.url.pathname : null;
+	const prevPath = previousTabPath;
+	previousTabPath = nextPath;
+	const direction = tabDirection(prevPath, nextPath);
+	if (direction === 0 || !screenArea || prefersReducedMotion()) {
+		return;
+	}
+	const animation = screenArea.animate(
+		[
+			{ transform: `translateX(${direction * 22}px)`, opacity: 0.45 },
+			{ transform: 'translateX(0)', opacity: 1 }
+		],
+		{ duration: 245, easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)' }
+	);
+	return () => animation.cancel();
+});
+
+onMount(() => {
+	void mail.init();
+});
+</script>
+
+<div class="desk-stage bg-canvas [overflow-wrap:anywhere] [word-break:keep-all]" data-tone="T1">
+	<div class="phone-frame" data-modal-frame>
+		<div class="app-shell" data-modal-area>
+			<ToastHost text={toast.text} seq={toast.seq} raiseKey={toast.seq} />
+
+			<div bind:this={screenArea} class="flex min-h-0 flex-1 flex-col overflow-hidden">
+				{#if redirectTarget || (!mail.ready && !isPublicAppPath(page.url.pathname))}
+					<p class="py-20 text-center text-caption text-ink-3">확인하는 중…</p>
+				{:else}
+					{@render children()}
+				{/if}
+			</div>
+
+			{#if showBottomNav}
+				<BottomNav {activeTab} unreadCount={mail.unreadThreads} />
+			{/if}
+		</div>
+	</div>
+</div>

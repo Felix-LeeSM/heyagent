@@ -85,7 +85,9 @@ with sync_playwright() as pw:
     open_link(p, "http://localhost:5173/#code=" + os.environ["HEYAGENT_BOOTSTRAP_CODE"])
 
     def click(t):
-        p.get_by_role("button", name=t, exact=True).first.click()
+        p.get_by_role("button", name=t, exact=True).or_(
+            p.get_by_role("link", name=t, exact=True)
+        ).first.click()
 
     def check():
         p.wait_for_timeout(300)

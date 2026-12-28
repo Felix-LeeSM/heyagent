@@ -58,11 +58,13 @@ describe('state/mailbox', () => {
 
 		await state.init();
 		expect(state.ready).toBe(true);
+		expect(state.loaded).toBe(true);
 		expect(state.account).toEqual({ id: 1, admin: false });
 		expect(state.unreadThreads).toBe(1);
 		expect(state.inboxCards[0].isUnread).toBe(true);
 		expect(state.inboxCards[0].cityTime).toBe('일본어 · 도쿄 21:15');
-		expect(state.showBottomNav).toBe(true);
+		expect(state.findPerson('haruka')?.name).toBe('はるか');
+		expect(state.findPerson('missing')).toBeUndefined();
 		expect(notices).toEqual([]);
 	});
 

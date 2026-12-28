@@ -58,18 +58,13 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 	};
 
 	let account = $state<Account>();
-	let authScreen = $state<'landing' | 'login'>('landing');
-	let landingPreview = $state(false);
 	let editingProfile = $state(false);
 	let code = $state('');
 	let recovery = $state(false);
 	let ready = $state(false);
+	let loaded = $state(false);
 	let pending = $state(false);
 	let error = $state('');
-	let tab = $state('우편함');
-	let current = $state<Penpal>();
-	let selected = $state<Penpal>();
-	let alertsOpen = $state(false);
 	let unreadNotices = $state(0);
 	let people = $state<Penpal[]>([]);
 	let threads = $state<InboxThread[]>([]);
@@ -102,27 +97,10 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 	);
 	const unreadThreads = $derived(threads.filter((t) => t.unread > 0).length);
 	const personaNames = $derived(Object.fromEntries(people.map((p) => [p.id, p.name])));
-	const isOperatorView = $derived(
-		Boolean(
-			account?.admin &&
-				!current &&
-				!selected &&
-				!alertsOpen &&
-				!landingPreview &&
-				(tab === '운영 현황' || tab === '펜팔들의 하루')
-		)
-	);
-	const showBottomNav = $derived(
-		Boolean(
-			account &&
-				!current &&
-				!selected &&
-				!alertsOpen &&
-				!landingPreview &&
-				!isOperatorView &&
-				!(tab === '내 프로필' && editingProfile)
-		)
-	);
+
+	function findPerson(id: string): Penpal | undefined {
+		return people.find((p) => p.id === id);
+	}
 
 	function refreshDrafts(): void {
 		drafts = account ? readAccountDrafts(account.id, resolved.storage) : {};
@@ -155,6 +133,7 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 			clockIso = resolved.nowIso();
 			people = list ?? [];
 			threads = mail ?? [];
+			loaded = true;
 			refreshDrafts();
 			void loadAlertsCount();
 			void loadMyInterests();
@@ -165,9 +144,6 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 
 	async function init(): Promise<void> {
 		code = resolved.takeInvite();
-		if (code) {
-			authScreen = 'login';
-		}
 		try {
 			if (resolved.isFileProtocol()) {
 				return;
@@ -196,7 +172,6 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 			const info = await resolved.client.auth.previewCode(trimmed);
 			code = trimmed;
 			recovery = info.recovery;
-			authScreen = 'login';
 			return '';
 		} catch {
 			return '코드를 확인할 수 없어요. 새 링크를 요청해 주세요.';
@@ -205,24 +180,25 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 		}
 	}
 
-	async function login(): Promise<void> {
+	async function login(): Promise<boolean> {
 		pending = true;
 		error = '';
 		try {
 			account = await resolved.passkey(code);
 			code = '';
 			recovery = false;
-			tab = '우편함';
 			await load();
 			resolved.notify('우편함을 열었어요');
+			return true;
 		} catch {
 			error = '패스키를 확인하지 못했어요. 기기에서 다시 시도해 주세요.';
+			return false;
 		} finally {
 			pending = false;
 		}
 	}
 
-	async function logout(): Promise<void> {
+	async function logout(): Promise<boolean> {
 		try {
 			await resolved.client.auth.logout();
 			clearStoredDrafts(account?.id, resolved.storage);
@@ -232,19 +208,16 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 			drafts = {};
 			myInterests = [];
 			unreadNotices = 0;
-			current = undefined;
-			selected = undefined;
-			alertsOpen = false;
-			landingPreview = false;
 			editingProfile = false;
+			loaded = false;
 			code = '';
 			recovery = false;
 			error = '';
-			tab = '우편함';
-			authScreen = 'login';
 			resolved.notify('로그아웃했어요');
+			return true;
 		} catch {
 			error = '로그아웃을 완료하지 못했어요.';
+			return false;
 		}
 	}
 
@@ -259,12 +232,6 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 			people = people.map((item) =>
 				item.id === person.id ? { ...item, favourite: desired } : item
 			);
-			if (selected?.id === person.id) {
-				selected = { ...selected, favourite: desired };
-			}
-			if (current?.id === person.id) {
-				current = { ...current, favourite: desired };
-			}
 			resolved.notify(desired ? '즐겨찾기에 담았어요' : '즐겨찾기에서 뺐어요');
 		} catch {
 			resolved.notify('즐겨찾기를 변경하지 못했어요.');
@@ -273,41 +240,9 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 		}
 	}
 
-	function selectTab(next: string): void {
-		current = undefined;
-		selected = undefined;
-		alertsOpen = false;
-		landingPreview = false;
-		editingProfile = false;
-		tab = next;
-		void load();
-	}
-
-	function openThreadById(personaId: string): void {
-		const target = people.find((p) => p.id === personaId);
-		if (!target) {
-			resolved.notify('상대 정보를 불러오지 못했어요');
-			return;
-		}
-		alertsOpen = false;
-		current = target;
-	}
-
 	return {
 		get account() {
 			return account;
-		},
-		get authScreen() {
-			return authScreen;
-		},
-		set authScreen(v: 'landing' | 'login') {
-			authScreen = v;
-		},
-		get landingPreview() {
-			return landingPreview;
-		},
-		set landingPreview(v: boolean) {
-			landingPreview = v;
 		},
 		get editingProfile() {
 			return editingProfile;
@@ -330,6 +265,9 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 		get ready() {
 			return ready;
 		},
+		get loaded() {
+			return loaded;
+		},
 		get pending() {
 			return pending;
 		},
@@ -338,30 +276,6 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 		},
 		set error(v: string) {
 			error = v;
-		},
-		get tab() {
-			return tab;
-		},
-		set tab(v: string) {
-			tab = v;
-		},
-		get current() {
-			return current;
-		},
-		set current(v: Penpal | undefined) {
-			current = v;
-		},
-		get selected() {
-			return selected;
-		},
-		set selected(v: Penpal | undefined) {
-			selected = v;
-		},
-		get alertsOpen() {
-			return alertsOpen;
-		},
-		set alertsOpen(v: boolean) {
-			alertsOpen = v;
 		},
 		get unreadNotices() {
 			return unreadNotices;
@@ -402,12 +316,7 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 		get personaNames() {
 			return personaNames;
 		},
-		get isOperatorView() {
-			return isOperatorView;
-		},
-		get showBottomNav() {
-			return showBottomNav;
-		},
+		findPerson,
 		init,
 		load,
 		loadAlertsCount,
@@ -415,8 +324,6 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 		previewManualCode,
 		login,
 		logout,
-		toggleFavourite,
-		selectTab,
-		openThreadById
+		toggleFavourite
 	};
 }
