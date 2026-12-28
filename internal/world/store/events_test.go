@@ -373,7 +373,7 @@ func TestDecayPromptAndEpisodeCompaction(t *testing.T) {
 	ctx := t.Context()
 	p := dbtest.Open(t)
 	at := time.Date(2027, 1, 15, 1, 0, 0, 0, time.UTC)
-	if _, err := p.Exec(ctx, "INSERT INTO persona_world_state(persona_id,local_date,next_tick_at,last_interaction_at,lease_until,lease_generation,version) VALUES('a','2027-01-15',$1,$2,$3,1,15)", at, at.Add(-20*24*time.Hour), at.Add(time.Minute)); err != nil {
+	if _, err := p.Exec(ctx, "INSERT INTO persona_world_state(persona_id,local_date,next_tick_at,last_interaction_at,lease_until,lease_generation,version) VALUES('a','2027-01-15',$1,$2,NULL,1,15)", at, at.Add(-20*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := p.Exec(ctx, "UPDATE app_settings SET world_scheduler_state='active',last_user_active_at=$1", at); err != nil {
@@ -398,6 +398,9 @@ func TestDecayPromptAndEpisodeCompaction(t *testing.T) {
 	}
 	if !strings.Contains(r.prompt, "장기 근황 모드") || len(r.prompt) > 4000 {
 		t.Fatalf("expected relaxed decay hint within 4000B, got len=%d", len(r.prompt))
+	}
+	if _, err := p.Exec(ctx, "UPDATE persona_world_state SET lease_until=$1,lease_generation=$2,pending_catchup=$3 WHERE persona_id='a'", at.Add(time.Minute), r.Generation, r.Catchup); err != nil {
+		t.Fatal(err)
 	}
 	scene := world.Scene{Status: "근황", Goal: "목표", Episode: "새 사건"}
 	scene.Daily.Meal = "밥"

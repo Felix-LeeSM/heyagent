@@ -109,8 +109,6 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 				manualDormant = true
 				claimTick.LastInteraction = now
 			}
-		} else if mode == "catchup" && claimTick.LastInteraction.IsZero() {
-			claimTick.LastInteraction = now
 		}
 		scheduler.People[i] = claimTick
 		t, ok := scheduler.Claim(now, i)

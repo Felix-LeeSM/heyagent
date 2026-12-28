@@ -213,26 +213,29 @@ func TestSaveUserLetterUpdatesWorldInteraction(t *testing.T) {
 	ctx := t.Context()
 	p := dbtest.Open(t)
 	now := time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC)
-	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1);
-INSERT INTO persona_world_state(persona_id,local_date,next_tick_at,last_interaction_at) VALUES
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, `INSERT INTO persona_world_state(persona_id,local_date,next_tick_at,last_interaction_at) VALUES
 ('a','2027-02-01',$1,NULL),
-('b','2027-02-01',$1,$2)`, now.Add(48*time.Hour), now.Add(-20*24*time.Hour)); err != nil {
+('b','2027-02-01',$1,$2),
+('c','2027-02-01',$1,$3),
+('d','2027-02-01',$1,$4)`, now.Add(48*time.Hour), now.Add(-20*24*time.Hour), now.Add(-95*24*time.Hour), now.Add(-2*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
 	s := Store{Pool: p}
-	sheetA := persona.Sheet{PersonaID: "a", Profile: persona.Profile{TimeZone: "Asia/Tokyo", ReplyTempo: "hours_to_day", ScheduleProfile: "weekday_office"}}
-	sheetB := sheetA
-	sheetB.PersonaID = "b"
-	if err := s.SaveUserLetter(ctx, sheetA, 1, "hello", nil, now); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.SaveUserLetter(ctx, sheetB, 1, "long time", nil, now); err != nil {
-		t.Fatal(err)
+	for _, id := range []string{"a", "b", "c", "d"} {
+		sheet := persona.Sheet{PersonaID: id, Profile: persona.Profile{TimeZone: "Asia/Tokyo", ReplyTempo: "hours_to_day", ScheduleProfile: "weekday_office"}}
+		if err := s.SaveUserLetter(ctx, sheet, 1, "hello "+id, nil, now); err != nil {
+			t.Fatal(err)
+		}
 	}
 	var ok bool
 	if err := p.QueryRow(ctx, `SELECT
 (SELECT last_interaction_at=$1 AND next_tick_at=$1 AND NOT pending_catchup FROM persona_world_state WHERE persona_id='a') AND
-(SELECT last_interaction_at=$1 AND pending_catchup FROM persona_world_state WHERE persona_id='b')`, now).Scan(&ok); err != nil || !ok {
+(SELECT last_interaction_at=$1 AND next_tick_at=$2 AND pending_catchup FROM persona_world_state WHERE persona_id='b') AND
+(SELECT last_interaction_at=$1 AND next_tick_at=$1 AND pending_catchup FROM persona_world_state WHERE persona_id='c') AND
+(SELECT last_interaction_at=$1 AND next_tick_at=$2 AND NOT pending_catchup FROM persona_world_state WHERE persona_id='d')`, now, now.Add(48*time.Hour)).Scan(&ok); err != nil || !ok {
 		t.Fatal("SaveUserLetter world interaction update failed", err)
 	}
 }
