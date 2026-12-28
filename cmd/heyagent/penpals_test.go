@@ -151,8 +151,12 @@ func TestWrapLocalNoAuth(t *testing.T) {
 			t.Fatalf("expected admin account, got %q (%v)", res.Body.String(), err)
 		}
 		logoutReq := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/auth/logout", nil)
-		logoutReq.Header.Set("Origin", "http://127.0.0.1:8080")
-		site.Protect(h).ServeHTTP(httptest.NewRecorder(), logoutReq)
+		logoutReq.Header.Set("Origin", "http://localhost:5173")
+		logoutRes := httptest.NewRecorder()
+		site.Protect(h).ServeHTTP(logoutRes, logoutReq)
+		if logoutRes.Code != http.StatusNoContent {
+			t.Fatalf("expected logout 204, got %d", logoutRes.Code)
+		}
 		after := httptest.NewRecorder()
 		site.Protect(h).ServeHTTP(after, httptest.NewRequestWithContext(ctx, http.MethodGet, "/api/session", nil))
 		if after.Code != http.StatusOK {
