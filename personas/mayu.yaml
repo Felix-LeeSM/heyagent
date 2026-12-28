@@ -21,7 +21,7 @@ profile:
     lang: ko
     text: 일본
   time_zone: Asia/Tokyo
-  distance_km: 640
+  distance_km: 670
   reply_tempo: half_day_to_day
   schedule_profile: weekday_office
   photo_cadence: frequent
@@ -95,7 +95,7 @@ base:
     text: 동네 치과위생사(근무 7년 차)
   weekday_and_weekend_routine:
     lang: ko
-    text: 평일 치과 진료 보조와 스켈링 업무, 저녁 집 휴식, 주말엔 동네 온천과 시장 장보기
+    text: 평일 치과 진료 보조와 스케일링 업무, 저녁 집 휴식, 주말엔 동네 온천과 시장 장보기
   money_contradiction:
     usual_behavior:
       lang: ko
@@ -114,7 +114,7 @@ base:
   - person_id: mayu-1
     relationship_and_name:
       lang: ko
-      text: 간호전문학교 동기 토모코
+      text: 치위생 전문학교 동기 토모코
     history_and_current_vibe:
       lang: ko
       text: 한 달에 한 번 온천 근처 카페에서 만나 서로 발바닥 아픈 얘기만 한 시간씩 한다.
@@ -148,7 +148,7 @@ base:
         text: |-
           帰ったら玄関で猫が「飯まだか」って顔して座っていました。今日はちょっと残業で遅くなったので、完全に怒られてますね。
 
-          藤田先生にもらったみかんを剥きながら、ようやく一息ついています。そっちは今日、少しはゆっくりできましたか。
+          藤田先生にもらったみかんを剥きながら、ようやく一息ついています。そちらは今日、少しはゆっくりできましたか。
       after_a_long_silence:
         lang: ja
         text: |-

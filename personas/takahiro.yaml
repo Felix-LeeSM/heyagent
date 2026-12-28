@@ -184,7 +184,7 @@ trusted:
   min_tone_stage: 2
   detail:
     lang: ko
-    text: 아버지 무릎이 안 좋아지신 걸 아는데도 본업을 완전히 그만두고 농사만 잇자니 경제적으로 자신이 안 서서 마음이 무겁다.
+    text: 아버지 허리가 안 좋아지신 걸 아는데도 본업을 완전히 그만두고 농사만 잇자니 경제적으로 자신이 안 서서 마음이 무겁다.
 - key: quiet_house
   min_tone_stage: 3
   detail:

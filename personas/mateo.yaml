@@ -96,7 +96,7 @@ base:
     text: 동네 독립 자전거 수리점 미캐닉
   weekday_and_weekend_routine:
     lang: ko
-    text: 평일 화~토 자전거 점검·수리, 일·월 휴무엔 장거리 라이딩과 중고 가게 구경
+    text: 화~토 자전거 점검·수리, 일·월 휴무엔 장거리 라이딩과 중고 가게 구경
   money_contradiction:
     usual_behavior:
       lang: ko
