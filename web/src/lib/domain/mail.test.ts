@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+	filterCities,
 	filterNotifications,
 	filterPoolPeople,
 	formatArrivalLabel,
@@ -64,6 +65,12 @@ describe('domain/mail', () => {
 
 	it('normalizes profiles, validates interest limits, and maps semantic note badges', () => {
 		expect(normalizeProfile({ handle: 'hana' }).interests).toEqual([]);
+		const nameKey = 'display_name';
+		expect(normalizeProfile({ [nameKey]: '민수' }).display_name).toBe('민수');
+		expect(filterCities('').length).toBe(8);
+		expect(filterCities('서').map((c) => c.name)).toContain('서울');
+		expect(filterCities('tokyo').map((c) => c.name)).toEqual(['도쿄']);
+		expect(filterCities('없는도시xyz')).toEqual([]);
 		expect(validateProfileInterests(['독서'], '요리').nextInterests).toEqual(['독서', '요리']);
 		expect(validateProfileInterests(Array(20).fill('a'), 'b').error).not.toBe('');
 		expect(noteKindBadge('correction')).toEqual({ label: '표현 다듬기', tone: 'accent' });

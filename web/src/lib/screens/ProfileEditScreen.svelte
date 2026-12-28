@@ -1,17 +1,17 @@
 <script lang="ts">
-import { Check, ChevronLeft, X } from '@lucide/svelte';
+import { Check, ChevronLeft, MapPin, Search, Sparkles, X } from '@lucide/svelte';
 import { ActionBar } from '#lib/components/ui/action-bar/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
+import { Chip } from '#lib/components/ui/chip/index.ts';
 import { Input } from '#lib/components/ui/input/index.ts';
 import { Label } from '#lib/components/ui/label/index.ts';
-import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
 import { Textarea } from '#lib/components/ui/textarea/index.ts';
 import {
+	filterCities,
 	PRESET_INTERESTS,
 	PROFICIENCY_LEVELS,
-	type ProfileData,
-	proficiencyLabel
+	type ProfileData
 } from '#lib/domain/mail.ts';
 
 interface Props {
@@ -23,23 +23,102 @@ interface Props {
 	onMessage: (msg: string) => void;
 }
 
+const BIO_STARTERS = [
+	{ label: '요즘 빠진 취미', text: '요즘은 주말마다 필름 카메라 들고 동네를 걸어 다녀요.' },
+	{ label: '평소 하루 일과', text: '평일엔 일하고 저녁에 차 한 잔 마시며 짧은 편지를 써요.' },
+	{ label: '나누고 싶은 이야기', text: '동네 음식, 날씨, 최근 본 영화 이야기를 좋아해요.' }
+] as const;
+
 let { profile = $bindable(), busy, message, onCancel, onSave, onMessage }: Props = $props();
 
 const uid = $props.id();
 const formId = `${uid}-form`;
 const nameId = `${uid}-name`;
-const handleId = `${uid}-handle`;
 const cityId = `${uid}-city`;
+const cityListId = `${uid}-city-listbox`;
 const bioId = `${uid}-bio`;
 const interestId = `${uid}-interest`;
-const jaId = `${uid}-ja`;
-const enId = `${uid}-en`;
 
 let interest = $state('');
+let cityOpen = $state(false);
+let cityActiveIndex = $state(-1);
 
-function togglePresetInterest(opt: string): void {
+const cityMatches = $derived(filterCities(profile.city));
+const unselectedPresets = $derived(
+	PRESET_INTERESTS.filter((opt) => !profile.interests.includes(opt))
+);
+
+function selectCity(name: string): void {
+	profile.city = name;
+	cityOpen = false;
+	cityActiveIndex = -1;
+}
+
+function handleCityKeydown(event: KeyboardEvent): void {
+	if (!cityOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
+		cityOpen = true;
+		cityActiveIndex = 0;
+		event.preventDefault();
+		return;
+	}
+	if (!cityOpen) {
+		return;
+	}
+	if (event.key === 'ArrowDown') {
+		event.preventDefault();
+		cityActiveIndex = (cityActiveIndex + 1) % Math.max(1, cityMatches.length);
+	} else if (event.key === 'ArrowUp') {
+		event.preventDefault();
+		cityActiveIndex =
+			(cityActiveIndex - 1 + Math.max(1, cityMatches.length)) % Math.max(1, cityMatches.length);
+	} else if (event.key === 'Enter' && cityActiveIndex >= 0 && cityMatches[cityActiveIndex]) {
+		event.preventDefault();
+		selectCity(cityMatches[cityActiveIndex].name);
+	} else if (event.key === 'Escape') {
+		event.preventDefault();
+		cityOpen = false;
+		cityActiveIndex = -1;
+	}
+}
+
+function appendStarter(text: string): void {
+	const trimmed = profile.bio.trim();
+	const next = trimmed ? `${trimmed}\n${text}` : text;
+	profile.bio = next.slice(0, 1000);
+}
+
+function addInterestsFromDraft(raw: string): void {
+	const parts = raw
+		.split(',')
+		.map((item) => item.trim())
+		.filter(Boolean);
+	if (parts.length === 0) {
+		return;
+	}
+	const next = [...profile.interests];
+	for (const part of parts) {
+		if (part.length > 40 || next.length >= 20) {
+			onMessage('관심사는 각각 40자까지, 총 20개까지 넣을 수 있어요.');
+			break;
+		}
+		if (!next.includes(part)) {
+			next.push(part);
+		}
+	}
+	onMessage('');
+	profile.interests = next;
+	interest = '';
+}
+
+function handleInterestKeydown(event: KeyboardEvent): void {
+	if (event.key === 'Enter' || event.key === ',') {
+		event.preventDefault();
+		addInterestsFromDraft(interest);
+	}
+}
+
+function addPresetInterest(opt: string): void {
 	if (profile.interests.includes(opt)) {
-		profile.interests = profile.interests.filter((item) => item !== opt);
 		return;
 	}
 	if (profile.interests.length >= 20) {
@@ -48,6 +127,10 @@ function togglePresetInterest(opt: string): void {
 	}
 	onMessage('');
 	profile.interests = [...profile.interests, opt];
+}
+
+function removeInterest(index: number): void {
+	profile.interests = profile.interests.filter((_, i) => i !== index);
 }
 
 async function handleSubmit(event: SubmitEvent): Promise<void> {
@@ -80,141 +163,205 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 
 		<fieldset disabled={busy} class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-0 p-0">
 			<Card variant="bordered" class="gap-3 rounded-panel p-3.5">
-				<h2 class="text-caption font-bold text-ink-2">기본 정보</h2>
-
-				<div class="grid grid-cols-1 gap-2.5 min-[360px]:grid-cols-2">
-					<div class="grid gap-1">
-						<Label for={nameId}>이름</Label>
-						<Input id={nameId} required maxlength={64} bind:value={profile.display_name} class="min-h-10 bg-tile/55 text-sm" />
-					</div>
-					<div class="grid gap-1">
-						<Label for={handleId}>아이디</Label>
-						<Input
-							id={handleId}
-							required
-							pattern="[A-Za-z0-9_]+"
-							maxlength={32}
-							bind:value={profile.handle}
-							class="min-h-10 bg-tile/55 text-sm"
-						/>
-					</div>
-				</div>
+				<h2 class="text-caption font-bold text-ink-1">기본 정보</h2>
 
 				<div class="grid gap-1">
-					<Label for={cityId}>사는 도시</Label>
-					<Input id={cityId} maxlength={100} bind:value={profile.city} class="min-h-10 bg-tile/55 text-sm" />
+					<Label for={nameId}>이름</Label>
+					<Input
+						id={nameId}
+						required
+						maxlength={64}
+						placeholder="불릴 이름"
+						bind:value={profile.display_name}
+						class="min-h-11 bg-tile/55 text-sm"
+					/>
 				</div>
+
+				<div class="relative grid gap-1">
+					<Label for={cityId}>사는 도시</Label>
+					<div class="relative flex items-center">
+						<span class="pointer-events-none absolute top-1/2 left-3 z-1 inline-flex -translate-y-1/2 items-center text-ink-3" aria-hidden="true">
+							<Search size={15} />
+						</span>
+						<Input
+							id={cityId}
+							role="combobox"
+							aria-expanded={cityOpen}
+							aria-controls={cityListId}
+							aria-autocomplete="list"
+							aria-activedescendant={cityOpen && cityActiveIndex >= 0 ? `${cityListId}-${cityActiveIndex}` : undefined}
+							maxlength={100}
+							placeholder="도시 검색 (예: 서울, Tokyo)"
+							bind:value={profile.city}
+							onfocus={() => (cityOpen = true)}
+							oninput={() => { cityOpen = true; cityActiveIndex = 0; }}
+							onkeydown={handleCityKeydown}
+							onblur={() => setTimeout(() => (cityOpen = false), 120)}
+							class="min-h-11 w-full bg-tile/55 pr-9 pl-9 text-sm"
+						/>
+						{#if profile.city}
+							<Button
+								variant="unstyled"
+								size="none"
+								aria-label="도시 지우기"
+								onmousedown={(e: MouseEvent) => e.preventDefault()}
+								onclick={() => { profile.city = ''; cityOpen = true; cityActiveIndex = -1; }}
+								class="absolute top-1/2 right-2 flex size-6 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-hairline hover:text-ink-1 active:scale-90"
+							>
+								<X size={13} strokeWidth={2.4} aria-hidden="true" />
+							</Button>
+						{/if}
+					</div>
+					{#if cityOpen}
+						<ul
+							id={cityListId}
+							role="listbox"
+							aria-label="도시 검색 결과"
+							class="absolute top-full right-0 left-0 z-30 mt-1 grid max-h-52 gap-0.5 overflow-y-auto rounded-tile border border-hairline bg-card p-1 shadow-md"
+						>
+							{#each cityMatches as item, idx (item.name)}
+								<li
+									id={`${cityListId}-${idx}`}
+									role="option"
+									aria-selected={profile.city === item.name}
+									onmousedown={(e) => { e.preventDefault(); selectCity(item.name); }}
+									class="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-caption transition-colors {idx === cityActiveIndex
+										? 'bg-accent-soft text-accent'
+										: 'text-ink-1 hover:bg-accent-soft hover:text-accent'}"
+								>
+									<span class="inline-flex min-w-0 items-center gap-1.5 font-semibold">
+										<MapPin size={14} class="shrink-0" aria-hidden="true" />
+										<span class="truncate">{item.name}</span>
+									</span>
+									<span class="shrink-0 text-micro text-ink-3">{item.region}</span>
+								</li>
+							{:else}
+								<li class="px-2.5 py-2 text-micro text-ink-3">
+									목록에 없어요 — 입력한 "{profile.city}" 그대로 저장돼요.
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</div>
+				<p class="text-micro text-ink-3">목록에서 고르거나 직접 입력할 수 있어요.</p>
 			</Card>
 
-			<Card variant="bordered" class="gap-2 rounded-panel p-3.5">
-				<Label for={bioId}>소개</Label>
+			<Card variant="bordered" class="gap-2.5 rounded-panel p-3.5">
+				<div class="flex items-baseline justify-between gap-2">
+					<Label for={bioId} class="text-caption font-bold text-ink-1">소개</Label>
+					<span class="text-micro text-ink-3 tnum">{profile.bio.length} / 1,000</span>
+				</div>
+				<p class="text-micro text-ink-3">펜팔이 답장할 때 참고하는 자기소개예요. 편하게 몇 줄만 적어 보세요.</p>
 				<Textarea
 					id={bioId}
 					rows={4}
 					maxlength={1000}
+					placeholder="요즘 자주 하는 일, 좋아하는 분위기, 편지로 나누고 싶은 이야기를 가볍게 적어 보세요."
 					bind:value={profile.bio}
 					class="resize-none bg-tile/55 text-sm leading-relaxed [overflow-wrap:anywhere]"
 				/>
+				<div class="flex flex-wrap gap-1.5" role="group" aria-label="소개 시작 문장">
+					{#each BIO_STARTERS as starter (starter.label)}
+						<Button
+							variant="outline"
+							size="sm"
+							class="min-h-8 cursor-pointer rounded-full border-hairline bg-card px-2.5 text-micro font-semibold text-ink-2 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent active:scale-[0.98]"
+							onclick={() => appendStarter(starter.text)}
+						>
+							<Sparkles size={12} aria-hidden="true" />
+							<span>{starter.label}</span>
+						</Button>
+					{/each}
+				</div>
 			</Card>
 
-			<Card variant="bordered" class="gap-2.5 rounded-panel p-3.5">
+			<Card variant="bordered" class="gap-2.5 rounded-panel px-3.5 py-3">
 				<h2 class="text-caption font-bold text-ink-1">언어 숙련도</h2>
-				<div class="grid gap-2.5">
-					{#each [{ key: 'japanese_level' as const, label: '일본어', inputId: jaId }, { key: 'english_level' as const, label: '영어', inputId: enId }] as lang (lang.key)}
+				<div class="grid gap-2">
+					{#each [
+						{ key: 'japanese_level' as const, label: '일본어' },
+						{ key: 'english_level' as const, label: '영어' }
+					] as lang (lang.key)}
 						{@const levelNum = Number(profile[lang.key])}
-						<div class="grid gap-2 rounded-tile bg-tile px-3 py-2.5">
-							<div class="flex flex-wrap items-center justify-between gap-2">
-								<div class="flex min-w-0 items-center gap-2">
-									<Label for={lang.inputId}>{lang.label} 수준</Label>
-									<span class="text-micro font-medium text-ink-3">{proficiencyLabel(levelNum)}</span>
-								</div>
-								<div class="flex items-center gap-1" role="group" aria-label={`${lang.label} 숙련도 선택`}>
-									{#each [1, 2, 3] as dot (dot)}
-										<Button
-											variant="unstyled"
-											size="none"
-											class="flex size-9 items-center justify-center rounded-full transition-colors hover:bg-card"
-											aria-label={`${lang.label} 숙련도 ${dot}단계 (${PROFICIENCY_LEVELS[dot - 1]})`}
-											aria-pressed={levelNum === dot}
-											onclick={() => {
-												profile[lang.key] = dot;
-											}}
-										>
-											<span class="size-3 rounded-full {dot <= levelNum ? 'bg-accent' : 'bg-ink-3/30'}" aria-hidden="true"></span>
-										</Button>
-									{/each}
-								</div>
-							</div>
-							<NativeSelect id={lang.inputId} bind:value={profile[lang.key]} class="min-h-9 py-1.5 text-caption font-semibold">
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<span class="text-caption font-semibold text-ink-2">{lang.label}</span>
+							<div
+								role="group"
+								aria-label={`${lang.label} 숙련도`}
+								class="inline-flex items-center gap-0.5 rounded-full bg-tile p-0.5"
+							>
 								{#each PROFICIENCY_LEVELS as title, i (title)}
-									<option value={i + 1}>{title}</option>
+									{@const level = i + 1}
+									{@const active = levelNum === level}
+									<Button
+										variant="unstyled"
+										size="none"
+										aria-pressed={active}
+										aria-label={`${lang.label} 숙련도 ${level}단계 (${title})`}
+										onclick={() => {
+											profile[lang.key] = level;
+										}}
+										class="h-8 cursor-pointer rounded-full px-3 text-micro font-semibold transition-colors active:scale-95 {active
+											? 'bg-accent text-on-accent shadow-xs'
+											: 'text-ink-2 hover:bg-card hover:text-ink-1'}"
+									>
+										{title}
+									</Button>
 								{/each}
-							</NativeSelect>
+							</div>
 						</div>
 					{/each}
 				</div>
 			</Card>
 
-			<Card variant="bordered" class="gap-2.5 rounded-panel p-3.5">
-				<h2 class="text-caption font-bold text-ink-1">관심사</h2>
-				<div class="flex flex-wrap gap-1.5" role="group" aria-label="관심사 추천">
-					{#each PRESET_INTERESTS as opt (opt)}
-						{@const active = profile.interests.includes(opt)}
-						<Button
-							variant="unstyled"
-							size="none"
-							class="min-h-8 rounded-full border px-3 text-caption font-semibold transition-colors {active
-								? 'border-accent bg-accent-soft text-accent'
-								: 'border-hairline bg-tile/60 text-ink-2 hover:bg-tile'}"
-							aria-pressed={active}
-							onclick={() => togglePresetInterest(opt)}
-						>
-							{opt}
-						</Button>
-					{/each}
+			<Card variant="bordered" class="gap-3 rounded-panel p-3.5">
+				<div class="flex items-baseline justify-between gap-2">
+					<h2 class="text-caption font-bold text-ink-1">관심사</h2>
+					<span class="text-micro text-ink-3 tnum">{profile.interests.length} / 20</span>
 				</div>
 
-				<div class="grid min-w-0 gap-2 border-t border-hairline pt-2.5">
+				{#if profile.interests.length > 0}
+					<div class="flex flex-wrap gap-1.5" role="list" aria-label="선택된 관심사">
+						{#each profile.interests as tag, i (`${tag}-${i}`)}
+							<div role="listitem">
+								<Chip removeLabel={`${tag} 삭제`} onRemove={() => removeInterest(i)}>{tag}</Chip>
+							</div>
+						{/each}
+					</div>
+				{/if}
+
+				<div class="flex items-center gap-2">
 					<Label for={interestId} class="sr-only">관심사</Label>
-					<div class="flex min-w-0 flex-wrap items-stretch gap-2">
-						<Input
-							id={interestId}
-							placeholder="직접 입력해 추가해 주세요"
-							bind:value={interest}
-							disabled={profile.interests.length >= 20}
-							class="min-h-10 flex-1 bg-tile/55 text-sm"
-						/>
+					<Input
+						id={interestId}
+						placeholder="관심사 입력 후 Enter 또는 쉼표"
+						bind:value={interest}
+						onkeydown={handleInterestKeydown}
+						disabled={profile.interests.length >= 20}
+						class="min-h-11 flex-1 bg-tile/55 text-sm"
+					/>
+					{#if interest.trim()}
 						<Button
 							variant="secondary"
-							class="min-h-10 rounded-tile border border-hairline px-3 text-caption text-accent hover:bg-hairline"
-							disabled={!interest.trim() || profile.interests.length >= 20}
-							onclick={() => {
-								profile.interests.push(interest.trim());
-								interest = '';
-							}}
+							class="min-h-11 shrink-0 cursor-pointer rounded-tile bg-accent-soft px-3 text-caption font-semibold text-accent hover:bg-accent hover:text-on-accent"
+							disabled={profile.interests.length >= 20}
+							onclick={() => addInterestsFromDraft(interest)}
 						>
-							관심사 추가
+							추가
 						</Button>
-					</div>
-
-					{#if profile.interests.length > 0}
-						<div class="flex flex-wrap gap-1.5">
-							{#each profile.interests as tag, i (`${tag}-${i}`)}
-								<Button
-									variant="secondary"
-									size="sm"
-									class="rounded-full text-caption font-semibold text-ink-1 hover:bg-hairline"
-									onclick={() => {
-										profile.interests.splice(i, 1);
-									}}
-								>
-									<span>{tag} 삭제</span>
-									<X size={13} aria-hidden="true" />
-								</Button>
-							{/each}
-						</div>
 					{/if}
 				</div>
+
+				{#if unselectedPresets.length > 0}
+					<div class="grid gap-1.5 border-t border-hairline pt-2.5">
+						<p class="text-micro font-semibold text-ink-3">추천 관심사</p>
+						<div class="flex flex-wrap gap-1.5">
+							{#each unselectedPresets as opt (opt)}
+								<Chip onclick={() => addPresetInterest(opt)}>{opt}</Chip>
+							{/each}
+						</div>
+					</div>
+				{/if}
 			</Card>
 		</fieldset>
 	</form>
@@ -224,7 +371,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 		aria-label="프로필 수정 하단 작업"
 		class="flex shrink-0 items-center gap-2 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]"
 	>
-		<Button type="submit" form={formId} disabled={busy} class="min-h-11 min-w-0 flex-1 rounded-tile text-sm">
+		<Button type="submit" form={formId} disabled={busy} class="min-h-11 min-w-0 flex-1 cursor-pointer rounded-tile text-sm">
 			<Check size={16} strokeWidth={2.4} aria-hidden="true" />
 			<span>저장하기</span>
 		</Button>

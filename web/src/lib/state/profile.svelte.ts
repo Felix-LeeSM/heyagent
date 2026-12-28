@@ -52,7 +52,7 @@ export function createProfileState(deps: Partial<ProfileDeps> = {}) {
 			resolved.notify('프로필을 저장했어요.');
 			return { ok: true, consumed: Boolean(pendingInterest.trim()) };
 		} catch {
-			message = '이름과 아이디를 확인해 주세요. 아이디는 영문, 숫자, 밑줄로 작성해 주세요.';
+			message = '입력한 내용을 확인해 주세요. 이름은 필수예요.';
 			return { ok: false, consumed: false };
 		} finally {
 			busy = false;

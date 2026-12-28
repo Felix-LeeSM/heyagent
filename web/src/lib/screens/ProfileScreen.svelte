@@ -113,14 +113,11 @@ onMount(() => {
 								class="size-16 shrink-0 rounded-full border border-hairline"
 							/>
 							<div class="grid min-w-0 flex-1 gap-1">
-								{#if ctrl.profile.handle}
+								{#if ctrl.profile.display_name}
 									<div class="flex min-w-0 flex-wrap items-baseline gap-1.5">
 										<strong class="truncate text-lg font-bold text-ink-1" title={ctrl.profile.display_name}>
 											{ctrl.profile.display_name}
 										</strong>
-										<span class="truncate text-caption text-ink-3" title={`@${ctrl.profile.handle}`}>
-											@{ctrl.profile.handle}
-										</span>
 									</div>
 									{#if ctrl.profile.city}
 										<p class="text-caption text-ink-2 [overflow-wrap:anywhere]">{ctrl.profile.city}</p>
