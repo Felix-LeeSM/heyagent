@@ -65,8 +65,11 @@ func TestDecayTiersAndDynamicPool(t *testing.T) {
 	}{
 		{"never", time.Time{}, "dormant", 0, false},
 		{"fresh", now.Add(-2 * 24 * time.Hour), "active", 84 * time.Hour, true},
+		{"active_edge", now.Add(-14*24*time.Hour + time.Second), "active", 84 * time.Hour, true},
 		{"relaxed", now.Add(-14 * 24 * time.Hour), "relaxed", 14 * 24 * time.Hour, true},
+		{"relaxed_edge", now.Add(-45*24*time.Hour + time.Second), "relaxed", 14 * 24 * time.Hour, true},
 		{"low", now.Add(-45 * 24 * time.Hour), "low", 30 * 24 * time.Hour, true},
+		{"low_edge", now.Add(-90*24*time.Hour + time.Second), "low", 30 * 24 * time.Hour, true},
 		{"dormant", now.Add(-90 * 24 * time.Hour), "dormant", 0, false},
 	}
 	for _, tc := range cases {
@@ -82,6 +85,7 @@ func TestDecayTiersAndDynamicPool(t *testing.T) {
 	for i := range people {
 		people[i] = Tick{Status: "ok", Next: now.Add(-time.Hour), LastInteraction: now.Add(-20 * 24 * time.Hour)}
 	}
+	people[25].LastInteraction = now.Add(-60 * 24 * time.Hour)
 	people[49].LastInteraction = time.Time{}
 	s := Scheduler{State: "active", Last: now, People: people}
 	p, ok := s.Claim(now, 10)
@@ -91,6 +95,14 @@ func TestDecayTiersAndDynamicPool(t *testing.T) {
 	done := p.FinishFor(now, 10, 50, true)
 	if done.Next.Sub(now) > 14*24*time.Hour || !done.Next.After(now) {
 		t.Fatalf("unexpected relaxed next slot: %v", done.Next.Sub(now))
+	}
+	lowP, ok := s.Claim(now, 25)
+	if !ok {
+		t.Fatal("expected low-tier persona to be claimable")
+	}
+	lowDone := lowP.FinishFor(now, 25, 50, true)
+	if lowDone.Next.Sub(now) > 30*24*time.Hour || !lowDone.Next.After(now) {
+		t.Fatalf("unexpected low next slot: %v", lowDone.Next.Sub(now))
 	}
 	if _, ok := s.Claim(now, 49); ok {
 		t.Fatal("expected dormant persona in 50-pool to be skipped")

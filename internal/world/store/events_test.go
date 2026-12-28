@@ -17,6 +17,7 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/budget"
 	billing "github.com/Felix-LeeSM/heyagent/internal/budget/store"
 	"github.com/Felix-LeeSM/heyagent/internal/genai/gemini"
+	"github.com/Felix-LeeSM/heyagent/internal/world"
 	"github.com/Felix-LeeSM/heyagent/personas"
 
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
@@ -77,14 +78,19 @@ func TestActivityAndFence(t *testing.T) {
 	ctx := t.Context()
 	p := dbtest.Open(t)
 	at := time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC)
-	if _, err := p.Exec(ctx, "INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',current_date,now())"); err != nil {
+	if _, err := p.Exec(ctx, `INSERT INTO persona_world_state(persona_id,local_date,next_tick_at,last_interaction_at) VALUES
+('a',current_date,now(),$1),
+('b',current_date,now(),NULL),
+('c',current_date,now(),$2)`, at.Add(-2*time.Hour), at.Add(-100*24*time.Hour)); err != nil {
 		t.Fatal(err)
 	}
-	ids := Population{"a"}
-	w := Worker{Pool: p, Clock: func() time.Time { return at }, Roster: make([]persona.Sheet, 1)}
-	w.Roster[0].PersonaID = "a"
-	w.Roster[0].PhotoCatalog = []persona.Photo{{EpisodeTags: []string{"walk"}}}
-	w.Roster[0].Profile.TimeZone = "Asia/Tokyo"
+	ids := Population{"a", "b", "c"}
+	w := Worker{Pool: p, Clock: func() time.Time { return at }, Roster: make([]persona.Sheet, 3)}
+	for i, id := range ids {
+		w.Roster[i].PersonaID = id
+		w.Roster[i].PhotoCatalog = []persona.Photo{{EpisodeTags: []string{"walk"}}}
+		w.Roster[i].Profile.TimeZone = "Asia/Tokyo"
+	}
 	if !errors.Is(w.Tick(ctx, 0, "manual"), ErrUnavailable) {
 		t.Fatal("before login")
 	}
@@ -99,8 +105,14 @@ func TestActivityAndFence(t *testing.T) {
 		t.Fatal(err)
 	}
 	var ok bool
-	if err := p.QueryRow(ctx, "SELECT pending_catchup FROM persona_world_state").Scan(&ok); err != nil || !ok {
-		t.Fatal(err)
+	if err := p.QueryRow(ctx, `SELECT
+(SELECT pending_catchup FROM persona_world_state WHERE persona_id='a') AND
+(SELECT NOT pending_catchup FROM persona_world_state WHERE persona_id='b') AND
+(SELECT NOT pending_catchup FROM persona_world_state WHERE persona_id='c')`).Scan(&ok); err != nil || !ok {
+		t.Fatal("wake catchup mismatch", err)
+	}
+	if !errors.Is(w.Tick(ctx, 1, "regular"), ErrUnavailable) || !errors.Is(w.Tick(ctx, 2, "regular"), ErrUnavailable) {
+		t.Fatal("expected dormant personas to stay skipped on regular tick")
 	}
 }
 
@@ -354,5 +366,72 @@ func TestWorldPromptRecentEpisodesAndSize(t *testing.T) {
 	pos3, pos4 := strings.Index(r.prompt, "긴3-"), strings.Index(r.prompt, "긴4-")
 	if pos3 >= 0 && pos3 >= pos4 {
 		t.Fatalf("expected chronological order between 긴3- (%d) and 긴4- (%d)", pos3, pos4)
+	}
+}
+
+func TestDecayPromptAndEpisodeCompaction(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	at := time.Date(2027, 1, 15, 1, 0, 0, 0, time.UTC)
+	if _, err := p.Exec(ctx, "INSERT INTO persona_world_state(persona_id,local_date,next_tick_at,last_interaction_at,lease_until,lease_generation,version) VALUES('a','2027-01-15',$1,$2,$3,1,15)", at, at.Add(-20*24*time.Hour), at.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, "UPDATE app_settings SET world_scheduler_state='active',last_user_active_at=$1", at); err != nil {
+		t.Fatal(err)
+	}
+	for seq := 1; seq <= 15; seq++ {
+		kind := "routine_variation"
+		if seq == 1 {
+			kind = "goal_progress_or_hiccup"
+		} else if seq == 2 {
+			kind = "social_or_local_happening"
+		}
+		if _, err := p.Exec(ctx, "INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary) VALUES('a',$1,'2027-01-01',$2,'ep')", seq, kind); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := Worker{Pool: p, Clock: func() time.Time { return at }, Roster: []persona.Sheet{{PersonaID: "a", Profile: persona.Profile{TimeZone: "Asia/Tokyo"}}}}
+	r, err := w.prepare(ctx, 0, "regular", at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(r.prompt, "장기 근황 모드") || len(r.prompt) > 4000 {
+		t.Fatalf("expected relaxed decay hint within 4000B, got len=%d", len(r.prompt))
+	}
+	scene := world.Scene{Status: "근황", Goal: "목표", Episode: "새 사건"}
+	scene.Daily.Meal = "밥"
+	scene.Daily.Commute = "길"
+	scene.Daily.Detail = "빛"
+	if err := pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
+		return r.finish(ctx, tx, 0, 1, at, scene, "")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	if err := p.QueryRow(ctx, `SELECT
+EXISTS(SELECT FROM persona_episodes WHERE persona_id='a' AND seq=1) AND
+EXISTS(SELECT FROM persona_episodes WHERE persona_id='a' AND seq=2) AND
+NOT EXISTS(SELECT FROM persona_episodes WHERE persona_id='a' AND seq=3) AND
+EXISTS(SELECT FROM persona_episodes WHERE persona_id='a' AND seq=5)`).Scan(&ok); err != nil || !ok {
+		t.Fatal("episode compaction did not preserve milestones and recent 12 rows", err)
+	}
+	// Verify a failed manual tick on a dormant persona does not arm background retries.
+	if _, err := p.Exec(ctx, "UPDATE persona_world_state SET last_interaction_at=NULL,pending_catchup=false,lease_until=$1,lease_generation=2,version=17 WHERE persona_id='a'", at.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	dr := run{
+		Tick:    world.Tick{Status: "ok", Generation: 2, Next: at.Add(-96 * time.Hour), Catchup: false},
+		id:      "a",
+		date:    "2027-01-15",
+		density: "routine_variation",
+		version: 17,
+	}
+	if err := pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
+		return dr.finish(ctx, tx, 0, 1, at, world.Scene{}, world.ErrCodeWorld)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.QueryRow(ctx, "SELECT status='error' AND NOT pending_catchup AND attempt_count=0 AND next_attempt_at IS NULL FROM persona_world_state WHERE persona_id='a'").Scan(&ok); err != nil || !ok {
+		t.Fatal("failed manual dormant tick armed background retries", err)
 	}
 }

@@ -35,15 +35,35 @@ func (ids Population) Sync(ctx context.Context, pool *pgxpool.Pool, now time.Tim
 		isFirst := last == nil
 		isAsleep := !isFirst && s.Sync(now, false).State == "paused_idle"
 		s.People = make([]world.Tick, len(ids))
+		if activity && (isFirst || isAsleep) {
+			rows, err := tx.Query(ctx, "SELECT persona_id,status,last_interaction_at FROM persona_world_state WHERE persona_id=ANY($1) FOR UPDATE", []string(ids))
+			if err != nil {
+				return err
+			}
+			indexByID := make(map[string]int, len(ids))
+			for i, id := range ids {
+				indexByID[id] = i
+			}
+			var pid, status string
+			var lastInteraction *time.Time
+			if _, err := pgx.ForEachRow(rows, []any{&pid, &status, &lastInteraction}, func() error {
+				idx := indexByID[pid]
+				s.People[idx].Status = status
+				if lastInteraction != nil {
+					s.People[idx].LastInteraction = *lastInteraction
+				}
+				return nil
+			}); err != nil {
+				return err
+			}
+		}
 		update := s.Sync(now, activity)
 		if activity && (isFirst || isAsleep) {
 			for i, id := range ids {
 				_, err := tx.Exec(ctx, `UPDATE persona_world_state SET
-next_tick_at=$2,
-pending_catchup=CASE WHEN $3 AND last_interaction_at IS NOT NULL AND last_interaction_at > $4::timestamptz - interval '90 days' THEN true ELSE false END,
-lease_generation=lease_generation+1,lease_until=NULL,
+next_tick_at=$2,pending_catchup=$3,lease_generation=lease_generation+1,lease_until=NULL,
 status=CASE WHEN status='paused' THEN status ELSE 'ok' END,attempt_count=0,next_attempt_at=NULL,last_error_code=NULL
-WHERE persona_id=$1`, id, update.People[i].Next, isAsleep, now)
+WHERE persona_id=$1`, id, update.People[i].Next, update.People[i].Catchup)
 				if err != nil {
 					return err
 				}

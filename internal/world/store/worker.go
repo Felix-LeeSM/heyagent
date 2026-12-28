@@ -100,11 +100,13 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		}
 		scheduler.People = make([]world.Tick, len(w.Roster))
 		claimTick := r.Tick
+		manualDormant := false
 		if mode == "manual" {
 			if claimTick.Next.After(now) {
 				claimTick.Next = now
 			}
-			if claimTick.LastInteraction.IsZero() || world.DecayTier(now, claimTick.LastInteraction) == "dormant" {
+			if world.DecayTier(now, claimTick.LastInteraction) == "dormant" {
+				manualDormant = true
 				claimTick.LastInteraction = now
 			}
 		} else if mode == "catchup" && claimTick.LastInteraction.IsZero() {
@@ -114,6 +116,10 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		t, ok := scheduler.Claim(now, i)
 		if !ok || mode == "catchup" && (!t.Catchup || t.Status == "retrying") {
 			return ErrUnavailable
+		}
+		// Never let a failed manual tick on a dormant persona arm background paid retries.
+		if manualDormant {
+			t.Catchup = false
 		}
 		t.LastInteraction = r.LastInteraction
 		r.Tick = t
@@ -148,7 +154,7 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 			return err
 		}
 		decayHint := ""
-		if tier := world.DecayTier(now, r.LastInteraction); tier == "relaxed" || tier == "low" {
+		if tier := world.DecayTier(now, r.LastInteraction); tier != "active" {
 			decayHint = " 장기 근황 모드: 사소한 식사·출근길 반복은 줄이고 계절 변화·목표 진전·굵직한 사건 위주로 요약할 것."
 		}
 		base := fmt.Sprintf("모든 문장은 한국어로 작성. 모든 필드 비우지 말고 글자 수 엄수 JSON 반환: current_status(짧은 구 15자 이내), active_goal_note(한 문장 45자 이내), episode_summary(2문장 110자 이내), daily_anchors{meal_note, commute_note, small_detail}(각 20자 이내), photo_tag(%v 중 하나 또는 null). 추천인 추측 금지. 거주지·직업·성격은 유지하되 이전 상태·daily_anchors·최근 에피소드 문구를 복사하지 말고 현지 날짜·계절·요일·오늘 흐름에 맞춰 식사·동선·작은 관찰과 사건을 새롭게 바꿀 것.%s 현지 날짜 %s %s. 공백 요약 %t. 오늘 흐름: %s. 이전 상태 %s %s %s.\n%s", r.tags, decayHint, r.date, koreanWeekday(now.In(loc).Weekday()), t.Catchup, densityHint(r.density), status, goal, anchors, s.WorldPrompt())
@@ -248,6 +254,11 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 
 func (r run) finish(ctx context.Context, tx pgx.Tx, i, total int, at time.Time, out world.Scene, code world.ErrorCode) error {
 	t := r.FinishFor(at, i, total, code == "")
+	if code != "" && world.DecayTier(at, r.LastInteraction) == "dormant" && !t.Catchup {
+		t.Status = "error"
+		t.Attempts = 0
+		t.Retry = time.Time{}
+	}
 	var retry *time.Time
 	if !t.Retry.IsZero() {
 		retry = &t.Retry

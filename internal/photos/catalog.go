@@ -29,7 +29,7 @@ var (
 
 func ValidateCatalog(raw []byte, specs []CatalogSpec) (CatalogManifest, error) {
 	var entries map[string]Static
-	if len(specs) != 16 || json.Unmarshal(raw, &entries) != nil || len(entries) != 48 {
+	if len(specs) < 1 || json.Unmarshal(raw, &entries) != nil || len(entries) != len(specs)*3 {
 		return CatalogManifest{}, ErrInvalidCatalog
 	}
 	avatars := make(map[string]string, len(specs))

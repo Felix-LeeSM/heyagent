@@ -111,11 +111,11 @@ SELECT $1,coalesce(max(seq),0)+1,'user',$2,$3,now(),now() FROM letters WHERE thr
 		if _, err := tx.Exec(ctx, `UPDATE persona_world_state
 SET last_interaction_at = GREATEST(coalesce(last_interaction_at, $2), $2),
     pending_catchup = CASE
-        WHEN last_interaction_at IS NOT NULL AND $2 - last_interaction_at >= interval '14 days' THEN true
+        WHEN last_interaction_at IS NOT NULL AND $2 - last_interaction_at >= interval '336 hours' THEN true
         ELSE pending_catchup
     END,
     next_tick_at = CASE
-        WHEN last_interaction_at IS NULL OR $2 - last_interaction_at >= interval '90 days' THEN $2
+        WHEN last_interaction_at IS NULL OR $2 - last_interaction_at >= interval '2160 hours' THEN $2
         ELSE next_tick_at
     END
 WHERE persona_id = $1`, sheet.PersonaID, at); err != nil {
