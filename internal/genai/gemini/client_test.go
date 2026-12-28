@@ -3,6 +3,7 @@ package gemini
 import (
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -161,5 +162,51 @@ func TestHeliumThinkingLevelWire(t *testing.T) {
 	req.Call.Attempt = 2
 	if _, err := c.Generate(ctx, req); !errors.Is(err, ErrResponse) {
 		t.Fatalf("expected ErrResponse on combined overflow, got %v", err)
+	}
+}
+
+func TestHeliumThinkingLevelWorldAndInt64Overflow(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	var step atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			ServiceTier      string
+			GenerationConfig struct {
+				MaxOutputTokens int
+				ThinkingConfig  map[string]any
+			}
+		}
+		if json.NewDecoder(r.Body).Decode(&body) != nil ||
+			body.ServiceTier != "flex" ||
+			body.GenerationConfig.MaxOutputTokens != 2848 ||
+			body.GenerationConfig.ThinkingConfig["thinkingLevel"] != "low" {
+			t.Errorf("unexpected helium world payload: %+v", body)
+		}
+		if step.Add(1) == 1 {
+			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":1000,"candidatesTokenCount":700,"thoughtsTokenCount":1500,"totalTokenCount":3200,"serviceTier":"flex"}}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":1,"candidatesTokenCount":` + "9223372036854775806" + `,"thoughtsTokenCount":1,"totalTokenCount":` + "9223372036854775807" + `,"serviceTier":"flex"}}`))
+	}))
+	defer srv.Close()
+	l := store.Ledger{Pool: p, Rates: budget.Rates{"gemini-helium": {Input: 750000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "low"}}}
+	if err := l.Configure(ctx, 100000, []string{"gemini-helium"}, false); err != nil {
+		t.Fatal(err)
+	}
+	c := New(l, "synthetic")
+	c.endpoint = srv.URL + "/"
+	req := Request{Text: "synthetic", Call: store.Call{World: true, Model: "gemini-helium", Ref: 1, Persona: "a", Reason: "world_tick_regular", Attempt: 1}}
+	data, err := c.Generate(ctx, req)
+	if err != nil || string(data) != "{}" {
+		t.Fatalf("valid world helium call failed: %s %v", data, err)
+	}
+	req.Call.Attempt = 2
+	// CandidatesTokenCount + ThoughtsTokenCount == math.MaxInt64 should not wrap negative.
+	if math.MaxInt64 != 9223372036854775807 {
+		t.Fatal("unexpected int64 range")
+	}
+	if _, err := c.Generate(ctx, req); !errors.Is(err, ErrResponse) {
+		t.Fatalf("expected ErrResponse on int64 near-max combined usage, got %v", err)
 	}
 }

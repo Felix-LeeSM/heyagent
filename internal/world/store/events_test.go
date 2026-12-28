@@ -344,7 +344,7 @@ func TestWorldPromptRecentEpisodesAndSize(t *testing.T) {
 		t.Fatal(err)
 	}
 	for seq := 1; seq <= 4; seq++ {
-		summary := fmt.Sprintf("긴%d-%s", seq, strings.Repeat("가", 170))
+		summary := fmt.Sprintf("긴%d-%s", seq, strings.Repeat("가", 120))
 		if _, err := p.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary)
 			VALUES('haruka',$1,$2,'routine_variation',$3)`, seq, fmt.Sprintf("2027-02-%02d", seq), summary); err != nil {
 			t.Fatal(err)
@@ -364,7 +364,10 @@ func TestWorldPromptRecentEpisodesAndSize(t *testing.T) {
 		t.Fatal("expected oldest episode 긴1- to be dropped under 4000B cap")
 	}
 	pos3, pos4 := strings.Index(r.prompt, "긴3-"), strings.Index(r.prompt, "긴4-")
-	if pos3 >= 0 && pos3 >= pos4 {
+	if pos3 < 0 {
+		t.Fatal("expected recent episode 긴3- to be retained under 4000B cap")
+	}
+	if pos3 >= pos4 {
 		t.Fatalf("expected chronological order between 긴3- (%d) and 긴4- (%d)", pos3, pos4)
 	}
 }

@@ -83,7 +83,7 @@ func (s Store) ListAdminStates(ctx context.Context) ([]AdminPersona, error) {
 'completed',(SELECT count(*) FROM persona_schedules s WHERE s.persona_id=p.persona_id AND status='completed'),
 'episodes',ARRAY(SELECT jsonb_build_object('date',occurred_on,'text',summary,'kind',density_kind) FROM persona_episodes e WHERE e.persona_id=p.persona_id ORDER BY seq DESC LIMIT 6),
 'events',ARRAY(SELECT jsonb_build_object('date',to_char(occurred_at AT TIME ZONE 'UTC','YYYY-MM-DD'),'workId',work_id,'kind',kind) FROM persona_events ev WHERE ev.persona_id=p.persona_id ORDER BY occurred_at DESC,event_id DESC LIMIT 6))
-FROM persona_world_state p ORDER BY next_tick_at`)
+FROM persona_world_state p ORDER BY next_tick_at, persona_id`)
 	if err != nil {
 		return nil, err
 	}

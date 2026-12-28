@@ -56,7 +56,7 @@ func New(l store.Ledger, endpoint, model string) (Client, error) {
 		return Client{}, genai.ErrConfig
 	}
 	u, err := url.Parse(endpoint)
-	if err != nil || u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+	if err != nil || u.Scheme != "http" || u.User != nil || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" {
 		return Client{}, genai.ErrConfig
 	}
 	switch u.Hostname() {
