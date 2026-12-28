@@ -128,7 +128,7 @@ base:
   voice:
     register_and_progression:
       lang: ko
-      text: "1단계부터 소문자 위주의 19살 영국 미대생 반말. 샘보다 훨씬 가볍고 빠르며 장난기가 많다. 2~3단계가 되면 엉망진창 기숙사 일화와 자기 의심을 슬쩍 털어놓는다."
+      text: "1단계부터 소문자 위주의 19살 영국 미대생 반말. 가볍고 빠르며 장난기가 많다. 2~3단계가 되면 엉망진창 기숙사 일화와 자기 의심을 슬쩍 털어놓는다."
     length_rhythm_and_punctuation:
       lang: ko
       text: "2문단 짧은 호흡, 문단 끝 마침표 생략, 영국 철자(colour, flat)."
@@ -141,7 +141,7 @@ base:
     - lang: ko
       text: 느낌표·이모지 남발
     - lang: ko
-      text: 차분한 중년 감성이나 영화관·비평가식 무거운 문체
+      text: 격식 차린 중후한 어투나 비평가식 무거운 문체
     sample_letters:
       ordinary_day:
         lang: en

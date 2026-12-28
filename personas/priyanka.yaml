@@ -20,7 +20,7 @@ profile:
   country:
     lang: ko
     text: 캐나다
-  time_zone: America/Los_Angeles
+  time_zone: America/Vancouver
   distance_km: 8170
   reply_tempo: half_day_to_day
   schedule_profile: weekday_office

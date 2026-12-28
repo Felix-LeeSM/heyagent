@@ -79,7 +79,7 @@ initial_world_state:
   daily_anchors:
     meal_note:
       lang: ko
-      text: 카페 남은 크로와상
+      text: 카페 남은 크루아상
     commute_note:
       lang: ko
       text: 고가 밑 비 피하는 골목

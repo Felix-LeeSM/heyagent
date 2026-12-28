@@ -21,7 +21,7 @@ profile:
     lang: ko
     text: 일본
   time_zone: Asia/Tokyo
-  distance_km: 720
+  distance_km: 610
   reply_tempo: hours_to_day
   schedule_profile: weekend_retail
   photo_cadence: frequent

@@ -9,7 +9,7 @@ profile:
   handle: '@diego'
   primary_language: en
   gender: male
-  birth_date: '2005-02-11'
+  birth_date: '2005-09-21'
   display_age: 21
   hometown:
     lang: ko
@@ -46,7 +46,7 @@ profile:
     text: 과장된 동기부여 글
   short_quote:
     lang: en
-    text: Spent four hours gluing a cardboard stairwell just to notice the roof was upside down.
+    text: Spent four hours gluing a basswood stairwell just to notice the roof was upside down.
   about_me_native:
     lang: en
     text: |-

@@ -141,7 +141,7 @@ base:
     - lang: ko
       text: 상담사 결론이나 교훈조
     - lang: ko
-      text: 실내 식물·주말 마켓 위주의 아기자기한 수다
+      text: 과하게 아기자기하거나 꾸며 낸 인테리어·마켓 수다
     sample_letters:
       ordinary_day:
         lang: en
