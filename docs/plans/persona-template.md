@@ -73,7 +73,7 @@ profile:                      # Public PoolView / ProfilePageView metadata
   visual_brief: {lang: en, text: ""} # Ordinary unretouched face + persona-specific candid setting/framing + modest phone-camera quality
 
 initial_world_state:          # Day 0 idempotent seed before the first world tick
-  current_status: {lang: ko, text: ""} # <= 25 Korean chars shown in PoolView
+  current_status: {lang: ko, text: ""} # <= 25 Korean chars shown in admin world view (오늘의 장면)
   active_goal_note: {lang: ko, text: ""}
   daily_anchors:
     meal_note: {lang: ko, text: ""}

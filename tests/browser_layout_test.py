@@ -1182,7 +1182,10 @@ def check_router_navigation(browser, base: str) -> None:
     nav = page.get_by_role("navigation", name="주 메뉴")
     nav.get_by_role("link", name="펜팔 찾기", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/pool")
-    page.get_by_text("테스트 한마디", exact=True).wait_for()
+    quote_el = page.get_by_text("테스트 한마디", exact=True)
+    quote_el.wait_for()
+    assert quote_el.get_attribute("lang") == "ja", "native quote must declare language attribute"
+    assert "pp-letter-font" in (quote_el.get_attribute("class") or ""), "native quote must use pp-letter-font"
     assert page.get_by_text("퇴근길", exact=False).count() == 0, "pool list must not expose world current_status"
     page.get_by_role("button", name="はるか").first.click()
     page.wait_for_url(f"{base.rstrip('/')}/pool/haruka")
