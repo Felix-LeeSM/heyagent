@@ -26,11 +26,12 @@ let {
 	<span
 		data-slot="chip"
 		class={cn(
-			'inline-flex min-h-8 items-center gap-1 rounded-full border border-accent/25 bg-accent-soft py-0.5 pl-3 pr-1 text-caption font-semibold text-accent',
+			'inline-flex min-h-8 max-w-full min-w-0 items-center gap-1 rounded-full border border-accent/25 bg-accent-soft py-0.5 pl-3 pr-1 text-caption font-semibold text-accent',
+			disabled && 'opacity-45',
 			className
 		)}
 	>
-		<span>{@render children?.()}</span>
+		<span class="min-w-0 [overflow-wrap:anywhere]">{@render children?.()}</span>
 		<button
 			type="button"
 			{disabled}
@@ -48,7 +49,7 @@ let {
 		{disabled}
 		{onclick}
 		class={cn(
-			'inline-flex min-h-8 cursor-pointer items-center rounded-full border border-hairline bg-card px-3.5 py-1 text-caption font-medium text-ink-2 transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45',
+			'inline-flex min-h-8 max-w-full min-w-0 cursor-pointer items-center rounded-full border border-hairline bg-card px-3.5 py-1 text-caption font-medium text-ink-2 [overflow-wrap:anywhere] transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45',
 			className
 		)}
 	>

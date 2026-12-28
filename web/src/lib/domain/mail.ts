@@ -117,19 +117,12 @@ export const CITY_CATALOG: readonly CityOption[] = [
 	{ name: '부산', region: '대한민국', alias: 'busan' },
 	{ name: '인천', region: '대한민국', alias: 'incheon' },
 	{ name: '대구', region: '대한민국', alias: 'daegu' },
-	{ name: '대전', region: '대한민국', alias: 'daejeon' },
-	{ name: '광주', region: '대한민국', alias: 'gwangju' },
 	{ name: '제주', region: '대한민국', alias: 'jeju' },
 	{ name: '도쿄', region: '일본', alias: 'tokyo' },
 	{ name: '오사카', region: '일본', alias: 'osaka' },
 	{ name: '교토', region: '일본', alias: 'kyoto' },
-	{ name: '후쿠오카', region: '일본', alias: 'fukuoka' },
-	{ name: '삿포로', region: '일본', alias: 'sapporo' },
 	{ name: '런던', region: '영국', alias: 'london' },
-	{ name: '뉴욕', region: '미국', alias: 'new york' },
-	{ name: '토론토', region: '캐나다', alias: 'toronto' },
-	{ name: '시애틀', region: '미국', alias: 'seattle' },
-	{ name: '멜버른', region: '호주', alias: 'melbourne' }
+	{ name: '뉴욕', region: '미국', alias: 'new york' }
 ];
 
 export function filterCities(query: string, limit = 8): CityOption[] {

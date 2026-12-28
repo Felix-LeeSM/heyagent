@@ -1,5 +1,6 @@
 <script lang="ts">
 import { Check, ChevronLeft, MapPin, Search, Sparkles, X } from '@lucide/svelte';
+import { fly } from 'svelte/transition';
 import { ActionBar } from '#lib/components/ui/action-bar/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
@@ -11,8 +12,10 @@ import {
 	filterCities,
 	PRESET_INTERESTS,
 	PROFICIENCY_LEVELS,
-	type ProfileData
+	type ProfileData,
+	validateProfileInterests
 } from '#lib/domain/mail.ts';
+import { motionDuration } from '#lib/ui/motion.ts';
 
 interface Props {
 	profile: ProfileData;
@@ -35,6 +38,7 @@ const uid = $props.id();
 const formId = `${uid}-form`;
 const nameId = `${uid}-name`;
 const cityId = `${uid}-city`;
+const cityHelpId = `${uid}-city-help`;
 const cityListId = `${uid}-city-listbox`;
 const bioId = `${uid}-bio`;
 const interestId = `${uid}-interest`;
@@ -55,30 +59,28 @@ function selectCity(name: string): void {
 }
 
 function handleCityKeydown(event: KeyboardEvent): void {
-	if (!cityOpen && (event.key === 'ArrowDown' || event.key === 'ArrowUp')) {
-		cityOpen = true;
-		cityActiveIndex = 0;
-		event.preventDefault();
-		return;
-	}
-	if (!cityOpen) {
-		return;
-	}
-	if (event.key === 'ArrowDown') {
-		event.preventDefault();
-		cityActiveIndex = (cityActiveIndex + 1) % Math.max(1, cityMatches.length);
-	} else if (event.key === 'ArrowUp') {
-		event.preventDefault();
-		cityActiveIndex =
-			(cityActiveIndex - 1 + Math.max(1, cityMatches.length)) % Math.max(1, cityMatches.length);
-	} else if (event.key === 'Enter' && cityActiveIndex >= 0 && cityMatches[cityActiveIndex]) {
-		event.preventDefault();
-		selectCity(cityMatches[cityActiveIndex].name);
-	} else if (event.key === 'Escape') {
+	if (event.key === 'Escape' && cityOpen) {
 		event.preventDefault();
 		cityOpen = false;
 		cityActiveIndex = -1;
+		return;
 	}
+	if (event.key === 'Enter' && cityOpen) {
+		const item = cityMatches[cityActiveIndex];
+		if (item) {
+			event.preventDefault();
+			selectCity(item.name);
+		}
+		return;
+	}
+	if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') {
+		return;
+	}
+	event.preventDefault();
+	const delta = event.key === 'ArrowDown' ? 1 : -1;
+	const next = cityOpen ? (cityActiveIndex + delta + cityMatches.length) % cityMatches.length : 0;
+	cityOpen = true;
+	cityActiveIndex = cityMatches.length > 0 ? next : -1;
 }
 
 function appendStarter(text: string): void {
@@ -88,30 +90,27 @@ function appendStarter(text: string): void {
 }
 
 function addInterestsFromDraft(raw: string): void {
-	const parts = raw
-		.split(',')
-		.map((item) => item.trim())
-		.filter(Boolean);
-	if (parts.length === 0) {
+	const trimmed = raw.trim();
+	if (!trimmed) {
 		return;
 	}
-	const next = [...profile.interests];
-	for (const part of parts) {
-		if (part.length > 40 || next.length >= 20) {
-			onMessage('관심사는 각각 40자까지, 총 20개까지 넣을 수 있어요.');
-			break;
-		}
-		if (!next.includes(part)) {
-			next.push(part);
-		}
+	if (profile.interests.includes(trimmed)) {
+		onMessage('');
+		interest = '';
+		return;
+	}
+	const { nextInterests, error } = validateProfileInterests(profile.interests, raw);
+	if (error) {
+		onMessage(error);
+		return;
 	}
 	onMessage('');
-	profile.interests = next;
+	profile.interests = nextInterests;
 	interest = '';
 }
 
 function handleInterestKeydown(event: KeyboardEvent): void {
-	if (event.key === 'Enter' || event.key === ',') {
+	if (event.key === 'Enter') {
 		event.preventDefault();
 		addInterestsFromDraft(interest);
 	}
@@ -121,12 +120,13 @@ function addPresetInterest(opt: string): void {
 	if (profile.interests.includes(opt)) {
 		return;
 	}
-	if (profile.interests.length >= 20) {
-		onMessage('관심사는 각각 40자까지, 총 20개까지 넣을 수 있어요.');
+	const { nextInterests, error } = validateProfileInterests(profile.interests, opt);
+	if (error) {
+		onMessage(error);
 		return;
 	}
 	onMessage('');
-	profile.interests = [...profile.interests, opt];
+	profile.interests = nextInterests;
 }
 
 function removeInterest(index: number): void {
@@ -167,17 +167,10 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 
 				<div class="grid gap-1">
 					<Label for={nameId}>이름</Label>
-					<Input
-						id={nameId}
-						required
-						maxlength={64}
-						placeholder="불릴 이름"
-						bind:value={profile.display_name}
-						class="min-h-11 bg-tile/55 text-sm"
-					/>
+					<Input id={nameId} required maxlength={64} placeholder="불릴 이름" bind:value={profile.display_name} class="min-h-11 bg-tile/55 text-sm" />
 				</div>
 
-				<div class="relative grid gap-1">
+				<div class="relative grid gap-1" onfocusout={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) { cityOpen = false; cityActiveIndex = -1; } }}>
 					<Label for={cityId}>사는 도시</Label>
 					<div class="relative flex items-center">
 						<span class="pointer-events-none absolute top-1/2 left-3 z-1 inline-flex -translate-y-1/2 items-center text-ink-3" aria-hidden="true">
@@ -188,15 +181,15 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 							role="combobox"
 							aria-expanded={cityOpen}
 							aria-controls={cityListId}
+							aria-describedby={cityHelpId}
 							aria-autocomplete="list"
-							aria-activedescendant={cityOpen && cityActiveIndex >= 0 ? `${cityListId}-${cityActiveIndex}` : undefined}
+							aria-activedescendant={cityOpen && cityActiveIndex >= 0 && cityMatches[cityActiveIndex] ? `${cityListId}-${cityActiveIndex}` : undefined}
 							maxlength={100}
 							placeholder="도시 검색 (예: 서울, Tokyo)"
 							bind:value={profile.city}
 							onfocus={() => (cityOpen = true)}
-							oninput={() => { cityOpen = true; cityActiveIndex = 0; }}
+							oninput={() => { cityOpen = true; cityActiveIndex = filterCities(profile.city).length > 0 ? 0 : -1; }}
 							onkeydown={handleCityKeydown}
-							onblur={() => setTimeout(() => (cityOpen = false), 120)}
 							class="min-h-11 w-full bg-tile/55 pr-9 pl-9 text-sm"
 						/>
 						{#if profile.city}
@@ -217,14 +210,18 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 							id={cityListId}
 							role="listbox"
 							aria-label="도시 검색 결과"
+							transition:fly={{ y: -4, duration: motionDuration(140) }}
 							class="absolute top-full right-0 left-0 z-30 mt-1 grid max-h-52 gap-0.5 overflow-y-auto rounded-tile border border-hairline bg-card p-1 shadow-md"
 						>
 							{#each cityMatches as item, idx (item.name)}
+								<!-- svelte-ignore a11y_click_events_have_key_events -->
 								<li
 									id={`${cityListId}-${idx}`}
 									role="option"
+									tabindex="-1"
 									aria-selected={profile.city === item.name}
 									onmousedown={(e) => { e.preventDefault(); selectCity(item.name); }}
+									onclick={() => selectCity(item.name)}
 									class="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-caption transition-colors {idx === cityActiveIndex
 										? 'bg-accent-soft text-accent'
 										: 'text-ink-1 hover:bg-accent-soft hover:text-accent'}"
@@ -236,14 +233,14 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 									<span class="shrink-0 text-micro text-ink-3">{item.region}</span>
 								</li>
 							{:else}
-								<li class="px-2.5 py-2 text-micro text-ink-3">
+								<li class="px-2.5 py-2 text-micro text-ink-3 [overflow-wrap:anywhere]">
 									목록에 없어요 — 입력한 "{profile.city}" 그대로 저장돼요.
 								</li>
 							{/each}
 						</ul>
 					{/if}
 				</div>
-				<p class="text-micro text-ink-3">목록에서 고르거나 직접 입력할 수 있어요.</p>
+				<p id={cityHelpId} class="text-micro text-ink-3">목록에서 고르거나 직접 입력할 수 있어요.</p>
 			</Card>
 
 			<Card variant="bordered" class="gap-2.5 rounded-panel p-3.5">
@@ -324,7 +321,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 					<div class="flex flex-wrap gap-1.5" role="list" aria-label="선택된 관심사">
 						{#each profile.interests as tag, i (`${tag}-${i}`)}
 							<div role="listitem">
-								<Chip removeLabel={`${tag} 삭제`} onRemove={() => removeInterest(i)}>{tag}</Chip>
+								<Chip disabled={busy} removeLabel={`${tag} 삭제`} onRemove={() => removeInterest(i)}>{tag}</Chip>
 							</div>
 						{/each}
 					</div>
@@ -332,14 +329,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 
 				<div class="flex items-center gap-2">
 					<Label for={interestId} class="sr-only">관심사</Label>
-					<Input
-						id={interestId}
-						placeholder="관심사 입력 후 Enter 또는 쉼표"
-						bind:value={interest}
-						onkeydown={handleInterestKeydown}
-						disabled={profile.interests.length >= 20}
-						class="min-h-11 flex-1 bg-tile/55 text-sm"
-					/>
+					<Input id={interestId} placeholder="관심사 입력 후 Enter" bind:value={interest} onkeydown={handleInterestKeydown} disabled={profile.interests.length >= 20} class="min-h-11 flex-1 bg-tile/55 text-sm" />
 					{#if interest.trim()}
 						<Button
 							variant="secondary"
@@ -357,7 +347,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 						<p class="text-micro font-semibold text-ink-3">추천 관심사</p>
 						<div class="flex flex-wrap gap-1.5">
 							{#each unselectedPresets as opt (opt)}
-								<Chip onclick={() => addPresetInterest(opt)}>{opt}</Chip>
+								<Chip disabled={busy} onclick={() => addPresetInterest(opt)}>{opt}</Chip>
 							{/each}
 						</div>
 					</div>
