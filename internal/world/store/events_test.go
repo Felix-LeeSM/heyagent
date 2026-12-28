@@ -381,9 +381,10 @@ func TestDecayPromptAndEpisodeCompaction(t *testing.T) {
 	}
 	for seq := 1; seq <= 15; seq++ {
 		kind := "routine_variation"
-		if seq == 1 {
+		switch seq {
+		case 1:
 			kind = "goal_progress_or_hiccup"
-		} else if seq == 2 {
+		case 2:
 			kind = "social_or_local_happening"
 		}
 		if _, err := p.Exec(ctx, "INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary) VALUES('a',$1,'2027-01-01',$2,'ep')", seq, kind); err != nil {

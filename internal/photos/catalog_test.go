@@ -26,6 +26,7 @@ func syntheticCatalogN(t *testing.T, count int) ([]CatalogSpec, map[string]Stati
 }
 
 func syntheticCatalog(t *testing.T) ([]CatalogSpec, map[string]Static) {
+	t.Helper()
 	return syntheticCatalogN(t, 16)
 }
 
