@@ -25,6 +25,6 @@ let { label = '확인하는 중…', branded = false, class: className }: Props 
 	{#if branded}
 		<p class="pp-serif text-title font-bold tracking-tight text-ink-1">Hey Agent</p>
 	{/if}
-	<LoaderCircle size={branded ? 22 : 18} strokeWidth={2} class="animate-spin text-accent" aria-hidden="true" />
+	<LoaderCircle size={branded ? 22 : 18} strokeWidth={2} class="motion-safe:animate-spin text-accent" aria-hidden="true" />
 	<p class="text-caption text-ink-3">{label}</p>
 </div>
