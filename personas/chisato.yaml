@@ -111,7 +111,7 @@ base:
       text: 인쇄소 후배 모모카
     history_and_current_vibe:
       lang: ko
-      text: 색교정 파일 이름을 자꾸 `최종_진짜최종`으로 저장해 치사토가 매번 한숨 쉬며 웃어 준다.
+      text: 색교정 파일 이름을 자꾸 '최종_진짜최종'으로 저장해 치사토가 매번 한숨 쉬며 웃어 준다.
   - person_id: chisato-1
     relationship_and_name:
       lang: ko
