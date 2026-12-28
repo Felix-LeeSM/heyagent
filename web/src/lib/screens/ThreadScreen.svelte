@@ -8,10 +8,12 @@ import { Button } from '#lib/components/ui/button/index.ts';
 import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import Photo from '#lib/components/ui/Photo.svelte';
 import {
+	avatarPhoto,
 	formatDayLabel,
 	formatShortDateTime,
 	joinSentenceSpace,
-	langAttr
+	langAttr,
+	letterThumbPhoto
 } from '#lib/domain/mail.ts';
 import ComposeLetterSheet from '#lib/screens/ComposeLetterSheet.svelte';
 import NoteDetailSheet from '#lib/screens/NoteDetailSheet.svelte';
@@ -172,7 +174,7 @@ onDestroy(() => {
 			disabled={!onOpenProfile}
 		>
 			<Photo
-				photo={{ src: `/api/avatars/${id}` }}
+				photo={avatarPhoto(id, '36px')}
 				fallback={name}
 				alt=""
 				class="size-9 shrink-0 rounded-full"
@@ -258,7 +260,7 @@ onDestroy(() => {
 						<div class="flex min-w-0 items-center gap-2">
 							{#if !isMe}
 								<Photo
-									photo={{ src: `/api/avatars/${id}` }}
+									photo={avatarPhoto(id, '24px')}
 									fallback={name}
 									alt=""
 									class="size-6 shrink-0 rounded-full"
@@ -315,7 +317,7 @@ onDestroy(() => {
 								}}
 							>
 								<Photo
-									photo={{ src: `/api/photos/${photo}?size=thumb` }}
+									photo={letterThumbPhoto(photo)}
 									alt="편지에 첨부된 사진"
 									class="aspect-4/3 w-full"
 								/>
@@ -339,7 +341,7 @@ onDestroy(() => {
 									}}
 								>
 									<Photo
-										photo={{ src: `/api/photos/${photo}?size=thumb` }}
+										photo={letterThumbPhoto(photo)}
 										alt="편지에 첨부된 사진"
 										class="aspect-4/3 w-full rounded-tile"
 									/>
