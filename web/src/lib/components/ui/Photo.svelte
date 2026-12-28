@@ -69,7 +69,7 @@ let tone = $derived(toneOf(photo.src || badge));
 		sizes={photo.sizes}
 		{alt}
 		loading={photo.eager ? 'eager' : 'lazy'}
-		decoding={photo.eager ? 'sync' : 'async'}
+		decoding="async"
 		class="object-cover {className}"
 	/>
 {/if}

@@ -165,4 +165,18 @@ INSERT INTO letter_photos(letter_id,source,object_key,thumb_object_key,width,hei
 	if err != nil || cfg.Width != 240 || cfg.Height != 240 {
 		t.Fatalf("attachment sm=%dx%d err=%v", cfg.Width, cfg.Height, err)
 	}
+
+	failMux := http.NewServeMux()
+	Media{
+		API:     API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}},
+		Avatars: map[string]string{"a": "avatar-fail"},
+		Get:     nil,
+	}.Register(failMux)
+	failReq := httptest.NewRequestWithContext(ctx, "GET", "/api/avatars/a?size=md", nil)
+	failReq.Header.Set("Cookie", sessionCookie+"="+tok)
+	failRes := httptest.NewRecorder()
+	failMux.ServeHTTP(failRes, failReq)
+	if failRes.Code != 503 || failRes.Header().Get("Cache-Control") != "no-store" || failRes.Header().Get("ETag") != "" {
+		t.Fatalf("503 must be no-store without ETag: code=%d cc=%q etag=%q", failRes.Code, failRes.Header().Get("Cache-Control"), failRes.Header().Get("ETag"))
+	}
 }

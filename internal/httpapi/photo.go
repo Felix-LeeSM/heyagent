@@ -13,12 +13,16 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/photos"
 )
 
-const maxVariantCacheEntries = 256
+const (
+	maxVariantCacheEntries = 256
+	maxVariantCacheBytes   = 16 << 20
+)
 
 type variantCache struct {
 	mu    sync.Mutex
 	order []string
 	items map[string][]byte
+	bytes int
 }
 
 func newVariantCache() *variantCache {
@@ -33,19 +37,32 @@ func (c *variantCache) get(key string) ([]byte, bool) {
 }
 
 func (c *variantCache) set(key string, data []byte) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if _, exists := c.items[key]; exists {
-		c.items[key] = data
+	if len(data) > maxVariantCacheBytes {
 		return
 	}
-	if len(c.order) >= maxVariantCacheEntries {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if prev, exists := c.items[key]; exists {
+		c.bytes -= len(prev)
+		c.items[key] = data
+		c.bytes += len(data)
+		return
+	}
+	for len(c.order) >= maxVariantCacheEntries || c.bytes+len(data) > maxVariantCacheBytes {
+		if len(c.order) == 0 {
+			break
+		}
 		evict := c.order[0]
+		c.order[0] = ""
 		c.order = c.order[1:]
-		delete(c.items, evict)
+		if prev, ok := c.items[evict]; ok {
+			c.bytes -= len(prev)
+			delete(c.items, evict)
+		}
 	}
 	c.order = append(c.order, key)
 	c.items[key] = data
+	c.bytes += len(data)
 }
 
 type Media struct {
@@ -123,35 +140,39 @@ func (m Media) serve(w http.ResponseWriter, r *http.Request, user auth.Account, 
 	if p.Source == photos.Avatar {
 		control = photos.AvatarCacheControl
 	}
-	w.Header().Set("Cache-Control", control)
-	w.Header().Set("ETag", etag)
-	w.Header().Set("Vary", "Cookie")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	if decision == photos.NotModified {
+		w.Header().Set("Cache-Control", control)
+		w.Header().Set("ETag", etag)
+		w.Header().Set("Vary", "Cookie")
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
 	if m.cache != nil {
 		if data, ok := m.cache.get(cacheKey); ok {
+			w.Header().Set("Cache-Control", control)
+			w.Header().Set("ETag", etag)
+			w.Header().Set("Vary", "Cookie")
 			w.Header().Set("Content-Type", "image/jpeg")
 			_, _ = w.Write(data)
 			return
 		}
 	}
 	if m.Get == nil {
+		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
 	data, err := m.Get(r.Context(), key)
 	if err != nil {
-		w.Header().Del("ETag")
+		w.Header().Set("Cache-Control", "no-store")
 		w.WriteHeader(http.StatusServiceUnavailable)
 		return
 	}
 	if maxSide > 0 {
 		resized, err := photos.ResizeVariant(data, maxSide)
 		if err != nil {
-			w.Header().Del("ETag")
+			w.Header().Set("Cache-Control", "no-store")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
@@ -160,6 +181,9 @@ func (m Media) serve(w http.ResponseWriter, r *http.Request, user auth.Account, 
 	if m.cache != nil {
 		m.cache.set(cacheKey, data)
 	}
+	w.Header().Set("Cache-Control", control)
+	w.Header().Set("ETag", etag)
+	w.Header().Set("Vary", "Cookie")
 	w.Header().Set("Content-Type", "image/jpeg")
 	_, _ = w.Write(data)
 }

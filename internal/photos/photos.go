@@ -60,11 +60,11 @@ func Normalize(raw []byte) (Images, error) {
 
 // ResizeVariant는 maxSide를 넘는 JPEG만 비율을 유지해 축소하고, 이미 작으면 원본을 그대로 반환한다.
 func ResizeVariant(raw []byte, maxSide int) ([]byte, error) {
-	if maxSide < 1 {
+	if maxSide < 1 || len(raw) > MaxBytes {
 		return nil, errPhoto
 	}
 	cfg, err := jpeg.DecodeConfig(bytes.NewReader(raw))
-	if err != nil || min(cfg.Width, cfg.Height) < 1 {
+	if err != nil || min(cfg.Width, cfg.Height) < 1 || max(cfg.Width, cfg.Height) > 1000 {
 		return nil, errPhoto
 	}
 	side := max(cfg.Width, cfg.Height)
