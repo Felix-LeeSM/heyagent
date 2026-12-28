@@ -36,7 +36,7 @@ export function tabDirection(fromPath: string | null, toPath: string | null): -1
 
 export function isPublicAppPath(pathname: string): boolean {
 	const normalized = normalizePath(pathname);
-	return normalized === '/' || normalized === '/login' || normalized === '/landing';
+	return normalized === '/login' || normalized === '/landing';
 }
 
 export function resolveAppRedirect(input: {
@@ -53,7 +53,7 @@ export function resolveAppRedirect(input: {
 		return normalized === '/login' ? null : '/login';
 	}
 	if (!input.authenticated) {
-		return isPublicAppPath(normalized) ? null : '/';
+		return isPublicAppPath(normalized) ? null : '/landing';
 	}
 	return normalized === '/' || normalized === '/login' ? '/inbox' : null;
 }

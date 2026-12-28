@@ -116,4 +116,45 @@ describe('state/mailbox', () => {
 		expect(state.people[0].favourite).toBe(true);
 		expect(notices).toEqual(['즐겨찾기에 담았어요']);
 	});
+
+	it('coalesces concurrent load() calls and resets loading in finally', async () => {
+		let peopleCalls = 0;
+		let inboxCalls = 0;
+		let releasePeople!: () => void;
+		const client = createApiClient(<T>(path: string): Promise<T> => {
+			if (path === 'people') {
+				peopleCalls++;
+				return new Promise<T>((resolve) => {
+					releasePeople = () => resolve([] as T);
+				});
+			}
+			if (path === 'inbox') {
+				inboxCalls++;
+				return Promise.resolve([] as T);
+			}
+			if (path === 'notifications') {
+				return Promise.resolve({ unread: 0 } as T);
+			}
+			return Promise.resolve({ interests: [] } as T);
+		});
+		const state = createMailboxState({
+			client,
+			passkey: () => Promise.resolve({ id: 1, admin: false }),
+			nowIso: () => '2026-12-02T12:15:00Z',
+			takeInvite: () => '',
+			isFileProtocol: () => false,
+			storage: null,
+			notify: () => undefined
+		});
+
+		const first = state.load();
+		expect(state.loading).toBe(true);
+		const second = state.load();
+		releasePeople();
+		await Promise.all([first, second]);
+
+		expect(state.loading).toBe(false);
+		expect(peopleCalls).toBe(1);
+		expect(inboxCalls).toBe(1);
+	});
 });

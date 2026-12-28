@@ -49,7 +49,7 @@ describe('domain/routes', () => {
 	});
 
 	it.each([
-		['/', true],
+		['/', false],
 		['/login', true],
 		['/login/', true],
 		['/landing', true],
@@ -80,19 +80,24 @@ describe('domain/routes', () => {
 			expected: null
 		},
 		{
-			name: 'redirects unauthenticated protected route to /',
-			input: { pathname: '/inbox', ready: true, authenticated: false, hasInviteCode: false },
-			expected: '/'
+			name: 'redirects unauthenticated / to /landing',
+			input: { pathname: '/', ready: true, authenticated: false, hasInviteCode: false },
+			expected: '/landing'
 		},
 		{
-			name: 'redirects unauthenticated dynamic thread route to /',
+			name: 'redirects unauthenticated protected route to /landing',
+			input: { pathname: '/inbox', ready: true, authenticated: false, hasInviteCode: false },
+			expected: '/landing'
+		},
+		{
+			name: 'redirects unauthenticated dynamic thread route to /landing',
 			input: {
 				pathname: '/threads/haruka',
 				ready: true,
 				authenticated: false,
 				hasInviteCode: false
 			},
-			expected: '/'
+			expected: '/landing'
 		},
 		{
 			name: 'allows unauthenticated public routes',

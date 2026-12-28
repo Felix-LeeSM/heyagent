@@ -16,7 +16,7 @@ const { mail } = getAppContext();
 		mail.code = '';
 		mail.recovery = false;
 		mail.error = '';
-		void goto('/');
+		void goto('/landing');
 	}}
 	onPasskey={async () => {
 		if (await mail.login()) {

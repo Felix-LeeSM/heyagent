@@ -1131,6 +1131,48 @@ def check_router_navigation(browser, base: str) -> None:
             }.get(path, {})
         )
 
+    # Unauthenticated / and /inbox redirect directly to /landing
+    anon_ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    anon_page = anon_ctx.new_page()
+    anon_page.set_default_timeout(5000)
+    anon_page.on("pageerror", lambda err: errors.append(str(err)))
+    anon_page.route("**/api/session", lambda route: route.fulfill(status=401))
+    anon_page.goto(base, wait_until="networkidle")
+    anon_page.wait_for_url(f"{base.rstrip('/')}/landing")
+    anon_page.get_by_role("heading", name="AI와 천천히 펜팔하며 일본어 · 영어 익히기", exact=True).wait_for()
+    anon_page.goto(f"{base.rstrip('/')}/inbox", wait_until="networkidle")
+    anon_page.wait_for_url(f"{base.rstrip('/')}/landing")
+    anon_ctx.close()
+
+    # Delayed /api/session on / shows loading state without flashing the landing heading
+    session_gate = {}
+
+    def delayed_handle(route):
+        url = route.request.url
+        path = url.split("/api/")[-1].split("?")[0]
+        if path == "session":
+            session_gate["route"] = route
+            return
+        handle(route)
+
+    boot_ctx = browser.new_context(viewport={"width": 390, "height": 844})
+    boot_page = boot_ctx.new_page()
+    boot_page.set_default_timeout(5000)
+    boot_page.on("pageerror", lambda err: errors.append(str(err)))
+    boot_page.route("**/api/**", delayed_handle)
+    boot_page.goto(base, wait_until="domcontentloaded")
+    boot_page.get_by_role("status").wait_for()
+    assert boot_page.get_by_role("heading", name="AI와 천천히 펜팔하며 일본어 · 영어 익히기", exact=True).count() == 0
+    deadline = 50
+    while "route" not in session_gate and deadline > 0:
+        boot_page.wait_for_timeout(50)
+        deadline -= 1
+    assert "route" in session_gate, "delayed /api/session request was never issued"
+    session_gate["route"].fulfill(json={"id": 1, "admin": True})
+    boot_page.wait_for_url(f"{base.rstrip('/')}/inbox")
+    assert boot_page.get_by_role("heading", name="AI와 천천히 펜팔하며 일본어 · 영어 익히기", exact=True).count() == 0
+    boot_ctx.close()
+
     page.route("**/api/**", handle)
     page.goto(base, wait_until="networkidle")
     page.wait_for_url(f"{base.rstrip('/')}/inbox")
@@ -1223,7 +1265,9 @@ def main() -> int:
                     "scale => document.documentElement.style.fontSize = scale",
                     f"{scale}%",
                 )
+                page.wait_for_url(f"{base_url.rstrip('/')}/landing")
                 heading = page.get_by_role("heading", name="AI와 천천히 펜팔하며 일본어 · 영어 익히기", exact=True)
+                heading.wait_for()
                 assert heading.is_visible(), f"Missing landing heading at {base_url}"
                 assert page.locator("header").get_by_text("heyagent", exact=True).is_visible()
                 assert page.get_by_text("AI 펜팔", exact=False).first.is_visible()

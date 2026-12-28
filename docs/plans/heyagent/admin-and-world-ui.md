@@ -13,7 +13,7 @@ status: draft
 ## 라우트와 정적 임베드 <a id="routes"></a>
 
 - 일반 사용자 화면은 SvelteKit 라우트 그룹 `web/src/routes/(app)/+layout.svelte`가 공통 모바일 프레임(`.desk-stage > .phone-frame > .app-shell`), 세션 초기화·리다이렉트(`web/src/lib/domain/routes.ts#resolveAppRedirect`), 하단 내비게이션(`BottomNav.svelte`, `<a href>` 링크)을 제공한다.
-  - 정적 프리렌더 라우트: `/`·`/login`·`/landing`(공개 경로), `/inbox`·`/pool`·`/notes`·`/notifications`·`/profile`(인증 경로).
+  - 정적 프리렌더 라우트: `/` (세션 게이트 진입 → `/inbox`·`/landing`·`/login`), `/login`·`/landing`(공개 경로), `/inbox`·`/pool`·`/notes`·`/notifications`·`/profile`(인증 경로).
   - 동적 라우트(`prerender = false`): `/pool/[personaId]`, `/threads/[personaId]`. 릴리스 서버(`web/embed.go`)는 `GET /threads/{id}`와 `GET /pool/{id}`에 `build/200.html` SPA 폴백을 반환한다.
 - 운영자 화면은 공통 세션 가드 레이아웃 `web/src/routes/admin/+layout.svelte` 아래에서 `$app/navigation`의 `goto`/`replaceState`로 전환한다.
   - `web/src/routes/admin/+page.svelte` → `web/build/admin.html` (`GET /admin`): `AdminDashboardScreen.svelte`.

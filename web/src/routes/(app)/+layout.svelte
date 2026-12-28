@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount } from 'svelte';
+import LoadingState from '#lib/components/ui/LoadingState.svelte';
 import ToastHost from '#lib/components/ui/ToastHost.svelte';
 import {
 	isPublicAppPath,
@@ -65,7 +66,15 @@ afterNavigate(({ from, to }) => {
 	if (fromPath === '/profile' && toPath !== '/profile') {
 		mail.editingProfile = false;
 	}
-	if (mail.account && !mail.pending && toPath && tabForPath(toPath) !== null) {
+	if (
+		mail.account &&
+		!mail.pending &&
+		!mail.loading &&
+		fromPath &&
+		fromPath !== '/' &&
+		toPath &&
+		tabForPath(toPath) !== null
+	) {
 		mail.refreshDrafts();
 		void mail.load();
 	}
@@ -107,7 +116,7 @@ onMount(() => {
 
 			<div bind:this={screenArea} class="flex min-h-0 flex-1 flex-col overflow-hidden">
 				{#if redirectTarget || (!mail.ready && !isPublicAppPath(page.url.pathname))}
-					<p class="py-20 text-center text-caption text-ink-3">확인하는 중…</p>
+					<LoadingState branded label="확인하는 중…" />
 				{:else}
 					{@render children()}
 				{/if}
