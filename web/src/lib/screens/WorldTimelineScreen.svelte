@@ -29,17 +29,17 @@ import {
 	slotBadgeTone,
 	stageOf
 } from '#lib/domain/operator.ts';
+import { adminPathFor } from '#lib/domain/routes.ts';
 import { slots } from '#lib/domain/timeline.ts';
 import OperatorHeader from '#lib/screens/OperatorHeader.svelte';
 import { createOperatorState } from '#lib/state/operator.svelte.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
 
 interface Props {
-	onNavigate: (view: 'dashboard' | 'world' | 'persona', personaId?: string) => void;
 	onLogout: () => void;
 }
 
-let { onNavigate, onLogout }: Props = $props();
+let { onLogout }: Props = $props();
 
 const ctrl = createOperatorState({
 	notify: (message) => toast.show(message)
@@ -339,10 +339,10 @@ onMount(() => {
 										<span>지금 하루 갱신</span>
 									</Button>
 									<Button
+										href={adminPathFor('persona', person.id)}
 										variant="outline"
 										size="sm"
 										class="min-h-10 rounded-tile border-card/40 bg-card/15 text-on-accent hover:bg-card/25"
-										onclick={() => onNavigate('persona', person.id)}
 									>
 										<UserRound size={14} aria-hidden="true" />
 										<span>페르소나 상세</span>

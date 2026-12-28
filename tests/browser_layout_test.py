@@ -1209,8 +1209,15 @@ def check_router_navigation(browser, base: str) -> None:
     page.wait_for_url(f"{base.rstrip('/')}/admin")
     page.get_by_role("heading", name="운영 대시보드").wait_for()
     assert page.evaluate("() => window.__spaMarker") == "alive", "expected SPA navigation to /admin"
+    assert page.get_by_role("combobox", name="사용할 AI 모델", exact=True).count() == 1
     page.get_by_role("link", name="펜팔들의 하루", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/admin/world")
+    page.get_by_role("link", name="페르소나 상세", exact=True).first.click()
+    page.wait_for_url(f"{base.rstrip('/')}/admin/persona?id=haruka")
+    page.go_back()
+    page.wait_for_url(f"{base.rstrip('/')}/admin/world")
+    page.go_back()
+    page.wait_for_url(f"{base.rstrip('/')}/admin")
     page.get_by_role("link", name="페르소나 설정", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/admin/persona")
     assert page.evaluate("() => window.__spaMarker") == "alive", "expected SPA navigation across /admin/*"

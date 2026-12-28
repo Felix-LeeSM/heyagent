@@ -125,7 +125,7 @@ with sync_playwright() as pw:
     click("관리")
     p.get_by_text("운영 설정", exact=True).click()
     check()
-    click("초대 발급 · 24시간")
+    click("초대 발급 · 7일")
     link = p.get_by_label("발급한 링크").input_value()
     assert len(link.split("#code=")[-1]) == 43
     other = device()
@@ -150,7 +150,7 @@ with sync_playwright() as pw:
     )
     assert account
     p.get_by_label("복구할 계정").select_option(value=account)
-    click("복구 링크 발급 · 15분")
+    click("복구 링크 발급 · 24시간")
     new_device = device()
     open_link(new_device, p.get_by_label("발급한 링크").input_value())
     new_device.get_by_text("이 기기에 패스키 추가").click()

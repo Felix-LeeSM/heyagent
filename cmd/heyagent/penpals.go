@@ -88,7 +88,17 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	for _, s := range sheets {
 		languages[s.PersonaID] = s.Profile.PrimaryLanguage
 	}
-	api.RegisterAudit(mux, sheets, os.Getenv("HEYAGENT_PAID_FLEX") == "1" || localQwenEnabled())
+	var availableModels []string
+	if os.Getenv("HEYAGENT_PAID_FLEX") == "1" {
+		if m := os.Getenv("HEYAGENT_MODEL"); m != "" {
+			availableModels = append(availableModels, m)
+		}
+	} else if localQwenEnabled() {
+		if m := os.Getenv("HEYAGENT_LOCAL_QWEN_MODEL"); m != "" {
+			availableModels = append(availableModels, m)
+		}
+	}
+	api.RegisterAudit(mux, sheets, os.Getenv("HEYAGENT_PAID_FLEX") == "1" || localQwenEnabled(), availableModels...)
 	api.RegisterAlerts(mux)
 	api.RegisterNotes(mux, languages)
 	httpapi.Media{API: api, Avatars: avatars, Get: worker.Get}.Register(mux)

@@ -50,7 +50,7 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','f
 	mux := http.NewServeMux()
 	a.RegisterAudit(mux, roster, false)
 	muxEnabled := http.NewServeMux()
-	a.RegisterAudit(muxEnabled, roster, true)
+	a.RegisterAudit(muxEnabled, roster, true, "gemini-helium")
 	for _, id := range []int{1, 2} {
 		token := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{byte(id & 255)}, 32))
 		if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,$2,now(),now()+interval '1 hour')", auth.Digest(token), id); err != nil {
@@ -99,8 +99,8 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','f
 			req.Header.Set("Cookie", sessionCookie+"="+token)
 			res := httptest.NewRecorder()
 			muxEnabled.ServeHTTP(res, req)
-			if res.Code != 200 || !strings.Contains(res.Body.String(), `"workerEnabled":true`) {
-				t.Fatalf("workerEnabled=true missing: %d %s", res.Code, res.Body.String())
+			if res.Code != 200 || !strings.Contains(res.Body.String(), `"workerEnabled":true`) || !strings.Contains(res.Body.String(), `"availableModels":["gemini-helium"]`) {
+				t.Fatalf("workerEnabled=true or availableModels missing: %d %s", res.Code, res.Body.String())
 			}
 		}
 	}
@@ -268,6 +268,57 @@ author_notes: [{lang: ko, text: AUTHOR_ONLY}]
 			if strings.Contains(body, "AUTHOR_ONLY") {
 				t.Fatalf("leaked author_notes in %s", body)
 			}
+		}
+	}
+}
+
+func TestGuardAdminPages(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	if _, err := p.Exec(ctx, `INSERT INTO users(id,is_admin) VALUES(1,false),(2,true)`); err != nil {
+		t.Fatal(err)
+	}
+	userTok := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{21}, 32))
+	adminTok := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{22}, 32))
+	for _, s := range []struct {
+		tok string
+		id  int
+	}{{userTok, 1}, {adminTok, 2}} {
+		if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,$2,now(),now()+interval '1 hour')", auth.Digest(s.tok), s.id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	handler := API{Accounts: store.Store{Pool: p}}.GuardAdminPages(next)
+	cases := []struct {
+		name string
+		tok  string
+		path string
+		want int
+	}{
+		{"anon /admin", "", "/admin", http.StatusNotFound},
+		{"anon /admin/", "", "/admin/", http.StatusNotFound},
+		{"anon /admin/world", "", "/admin/world", http.StatusNotFound},
+		{"anon /admin//world", "", "/admin//world", http.StatusNotFound},
+		{"anon /admin%2fworld", "", "/admin%2fworld", http.StatusNotFound},
+		{"anon /admin/persona", "", "/admin/persona", http.StatusNotFound},
+		{"non-admin /admin", userTok, "/admin", http.StatusNotFound},
+		{"non-admin /admin/world", userTok, "/admin/world", http.StatusNotFound},
+		{"admin /admin", adminTok, "/admin", http.StatusOK},
+		{"admin /admin/persona", adminTok, "/admin/persona", http.StatusOK},
+		{"non-admin /inbox passthrough", userTok, "/inbox", http.StatusOK},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequestWithContext(ctx, "GET", tc.path, nil)
+		if tc.tok != "" {
+			req.Header.Set("Cookie", sessionCookie+"="+tc.tok)
+		}
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		if res.Code != tc.want {
+			t.Fatalf("%s: got %d, want %d", tc.name, res.Code, tc.want)
 		}
 	}
 }
