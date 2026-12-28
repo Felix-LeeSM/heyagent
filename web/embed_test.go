@@ -52,6 +52,16 @@ func TestReleaseSite(t *testing.T) {
 	if asset.Code != http.StatusOK || !strings.HasPrefix(asset.Header().Get("Content-Type"), "text/css") {
 		t.Fatal("stylesheet unavailable")
 	}
+	for _, icon := range []string{"/apple-touch-icon.png", "/icon-192.png", "/icon-512.png"} {
+		res := get(icon)
+		if res.Code != http.StatusOK || !strings.HasPrefix(res.Header().Get("Content-Type"), "image/png") {
+			t.Fatalf("missing %s: %d %s", icon, res.Code, res.Header().Get("Content-Type"))
+		}
+	}
+	manifest := get("/manifest.webmanifest")
+	if manifest.Code != http.StatusOK || !strings.Contains(manifest.Body.String(), `"heyagent"`) {
+		t.Fatalf("missing manifest: %d", manifest.Code)
+	}
 	for _, path := range []string{"/api/unknown", "/metrics", "/prototype/penpal", "/_app/"} {
 		if get(path).Code != http.StatusNotFound {
 			t.Errorf("unexpected access to %s", path)

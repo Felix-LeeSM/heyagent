@@ -51,4 +51,8 @@ func Register(mux *http.ServeMux) {
 	}
 	mux.HandleFunc("GET /_app/", serve)
 	mux.HandleFunc("GET /robots.txt", serve)
+	mux.HandleFunc("GET /apple-touch-icon.png", serve)
+	mux.HandleFunc("GET /icon-192.png", serve)
+	mux.HandleFunc("GET /icon-512.png", serve)
+	mux.HandleFunc("GET /manifest.webmanifest", serve)
 }
