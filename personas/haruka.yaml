@@ -8,6 +8,8 @@ profile:
     text: はるか
   handle: '@haruka'
   primary_language: ja
+  language_variety: ja_standard
+  voice_register: casual
   gender: female
   birth_date: '1999-01-12'
   display_age: 27

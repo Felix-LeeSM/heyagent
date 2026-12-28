@@ -8,6 +8,8 @@ profile:
     text: Priyanka
   handle: '@priyanka'
   primary_language: en
+  language_variety: en_ca
+  voice_register: polite_everyday
   gender: female
   birth_date: '2004-06-27'
   display_age: 22

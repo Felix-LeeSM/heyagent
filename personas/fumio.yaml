@@ -8,6 +8,8 @@ profile:
     text: 文夫
   handle: '@fumio'
   primary_language: ja
+  language_variety: ja_standard
+  voice_register: polite_everyday
   gender: male
   birth_date: '1973-04-19'
   display_age: 53

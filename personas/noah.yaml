@@ -8,6 +8,8 @@ profile:
     text: Noah
   handle: '@noah'
   primary_language: en
+  language_variety: en_ca
+  voice_register: casual
   gender: male
   birth_date: '2001-03-12'
   display_age: 25

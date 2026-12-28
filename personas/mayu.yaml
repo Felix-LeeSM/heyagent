@@ -8,6 +8,8 @@ profile:
     text: 真由
   handle: '@mayu'
   primary_language: ja
+  language_variety: ja_chugoku_shikoku
+  voice_register: polite_everyday
   gender: female
   birth_date: '1997-04-28'
   display_age: 29

@@ -8,6 +8,8 @@ profile:
     text: Rachel
   handle: '@rachel'
   primary_language: en
+  language_variety: en_us
+  voice_register: polite_everyday
   gender: female
   birth_date: '1985-10-18'
   display_age: 41

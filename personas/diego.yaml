@@ -8,6 +8,8 @@ profile:
     text: Diego
   handle: '@diego'
   primary_language: en
+  language_variety: en_us
+  voice_register: casual
   gender: male
   birth_date: '2005-09-21'
   display_age: 21

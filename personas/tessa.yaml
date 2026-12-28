@@ -8,6 +8,8 @@ profile:
     text: Tessa
   handle: '@tessa'
   primary_language: en
+  language_variety: en_nz
+  voice_register: casual
   gender: female
   birth_date: '2006-09-18'
   display_age: 20

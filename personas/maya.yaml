@@ -8,6 +8,8 @@ profile:
     text: Maya
   handle: '@maya'
   primary_language: en
+  language_variety: en_us
+  voice_register: casual
   gender: female
   birth_date: '2000-04-12'
   display_age: 26

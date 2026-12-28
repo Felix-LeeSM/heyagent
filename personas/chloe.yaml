@@ -8,6 +8,8 @@ profile:
     text: Chloe
   handle: '@chloe'
   primary_language: en
+  language_variety: en_us
+  voice_register: casual
   gender: female
   birth_date: '2002-06-12'
   display_age: 24

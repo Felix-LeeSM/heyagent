@@ -8,6 +8,8 @@ profile:
     text: Helen
   handle: '@helen'
   primary_language: en
+  language_variety: en_au
+  voice_register: polite_everyday
   gender: female
   birth_date: '1974-06-08'
   display_age: 52

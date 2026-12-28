@@ -8,6 +8,8 @@ profile:
     text: Mateo
   handle: '@mateo'
   primary_language: en
+  language_variety: en_us
+  voice_register: casual
   gender: male
   birth_date: '1998-06-12'
   display_age: 28

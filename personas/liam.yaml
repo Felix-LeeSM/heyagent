@@ -8,6 +8,8 @@ profile:
     text: Liam
   handle: '@liam'
   primary_language: en
+  language_variety: en_ie
+  voice_register: polite_everyday
   gender: male
   birth_date: '1992-05-12'
   display_age: 34

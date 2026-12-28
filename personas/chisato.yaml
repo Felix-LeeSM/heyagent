@@ -8,6 +8,8 @@ profile:
     text: 千里
   handle: '@chisato'
   primary_language: ja
+  language_variety: ja_chugoku_shikoku
+  voice_register: casual
   gender: female
   birth_date: '1987-06-11'
   display_age: 39

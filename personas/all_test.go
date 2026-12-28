@@ -12,6 +12,7 @@ func TestLoadAllPersonas(t *testing.T) {
 		t.Fatalf("expected at least 16 personas, got %d", len(all))
 	}
 	langCounts := map[string]int{}
+	registerCounts := map[string]int{}
 	for _, language := range []string{"ja", "en"} {
 		counts := map[string]int{}
 		for _, s := range all {
@@ -19,6 +20,10 @@ func TestLoadAllPersonas(t *testing.T) {
 				continue
 			}
 			langCounts[language]++
+			if s.Profile.LanguageVariety == "" || s.Profile.VoiceRegister == "" {
+				t.Fatalf("%s missing language_variety or voice_register", s.PersonaID)
+			}
+			registerCounts[s.Profile.VoiceRegister]++
 			if len(s.WorldPrompt()) > 2800 {
 				t.Fatal(s.PersonaID, len(s.WorldPrompt()))
 			}
@@ -35,6 +40,9 @@ func TestLoadAllPersonas(t *testing.T) {
 				t.Fatal(tag, counts)
 			}
 		}
+	}
+	if registerCounts["posh_rp"] < 2 || registerCounts["refined_keigo"] < 2 {
+		t.Fatalf("expected at least 2 posh_rp and 2 refined_keigo personas, got %v", registerCounts)
 	}
 	if diff := langCounts["ja"] - langCounts["en"]; diff < -1 || diff > 1 {
 		t.Fatalf("language imbalance: %v", langCounts)

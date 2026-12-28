@@ -8,6 +8,8 @@ profile:
     text: Hannah
   handle: '@hannah'
   primary_language: en
+  language_variety: en_uk
+  voice_register: dry_understated
   gender: female
   birth_date: '1991-08-12'
   display_age: 35

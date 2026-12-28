@@ -18,6 +18,13 @@ Wrap prose fields inside this static YAML sheet in a [NaturalText](../architectu
 
 Fill in `base` completely before launch. Connect past experiences to observable present-day habits (for example, a former school club photographer who still takes two shots because someone always blinked) and include at least one everyday contradiction (for example, packing lunch to save money while spending freely on camera film). Later life changes are added through world-engine episodes rather than overwriting past history.
 
+## Language varieties and registers <a id="language-variety-register"></a>
+
+The expanded 54-character roster (`JP 27 · EN 27`, `27F : 27M`) separates regional dialect and voice register in `internal/persona/sheet.go#Profile` via `language_variety` and `voice_register`, exposed and filterable through `internal/httpapi/mail.go#Mail.people` (`variety`, `register` query parameters) and appended to `internal/persona/sheet.go#Sheet.Prompt`:
+
+- **English (`en`)**: `en_us`, `en_uk`, `en_au`, `en_nz`, `en_ca`, `en_ie`, `en_sg`, `en_eu`; registers include `posh_rp` (`beatrice`, `rupert`).
+- **Japanese (`ja`)**: `ja_standard`, `ja_kansai`, `ja_kyushu`, `ja_chugoku_shikoku`, `ja_tohoku_hokkaido`, `ja_chubu_hokuriku`, `ja_okinawa`; registers include `refined_keigo` (`shiori`, `toshio`).
+
 ## Two-tier disclosure and boundaries <a id="disclosure"></a>
 
 Keep disclosure simple and deterministic:
@@ -37,6 +44,8 @@ profile:                      # Public PoolView / ProfilePageView metadata
   display_name: {lang: ja, text: ""}
   handle: ""
   primary_language: "ja"      # BCP 47: ja | en
+  language_variety: "ja_standard" # ja: ja_standard | ja_kansai | ja_kyushu | ja_chugoku_shikoku | ja_tohoku_hokkaido | ja_chubu_hokuriku | ja_okinawa; en: en_us | en_uk | en_au | en_nz | en_ca | en_ie | en_sg | en_eu
+  voice_register: "casual"    # casual | polite_everyday | dry_understated | posh_rp (en only) | refined_keigo (ja only)
   gender: "female"            # female | male
   birth_date: ""              # YYYY-MM-DD (exact date kept out of public UI)
   display_age: 27

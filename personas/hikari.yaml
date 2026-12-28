@@ -8,6 +8,8 @@ profile:
     text: ひかり
   handle: '@hikari'
   primary_language: ja
+  language_variety: ja_okinawa
+  voice_register: casual
   gender: female
   birth_date: '2001-07-09'
   display_age: 25
