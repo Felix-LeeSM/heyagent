@@ -20,7 +20,8 @@ func (a API) profile(w http.ResponseWriter, r *http.Request, user auth.Account) 
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
-		if err := a.Accounts.SaveProfile(ctx, user.ID, p); err != nil {
+		handle, err := a.Accounts.SaveProfile(ctx, user.ID, p)
+		if err != nil {
 			if errors.Is(err, store.ErrConflict) {
 				w.WriteHeader(http.StatusConflict)
 				return
@@ -28,6 +29,7 @@ func (a API) profile(w http.ResponseWriter, r *http.Request, user auth.Account) 
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
+		p.Handle = handle
 	} else {
 		var err error
 		p, err = a.Accounts.GetProfile(ctx, user.ID)

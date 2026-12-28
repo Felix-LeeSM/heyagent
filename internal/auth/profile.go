@@ -19,7 +19,7 @@ type Profile struct {
 var handlePattern = regexp.MustCompile(`^[a-zA-Z0-9_]{1,32}$`)
 
 func (p Profile) Valid() bool {
-	if p.Japanese < 1 || p.Japanese > 3 || p.English < 1 || p.English > 3 || !handlePattern.MatchString(p.Handle) || len(p.Interests) > 20 {
+	if p.Japanese < 1 || p.Japanese > 3 || p.English < 1 || p.English > 3 || (p.Handle != "" && !handlePattern.MatchString(p.Handle)) || len(p.Interests) > 20 {
 		return false
 	}
 	if strings.TrimSpace(p.Name) == "" || utf8.RuneCountInString(p.Name) > 64 || utf8.RuneCountInString(p.City) > 100 || utf8.RuneCountInString(p.Bio) > 1000 || strings.ContainsRune(p.Name+p.City+p.Bio, 0) {
