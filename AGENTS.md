@@ -114,6 +114,10 @@ rules that enforce them; read it before writing or changing a test.
 
 ## Contribution rules
 
+- Ask the user to clarify whenever goals, product direction, or requirements are
+  ambiguous. Choose execution mechanics—such as task batching, work order, PR
+  splitting, and review cadence—autonomously by weighing trade-offs against the
+  stated goal.
 - For every change, including docs and urgent fixes, use one linked worktree
   per issue via `scripts/worktree.sh` and a PR to `main`. Keep unrelated
   changes in their original worktrees. Never push or commit directly to `main`.
