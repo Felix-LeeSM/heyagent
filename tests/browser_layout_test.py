@@ -856,6 +856,30 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
     assert not errors, errors
     page.close()
 
+    # /admin/world budget-exhausted check: manual tick button must be disabled when limit == 0
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page.set_default_timeout(5000)
+    errors = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    rep_exhausted = make_report(paused=False, worker_enabled=True)
+    rep_exhausted["limit"] = 0
+    page.route(
+        "**/api/**",
+        lambda route: route.fulfill(
+            json={
+                "session": {"id": 1, "admin": True},
+                "admin/world-status": rep_exhausted,
+                "admin/llm-calls": [],
+            }.get(route.request.url.split("/api/")[-1], [])
+        ),
+    )
+    page.goto(base.rstrip("/") + "/admin/world", wait_until="networkidle")
+    manual_btn = page.get_by_role("button", name="지금 하루 갱신")
+    manual_btn.wait_for(state="visible")
+    assert manual_btn.is_disabled(), "지금 하루 갱신 button must be disabled when budget limit is 0"
+    assert not errors, errors
+    page.close()
+
     # Mobile overflow check on /admin, /admin/world, and /admin/persona with 200-char strings
     def make_persona_detail(long_text: bool = False):
         filler = "z" * 200 if long_text else "조용한 사진관 산책"

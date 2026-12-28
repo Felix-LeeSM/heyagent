@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"regexp"
@@ -184,7 +185,10 @@ func send(client *http.Client, req *http.Request) ([]byte, *budget.Usage, bool, 
 		return nil, nil, false, ErrResponse
 	}
 	m := result.UsageMetadata
-	if m.ServiceTier != "flex" || m.PromptTokenCount < 1 || m.CandidatesTokenCount < 1 || m.ThoughtsTokenCount < 0 || m.TotalTokenCount != m.PromptTokenCount+m.CandidatesTokenCount+m.ThoughtsTokenCount {
+	if m.ServiceTier != "flex" || m.PromptTokenCount < 1 || m.CandidatesTokenCount < 1 || m.ThoughtsTokenCount < 0 {
+		return nil, nil, false, ErrResponse
+	}
+	if m.PromptTokenCount > math.MaxInt64-m.CandidatesTokenCount || m.PromptTokenCount+m.CandidatesTokenCount > math.MaxInt64-m.ThoughtsTokenCount || m.TotalTokenCount != m.PromptTokenCount+m.CandidatesTokenCount+m.ThoughtsTokenCount {
 		return nil, nil, false, ErrResponse
 	}
 	usage := &budget.Usage{Input: m.PromptTokenCount, Output: m.CandidatesTokenCount, Thinking: m.ThoughtsTokenCount}
