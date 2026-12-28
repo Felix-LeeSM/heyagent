@@ -81,3 +81,64 @@ func TestAdminPauseTransition(t *testing.T) {
 		}
 	}
 }
+
+func TestChronicleValidationAndHelpers(t *testing.T) {
+	t.Parallel()
+	s := validScene()
+	s.MilestoneNote = "필름 카메라 셔터 수리를 맡김"
+	s.SeasonDigest = &SeasonDigest{Season: "2026년 가을", Summary: "전시 준비로 분주했고 야간 산책을 자주 했다."}
+	if !s.Valid() {
+		t.Fatal("expected valid chronicle scene")
+	}
+
+	badMilestone := s
+	badMilestone.MilestoneNote = strings.Repeat("가", 81)
+	englishMilestone := s
+	englishMilestone.MilestoneNote = "camera repaired"
+	emptySeason := s
+	emptySeason.SeasonDigest = &SeasonDigest{Season: "   ", Summary: "가을 요약"}
+	longDigest := s
+	longDigest.SeasonDigest = &SeasonDigest{Season: "2026년 가을", Summary: strings.Repeat("나", 161)}
+	for name, bad := range map[string]Scene{
+		"milestone overflow":  badMilestone,
+		"milestone no hangul": englishMilestone,
+		"empty season":        emptySeason,
+		"digest overflow":     longDigest,
+	} {
+		if bad.Valid() {
+			t.Errorf("%s: accepted invalid chronicle fields", name)
+		}
+	}
+
+	kw := NormalizeKeywords([]string{" Camera ", "camera", "", "필름\x00카메라", "필름 카메라", "수리", "a", "b", "c", "d", "e", "f"})
+	if len(kw) != 8 || kw[0] != "camera" || kw[1] != "필름 카메라" {
+		t.Fatalf("unexpected normalized keywords: %v", kw)
+	}
+	if empty := NormalizeKeywords(nil); empty == nil || len(empty) != 0 {
+		t.Fatalf("expected non-nil empty slice, got %#v", empty)
+	}
+
+	existing := []SeasonDigest{
+		{Season: "2025년 겨울", Summary: "겨울1"},
+		{Season: "2026년 봄", Summary: "봄"},
+		{Season: "2026년 여름", Summary: "여름"},
+		{Season: "2026년 가을", Summary: "가을1"},
+	}
+	updated := MergeSeasonDigests(existing, &SeasonDigest{Season: "2026년 가을", Summary: "가을2"}, 4)
+	if len(updated) != 4 || updated[3].Summary != "가을2" || existing[3].Summary != "가을1" {
+		t.Fatalf("expected immutable update, got %v (orig=%v)", updated, existing)
+	}
+	rolled := MergeSeasonDigests(updated, &SeasonDigest{Season: "2026년 겨울", Summary: "겨울2"}, 4)
+	if len(rolled) != 4 || rolled[0].Season != "2026년 봄" || rolled[3].Season != "2026년 겨울" {
+		t.Fatalf("expected maxSeasons=4 window, got %v", rolled)
+	}
+	if got := SeasonLabel("2026-12-28"); got != "2026년 겨울" {
+		t.Fatalf("SeasonLabel winter = %q", got)
+	}
+	if got := SeasonLabel("2026-04-10"); got != "2026년 봄" {
+		t.Fatalf("SeasonLabel spring = %q", got)
+	}
+	if got := SeasonLabel("bad"); got != "" {
+		t.Fatalf("SeasonLabel invalid = %q", got)
+	}
+}

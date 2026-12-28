@@ -63,6 +63,8 @@ type run struct {
 	tags                              []string
 	id, date, density, prompt, reason string
 	version                           int64
+	seasons                           []world.SeasonDigest
+	milestoneCount                    int
 }
 
 func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) (run, error) {
@@ -75,11 +77,14 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 	}
 	r.date = now.In(loc).Format(time.DateOnly)
 	err = pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error {
-		var status, goal, anchors string
+		var status, goal, anchors, seasonsRaw string
 		var retry, lease, lastInteraction *time.Time
-		if err := tx.QueryRow(ctx, `SELECT status,attempt_count,next_tick_at,next_attempt_at,lease_until,lease_generation,pending_catchup,version,current_status,coalesce(active_goal_note,''),daily_anchors::text,last_interaction_at
- FROM persona_world_state WHERE persona_id=$1 FOR UPDATE`, r.id).Scan(&r.Status, &r.Attempts, &r.Next, &retry, &lease, &r.Generation, &r.Catchup, &r.version, &status, &goal, &anchors, &lastInteraction); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT status,attempt_count,next_tick_at,next_attempt_at,lease_until,lease_generation,pending_catchup,version,current_status,coalesce(active_goal_note,''),daily_anchors::text,last_interaction_at,coalesce(season_digests::text,'[]')
+ FROM persona_world_state WHERE persona_id=$1 FOR UPDATE`, r.id).Scan(&r.Status, &r.Attempts, &r.Next, &retry, &lease, &r.Generation, &r.Catchup, &r.version, &status, &goal, &anchors, &lastInteraction, &seasonsRaw); err != nil {
 			return err
+		}
+		if err := json.Unmarshal([]byte(seasonsRaw), &r.seasons); err != nil {
+			r.seasons = nil
 		}
 		if retry != nil {
 			r.Retry = *retry
@@ -151,13 +156,58 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		if err != nil {
 			return err
 		}
+		mRows, err := tx.Query(ctx, "SELECT occurred_on::text, milestone_note FROM persona_episodes WHERE persona_id=$1 AND milestone_note IS NOT NULL ORDER BY seq DESC LIMIT 10", r.id)
+		if err != nil {
+			return err
+		}
+		milestones, err := pgx.CollectRows(mRows, func(row pgx.CollectableRow) (recentEpisode, error) {
+			var e recentEpisode
+			return e, row.Scan(&e.date, &e.summary)
+		})
+		if err != nil {
+			return err
+		}
+		r.milestoneCount = len(milestones)
 		decayHint := ""
 		if tier := world.DecayTier(now, r.LastInteraction); tier != "active" {
 			decayHint = " 장기 근황 모드: 사소한 식사·출근길 반복은 줄이고 계절 변화·목표 진전·굵직한 사건 위주로 요약할 것."
 		}
-		base := fmt.Sprintf("모든 문장은 한국어로 작성. 모든 필드 비우지 말고 글자 수 엄수 JSON 반환: current_status(짧은 구 15자 이내), active_goal_note(한 문장 45자 이내), episode_summary(2문장 110자 이내), daily_anchors{meal_note, commute_note, small_detail}(각 20자 이내), photo_tag(%v 중 하나 또는 null). 추천인 추측 금지. 거주지·직업·성격은 유지하되 이전 상태·daily_anchors·최근 에피소드 문구를 복사하지 말고 현지 날짜·계절·요일·오늘 흐름에 맞춰 식사·동선·작은 관찰과 사건을 새롭게 바꿀 것.%s 현지 날짜 %s %s. 공백 요약 %t. 오늘 흐름: %s. 이전 상태 %s %s %s.\n%s", r.tags, decayHint, r.date, koreanWeekday(now.In(loc).Weekday()), t.Catchup, densityHint(r.density), status, goal, anchors, s.WorldPrompt())
+		digestHint := ""
+		if r.milestoneCount >= 8 {
+			if season := world.SeasonLabel(r.date); season != "" {
+				digestHint = fmt.Sprintf(" 이정표가 쌓였으니 필요하면 오래된 사건을 season_digest{season:%q,summary(120자 이내)}로 압축할 것.", season)
+			}
+		}
+		base := fmt.Sprintf("모든 문장은 한국어로 작성. 모든 필드 비우지 말고 글자 수 엄수 JSON 반환: current_status(짧은 구 15자 이내), active_goal_note(한 문장 45자 이내), episode_summary(2문장 110자 이내), daily_anchors{meal_note, commute_note, small_detail}(각 20자 이내), photo_tag(%v 중 하나 또는 null), milestone_note(몇 달 뒤에도 기억할 굵직한 사건·진전일 때만 50자 이내 한 줄, 평범한 일상은 null), keywords(검색용 핵심어 3~6개 배열). 추천인 추측 금지. 거주지·직업·성격은 유지하되 이전 상태·daily_anchors·최근 에피소드 문구를 복사하지 말고 현지 날짜·계절·요일·오늘 흐름에 맞춰 식사·동선·작은 관찰과 사건을 새롭게 바꿀 것.%s%s 현지 날짜 %s %s. 공백 요약 %t. 오늘 흐름: %s. 이전 상태 %s %s %s.\n%s", r.tags, decayHint, digestHint, r.date, koreanWeekday(now.In(loc).Weekday()), t.Catchup, densityHint(r.density), status, goal, anchors, s.WorldPrompt())
 		r.prompt = base
 		remaining := 4000 - len(r.prompt)
+		var keptSeasons []string
+		for _, sd := range r.seasons {
+			line := fmt.Sprintf("\n지난 계절 %s: %s", sd.Season, sd.Summary)
+			if len(line) > remaining {
+				break
+			}
+			remaining -= len(line)
+			keptSeasons = append(keptSeasons, line)
+		}
+		for _, line := range keptSeasons {
+			r.prompt += line
+		}
+		var keptMilestones []string
+		for _, m := range milestones {
+			line := fmt.Sprintf("\n주요 이정표 %s: %s", m.date, m.summary)
+			if len(line) > remaining {
+				break
+			}
+			remaining -= len(line)
+			keptMilestones = append(keptMilestones, line)
+			if len(keptMilestones) == 8 {
+				break
+			}
+		}
+		for j := len(keptMilestones) - 1; j >= 0; j-- {
+			r.prompt += keptMilestones[j]
+		}
 		var kept []string
 		for _, e := range recent {
 			line := fmt.Sprintf("\n최근 에피소드 %s: %s", e.date, e.summary)
@@ -278,17 +328,34 @@ WHERE persona_id=$1 AND lease_generation=$2 AND lease_until>$9 AND status!='paus
 	if code != "" {
 		return nil
 	}
-	_, err = tx.Exec(ctx, `UPDATE persona_world_state SET version=version+1,local_date=$2,current_status=$3,active_goal_note=$4,daily_anchors=$5 WHERE persona_id=$1`, r.id, r.date, out.Status, out.Goal, map[string]string{"meal_note": out.Daily.Meal, "commute_note": out.Daily.Commute, "small_detail": out.Daily.Detail})
+	seasons := r.seasons
+	if out.SeasonDigest != nil {
+		seasons = world.MergeSeasonDigests(r.seasons, out.SeasonDigest, 4)
+	}
+	seasonsJSON, err := json.Marshal(seasons)
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,photo_tag) VALUES($1,$2,$3,$4,$5,nullif($6,''))`, r.id, r.version+1, r.date, r.density, out.Episode, out.Tag)
+	_, err = tx.Exec(ctx, `UPDATE persona_world_state SET version=version+1,local_date=$2,current_status=$3,active_goal_note=$4,daily_anchors=$5,season_digests=$6::jsonb WHERE persona_id=$1`, r.id, r.date, out.Status, out.Goal, map[string]string{"meal_note": out.Daily.Meal, "commute_note": out.Daily.Commute, "small_detail": out.Daily.Detail}, string(seasonsJSON))
 	if err != nil {
 		return err
+	}
+	keywords := world.NormalizeKeywords(out.Keywords)
+	_, err = tx.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,photo_tag,milestone_note,keywords) VALUES($1,$2,$3,$4,$5,nullif($6,''),nullif($7,''),$8)`, r.id, r.version+1, r.date, r.density, out.Episode, out.Tag, out.MilestoneNote, keywords)
+	if err != nil {
+		return err
+	}
+	if out.SeasonDigest != nil {
+		// Fold older milestone notes after digesting them so active milestones stay bounded.
+		if _, err = tx.Exec(ctx, `UPDATE persona_episodes SET milestone_note=NULL
+WHERE persona_id=$1 AND milestone_note IS NOT NULL
+AND seq NOT IN (SELECT seq FROM persona_episodes WHERE persona_id=$1 AND milestone_note IS NOT NULL ORDER BY seq DESC LIMIT 8)`, r.id); err != nil {
+			return err
+		}
 	}
 	// Keep the latest 12 episodes plus all older major milestones; prune stale routine entries.
 	_, err = tx.Exec(ctx, `DELETE FROM persona_episodes
-WHERE persona_id=$1 AND density_kind='routine_variation'
+WHERE persona_id=$1 AND density_kind='routine_variation' AND milestone_note IS NULL
 AND seq NOT IN (SELECT seq FROM persona_episodes WHERE persona_id=$1 ORDER BY seq DESC LIMIT 12)`, r.id)
 	return err
 }

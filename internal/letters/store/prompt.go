@@ -29,15 +29,15 @@ type bundle struct {
 	Text  string
 }
 type details struct {
-	Profile, World    json.RawMessage
-	Events            []public.Event
-	Catalog           public.Catalog
-	Photos            map[string]string
-	Facts             []memory.Fact
-	Loops, Moments    map[string]string
-	History, Episodes []json.RawMessage
-	momentIDs         []string
-	Letters           []message
+	Profile, World, Seasons       json.RawMessage
+	Events                        []public.Event
+	Catalog                       public.Catalog
+	Photos                        map[string]string
+	Facts                         []memory.Fact
+	Loops, Moments                map[string]string
+	History, Episodes, Milestones []json.RawMessage
+	momentIDs                     []string
+	Letters                       []message
 }
 
 func (j Job) inputs(ctx context.Context, tx pgx.Tx) ([]message, error) {
@@ -64,7 +64,7 @@ func (j Job) context(ctx context.Context, tx pgx.Tx, d *details, s *memory.State
 	if err != nil {
 		return err
 	}
-	err = tx.QueryRow(ctx, `SELECT jsonb_build_array(current_status,active_goal_note,daily_anchors) FROM persona_world_state WHERE persona_id=$1`, j.Persona).Scan(&d.World)
+	err = tx.QueryRow(ctx, `SELECT jsonb_build_array(current_status,active_goal_note,daily_anchors),coalesce(season_digests,'[]'::jsonb) FROM persona_world_state WHERE persona_id=$1`, j.Persona).Scan(&d.World, &d.Seasons)
 	if err != nil {
 		return err
 	}
@@ -143,6 +143,14 @@ func (j Job) build(ctx context.Context, tx pgx.Tx, s persona.Sheet, c public.Cat
 		return b, err
 	}
 	d.Episodes, err = pgx.CollectRows(rows, pgx.RowTo[json.RawMessage])
+	if err != nil {
+		return b, err
+	}
+	mRows, err := tx.Query(ctx, `SELECT jsonb_build_array(occurred_on,milestone_note) FROM persona_episodes WHERE persona_id=$1 AND milestone_note IS NOT NULL AND occurred_on<=($2::timestamptz AT TIME ZONE $3)::date ORDER BY seq DESC LIMIT 10`, j.Persona, j.Written, zone)
+	if err != nil {
+		return b, err
+	}
+	d.Milestones, err = pgx.CollectRows(mRows, pgx.RowTo[json.RawMessage])
 	if err != nil {
 		return b, err
 	}

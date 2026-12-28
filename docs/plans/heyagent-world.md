@@ -223,6 +223,15 @@ assert claim_tick(171, 0, p, "active") == "catchup_once"
 
 매 끼니마다 LLM을 부르지 않고, 주 2회 월드 틱이 갱신해 둔 `daily_anchors`(최근 3~4일간의 대표 식사·간식·통근길 풍경·작은 습관 단서)를 답장 프롬프트의 공용 스냅샷에 포함한다. 덕분에 같은 구간에 A와 B가 각각 점심이나 출근길 안부를 물어도 서로 모순 없는 일관된 디테일이 나오고, 깊은 속내를 꺼낼지는 관계의 `tone_stage`와 [2단계 공개·경계 지침](heyagent/persona-and-memory.md#persona-sheet)이 제어한다.
 
+## 3계층 장기 기억 연대기와 키워드 색인 <a id="chronicle-memory"></a>
+
+추가 LLM 호출 없이 월드 틱 단일 JSON 응답 안에서 캐릭터의 긴 서사를 유지한다(`internal/db/009_world_chronicle.sql`, `internal/world/scene.go`, `internal/world/store/worker.go#prepare`):
+
+1. **단기 일상(`Working`)**: 최근 4틱(`persona_episodes` 최신 `seq DESC LIMIT 4`)을 원문 요약으로 주입한다.
+2. **주요 이정표(`Milestones`)**: 평범한 일상은 `milestone_note: null`로 두고, 몇 달 뒤에도 기억할 변화·사건만 `milestone_note`(50자 이내 지침, 상한 80자)로 승격해 날짜와 함께 보존한다(최대 10건 조회, 정리 작업은 `milestone_note IS NULL`인 오래된 `routine_variation`만 삭제).
+3. **계절 요약(`Season Digest`)**: 활성 이정표가 8건 이상 쌓이면 `season_digest{season, summary}`(120자 이내 지침, 상한 160자)로 오래된 이정표를 계절 단위 문단으로 접고 `persona_world_state.season_digests`(최근 4계절)에 보존한다. 접힌 뒤에는 최신 8건 외의 `milestone_note`를 내려 활성 목록 크기를 유지한다.
+4. **키워드 색인(`keywords`)**: `persona_episodes.keywords`(`text[] NOT NULL DEFAULT '{}'`, GIN 인덱스)에 검색용 핵심어 최대 8개를 정규화 저장해 추후 온디맨드 회상 쿼리에 활용한다. 답장 프롬프트(`internal/letters/store/prompt.go`)에도 `Seasons`와 `Milestones`를 함께 넣어 캐릭터가 과거 사건을 자연스럽게 이어 말할 수 있게 한다.
+
 ## 현실 정보와 문화 경험 <a id="reality"></a>
 
 - POC에서는 현지 날짜·요일·계절과 사전 준비한 공개 작품·행사 카탈로그(`work_catalog`)를 사용한다. 아직 공개되지 않은 작품이나 완료 근거(`persona_events`)가 없는 관람·독서·참석을 경험담으로 지어내지 않는다.
