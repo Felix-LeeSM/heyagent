@@ -59,6 +59,9 @@ function selectCity(name: string): void {
 }
 
 function handleCityKeydown(event: KeyboardEvent): void {
+	if (event.isComposing || event.keyCode === 229) {
+		return;
+	}
 	if (event.key === 'Escape' && cityOpen) {
 		event.preventDefault();
 		cityOpen = false;
@@ -110,6 +113,9 @@ function addInterestsFromDraft(raw: string): void {
 }
 
 function handleInterestKeydown(event: KeyboardEvent): void {
+	if (event.isComposing || event.keyCode === 229) {
+		return;
+	}
 	if (event.key === 'Enter') {
 		event.preventDefault();
 		addInterestsFromDraft(interest);

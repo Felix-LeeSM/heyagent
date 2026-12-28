@@ -1201,6 +1201,40 @@ def check_router_navigation(browser, base: str) -> None:
     page.get_by_role("button", name="알림").click()
     page.wait_for_url(f"{base.rstrip('/')}/notifications")
     page.goto(f"{base.rstrip('/')}/profile", wait_until="networkidle")
+    page.get_by_role("button", name="프로필 수정", exact=True).click()
+    dispatch_ime_enter = """(el, isComposing) => {
+        const ev = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            isComposing,
+            bubbles: true,
+            cancelable: true,
+        });
+        Object.defineProperty(ev, 'keyCode', { value: 229 });
+        el.dispatchEvent(ev);
+    }"""
+    interest_input = page.get_by_label("관심사", exact=True)
+    interest_input.fill("영화")
+    interest_input.evaluate(dispatch_ime_enter, True)
+    interest_input.evaluate(dispatch_ime_enter, False)
+    assert page.get_by_role("button", name="영화 삭제", exact=True).count() == 0, (
+        "IME composing Enter must not add interest prematurely"
+    )
+    assert interest_input.input_value() == "영화"
+    interest_input.press("Enter")
+    assert page.get_by_role("button", name="영화 삭제", exact=True).count() == 1
+    assert interest_input.input_value() == ""
+
+    city_input = page.get_by_label("사는 도시", exact=True)
+    city_input.fill("서울")
+    city_input.evaluate(dispatch_ime_enter, True)
+    city_input.evaluate(dispatch_ime_enter, False)
+    assert city_input.get_attribute("aria-expanded") == "true", (
+        "IME composing Enter must not select city prematurely"
+    )
+    city_input.press("Enter")
+    assert city_input.get_attribute("aria-expanded") == "false"
+    assert city_input.input_value() == "서울"
+    page.get_by_role("button", name="내 프로필로", exact=True).click()
     page.get_by_role("button", name="랜딩 화면 보기", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/landing")
     page.goto(f"{base.rstrip('/')}/inbox", wait_until="networkidle")
