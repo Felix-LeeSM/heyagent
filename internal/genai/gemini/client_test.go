@@ -201,12 +201,12 @@ func TestHeliumThinkingLevelWorldAndInt64Overflow(t *testing.T) {
 		t.Fatalf("valid world helium call failed: %s %v", data, err)
 	}
 	req.Call.Attempt = 2
-	// CandidatesTokenCount + ThoughtsTokenCount wraps to math.MinInt64 unless guarded.
+	// Overflowing sum is now rejected directly in send() before settlement.
 	if _, err := c.Generate(ctx, req); !errors.Is(err, ErrResponse) {
 		t.Fatalf("expected ErrResponse on int64 near-max combined usage, got %v", err)
 	}
-	var settledAttempt2 bool
-	if err := p.QueryRow(ctx, "SELECT status='settled' AND settled_micros=reserved_micros AND error_code IS NULL AND input_tokens IS NULL FROM ai_budget_ledger WHERE attempt_no=2").Scan(&settledAttempt2); err != nil || !settledAttempt2 {
-		t.Fatalf("expected attempt 2 to pass send() and settle at reserved_micros before GenerateWith cap guard: %v %v", settledAttempt2, err)
+	var failedAttempt2 bool
+	if err := p.QueryRow(ctx, "SELECT status='failed' AND error_code='E_WORLD' AND settled_micros IS NULL FROM ai_budget_ledger WHERE attempt_no=2").Scan(&failedAttempt2); err != nil || !failedAttempt2 {
+		t.Fatalf("expected attempt 2 to be rejected by send() overflow guard: %v %v", failedAttempt2, err)
 	}
 }

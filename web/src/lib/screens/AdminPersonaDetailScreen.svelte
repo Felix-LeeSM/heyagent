@@ -327,7 +327,7 @@ onMount(() => {
 								<div class="grid gap-1 rounded-tile bg-tile px-3 py-2.5 text-caption">
 									<div class="flex flex-wrap items-center gap-1.5">
 										<strong class="text-ink-1">{photo.id}</strong>
-										{#each photo.tags as tag (tag)}
+										{#each photo.tags as tag, idx (`${tag}-${idx}`)}
 											<Badge tone="neutral" class="text-micro">{tag}</Badge>
 										{/each}
 									</div>
