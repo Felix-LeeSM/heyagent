@@ -3,7 +3,6 @@ package gemini
 import (
 	"encoding/json"
 	"errors"
-	"math"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -187,7 +186,7 @@ func TestHeliumThinkingLevelWorldAndInt64Overflow(t *testing.T) {
 			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":1000,"candidatesTokenCount":700,"thoughtsTokenCount":1500,"totalTokenCount":3200,"serviceTier":"flex"}}`))
 			return
 		}
-		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":1,"candidatesTokenCount":` + "9223372036854775806" + `,"thoughtsTokenCount":1,"totalTokenCount":` + "9223372036854775807" + `,"serviceTier":"flex"}}`))
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":1,"candidatesTokenCount":9223372036854775806,"thoughtsTokenCount":2,"totalTokenCount":-9223372036854775807,"serviceTier":"flex"}}`))
 	}))
 	defer srv.Close()
 	l := store.Ledger{Pool: p, Rates: budget.Rates{"gemini-helium": {Input: 750000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "low"}}}
@@ -202,11 +201,12 @@ func TestHeliumThinkingLevelWorldAndInt64Overflow(t *testing.T) {
 		t.Fatalf("valid world helium call failed: %s %v", data, err)
 	}
 	req.Call.Attempt = 2
-	// CandidatesTokenCount + ThoughtsTokenCount == math.MaxInt64 should not wrap negative.
-	if math.MaxInt64 != 9223372036854775807 {
-		t.Fatal("unexpected int64 range")
-	}
+	// CandidatesTokenCount + ThoughtsTokenCount wraps to math.MinInt64 unless guarded.
 	if _, err := c.Generate(ctx, req); !errors.Is(err, ErrResponse) {
 		t.Fatalf("expected ErrResponse on int64 near-max combined usage, got %v", err)
+	}
+	var settledAttempt2 bool
+	if err := p.QueryRow(ctx, "SELECT status='settled' AND settled_micros=reserved_micros AND error_code IS NULL AND input_tokens IS NULL FROM ai_budget_ledger WHERE attempt_no=2").Scan(&settledAttempt2); err != nil || !settledAttempt2 {
+		t.Fatalf("expected attempt 2 to pass send() and settle at reserved_micros before GenerateWith cap guard: %v %v", settledAttempt2, err)
 	}
 }
