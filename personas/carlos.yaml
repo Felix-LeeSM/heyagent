@@ -173,13 +173,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 해 질 녘 오스틴 다리
+    text: 진공관 앰프 작업대
 - photo_id: carlos-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 진공관 앰프 작업대
+    text: 해 질 녘 오스틴 다리
 trusted:
 - key: eyes_on_circuit_boards
   min_tone_stage: 2
