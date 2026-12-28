@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/Felix-LeeSM/heyagent/internal/budget/store"
@@ -64,6 +65,7 @@ type run struct {
 	id, date, density, prompt, reason string
 	version                           int64
 	seasons                           []world.SeasonDigest
+	foldableSeqs                      []int64
 	milestoneCount                    int
 }
 
@@ -84,7 +86,10 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 			return err
 		}
 		if err := json.Unmarshal([]byte(seasonsRaw), &r.seasons); err != nil {
-			r.seasons = nil
+			return fmt.Errorf("invalid season_digests: %w", err)
+		}
+		if r.seasons == nil {
+			r.seasons = []world.SeasonDigest{}
 		}
 		if retry != nil {
 			r.Retry = *retry
@@ -156,18 +161,23 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		if err != nil {
 			return err
 		}
-		mRows, err := tx.Query(ctx, "SELECT occurred_on::text, milestone_note FROM persona_episodes WHERE persona_id=$1 AND milestone_note IS NOT NULL ORDER BY seq DESC LIMIT 10", r.id)
+		mRows, err := tx.Query(ctx, "SELECT seq, occurred_on::text, milestone_note FROM persona_episodes WHERE persona_id=$1 AND milestone_note IS NOT NULL ORDER BY seq DESC LIMIT 10", r.id)
 		if err != nil {
 			return err
 		}
-		milestones, err := pgx.CollectRows(mRows, func(row pgx.CollectableRow) (recentEpisode, error) {
-			var e recentEpisode
-			return e, row.Scan(&e.date, &e.summary)
+		type milestoneRow struct {
+			seq           int64
+			date, summary string
+		}
+		milestones, err := pgx.CollectRows(mRows, func(row pgx.CollectableRow) (milestoneRow, error) {
+			var m milestoneRow
+			return m, row.Scan(&m.seq, &m.date, &m.summary)
 		})
 		if err != nil {
 			return err
 		}
 		r.milestoneCount = len(milestones)
+		r.foldableSeqs = nil
 		decayHint := ""
 		if tier := world.DecayTier(now, r.LastInteraction); tier != "active" {
 			decayHint = " 장기 근황 모드: 사소한 식사·출근길 반복은 줄이고 계절 변화·목표 진전·굵직한 사건 위주로 요약할 것."
@@ -182,7 +192,8 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		r.prompt = base
 		remaining := 4000 - len(r.prompt)
 		var keptSeasons []string
-		for _, sd := range r.seasons {
+		for j := len(r.seasons) - 1; j >= 0; j-- {
+			sd := r.seasons[j]
 			line := fmt.Sprintf("\n지난 계절 %s: %s", sd.Season, sd.Summary)
 			if len(line) > remaining {
 				break
@@ -190,23 +201,51 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 			remaining -= len(line)
 			keptSeasons = append(keptSeasons, line)
 		}
-		for _, line := range keptSeasons {
-			r.prompt += line
+		for j := len(keptSeasons) - 1; j >= 0; j-- {
+			r.prompt += keptSeasons[j]
 		}
+		// Keep newest milestones visible; when >=8 accumulate, include oldest foldable rows first so nothing is folded blind.
 		var keptMilestones []string
-		for _, m := range milestones {
-			line := fmt.Sprintf("\n주요 이정표 %s: %s", m.date, m.summary)
-			if len(line) > remaining {
-				break
+		if len(milestones) >= 8 {
+			const keepRecent = 6
+			foldCandidates := milestones[keepRecent:]
+			for j := len(foldCandidates) - 1; j >= 0; j-- {
+				m := foldCandidates[j]
+				line := fmt.Sprintf("\n압축 대상 이정표 %s: %s", m.date, m.summary)
+				if len(line) > remaining {
+					break
+				}
+				remaining -= len(line)
+				keptMilestones = append(keptMilestones, line)
+				r.foldableSeqs = append(r.foldableSeqs, m.seq)
 			}
-			remaining -= len(line)
-			keptMilestones = append(keptMilestones, line)
-			if len(keptMilestones) == 8 {
-				break
+			var recentMs []string
+			for _, m := range milestones[:keepRecent] {
+				line := fmt.Sprintf("\n주요 이정표 %s: %s", m.date, m.summary)
+				if len(line) > remaining {
+					break
+				}
+				remaining -= len(line)
+				recentMs = append(recentMs, line)
 			}
-		}
-		for j := len(keptMilestones) - 1; j >= 0; j-- {
-			r.prompt += keptMilestones[j]
+			for j := len(recentMs) - 1; j >= 0; j-- {
+				keptMilestones = append(keptMilestones, recentMs[j])
+			}
+			for _, line := range keptMilestones {
+				r.prompt += line
+			}
+		} else {
+			for _, m := range milestones {
+				line := fmt.Sprintf("\n주요 이정표 %s: %s", m.date, m.summary)
+				if len(line) > remaining {
+					break
+				}
+				remaining -= len(line)
+				keptMilestones = append(keptMilestones, line)
+			}
+			for j := len(keptMilestones) - 1; j >= 0; j-- {
+				r.prompt += keptMilestones[j]
+			}
 		}
 		var kept []string
 		for _, e := range recent {
@@ -332,6 +371,9 @@ WHERE persona_id=$1 AND lease_generation=$2 AND lease_until>$9 AND status!='paus
 	if out.SeasonDigest != nil {
 		seasons = world.MergeSeasonDigests(r.seasons, out.SeasonDigest, 4)
 	}
+	if seasons == nil {
+		seasons = []world.SeasonDigest{}
+	}
 	seasonsJSON, err := json.Marshal(seasons)
 	if err != nil {
 		return err
@@ -341,15 +383,14 @@ WHERE persona_id=$1 AND lease_generation=$2 AND lease_until>$9 AND status!='paus
 		return err
 	}
 	keywords := world.NormalizeKeywords(out.Keywords)
-	_, err = tx.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,photo_tag,milestone_note,keywords) VALUES($1,$2,$3,$4,$5,nullif($6,''),nullif($7,''),$8)`, r.id, r.version+1, r.date, r.density, out.Episode, out.Tag, out.MilestoneNote, keywords)
+	note := strings.TrimSpace(out.MilestoneNote)
+	_, err = tx.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,photo_tag,milestone_note,keywords) VALUES($1,$2,$3,$4,$5,nullif($6,''),nullif($7,''),$8)`, r.id, r.version+1, r.date, r.density, out.Episode, out.Tag, note, keywords)
 	if err != nil {
 		return err
 	}
-	if out.SeasonDigest != nil {
-		// Fold older milestone notes after digesting them so active milestones stay bounded.
-		if _, err = tx.Exec(ctx, `UPDATE persona_episodes SET milestone_note=NULL
-WHERE persona_id=$1 AND milestone_note IS NOT NULL
-AND seq NOT IN (SELECT seq FROM persona_episodes WHERE persona_id=$1 AND milestone_note IS NOT NULL ORDER BY seq DESC LIMIT 8)`, r.id); err != nil {
+	if out.SeasonDigest != nil && len(r.foldableSeqs) > 0 {
+		// Fold only the exact oldest milestone rows shown to the LLM in prepare.
+		if _, err = tx.Exec(ctx, `UPDATE persona_episodes SET milestone_note=NULL WHERE persona_id=$1 AND seq=ANY($2)`, r.id, r.foldableSeqs); err != nil {
 			return err
 		}
 	}

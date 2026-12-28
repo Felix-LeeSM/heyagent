@@ -445,3 +445,67 @@ EXISTS(SELECT FROM persona_episodes WHERE persona_id='a' AND seq=5)`).Scan(&ok);
 		t.Fatal("failed manual dormant tick armed background retries", err)
 	}
 }
+
+func TestWorldChroniclePersistenceAndFolding(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	at := time.Date(2026, 12, 28, 1, 0, 0, 0, time.UTC)
+	if _, err := p.Exec(ctx, "INSERT INTO persona_world_state(persona_id,local_date,next_tick_at,last_interaction_at,lease_until,lease_generation,version,season_digests) VALUES('a','2026-12-28',$1,$1,NULL,1,20,'[{\"season\":\"2026년 여름\",\"summary\":\"여름 요약\"}]'::jsonb)", at); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, "UPDATE app_settings SET world_scheduler_state='active',last_user_active_at=$1", at); err != nil {
+		t.Fatal(err)
+	}
+	// Insert 15 episodes: seq 1..9 carry milestone notes (seq 1 is routine_variation with milestone_note).
+	for seq := 1; seq <= 15; seq++ {
+		var note *string
+		if seq <= 9 {
+			s := fmt.Sprintf("이정표%d", seq)
+			note = &s
+		}
+		if _, err := p.Exec(ctx, "INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,milestone_note) VALUES('a',$1,'2026-12-01','routine_variation','일상',$2)", seq, note); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w := Worker{Pool: p, Clock: func() time.Time { return at }, Roster: []persona.Sheet{{PersonaID: "a", Profile: persona.Profile{TimeZone: "Asia/Tokyo"}}}}
+	r, err := w.prepare(ctx, 0, "regular", at)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(r.prompt, "압축 대상 이정표") || !strings.Contains(r.prompt, "지난 계절 2026년 여름") || len(r.foldableSeqs) == 0 || len(r.prompt) > 4000 {
+		t.Fatalf("expected foldable milestones and season digest within 4000B, foldable=%v len=%d", r.foldableSeqs, len(r.prompt))
+	}
+	if _, err := p.Exec(ctx, "UPDATE persona_world_state SET lease_until=$1,lease_generation=$2,pending_catchup=$3 WHERE persona_id='a'", at.Add(time.Minute), r.Generation, r.Catchup); err != nil {
+		t.Fatal(err)
+	}
+	scene := world.Scene{
+		Status:        "근황",
+		Goal:          "목표",
+		Episode:       "새 사건",
+		MilestoneNote: " 카메라 수리 맡김 ",
+		SeasonDigest:  &world.SeasonDigest{Season: "2026년 가을", Summary: "가을 이정표 압축"},
+		Keywords:      []string{" Camera ", "camera", "수리"},
+	}
+	scene.Daily.Meal, scene.Daily.Commute, scene.Daily.Detail = "밥", "길", "빛"
+	if err := pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
+		return r.finish(ctx, tx, 0, 1, at, scene, "")
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var kw []string
+	var savedNote string
+	if err := p.QueryRow(ctx, "SELECT milestone_note,keywords FROM persona_episodes WHERE persona_id='a' AND seq=21").Scan(&savedNote, &kw); err != nil {
+		t.Fatal(err)
+	}
+	if savedNote != "카메라 수리 맡김" || len(kw) != 2 || kw[0] != "camera" || kw[1] != "수리" {
+		t.Fatalf("unexpected saved milestone/keywords: %q %v", savedNote, kw)
+	}
+	// Ensure folded seqs had milestone_note cleared while recent milestone seq 9 stayed intact.
+	var ok bool
+	if err := p.QueryRow(ctx, `SELECT
+(SELECT milestone_note IS NULL FROM persona_episodes WHERE persona_id='a' AND seq=$1) AND
+(SELECT milestone_note IS NOT NULL FROM persona_episodes WHERE persona_id='a' AND seq=9) AND
+(SELECT jsonb_typeof(season_digests)='array' AND jsonb_array_length(season_digests)=2 FROM persona_world_state WHERE persona_id='a')`, r.foldableSeqs[0]).Scan(&ok); err != nil || !ok {
+		t.Fatalf("expected foldable milestone cleared and season_digests updated, ok=%v err=%v", ok, err)
+	}
+}

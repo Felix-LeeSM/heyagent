@@ -42,16 +42,18 @@ func (s Scene) Valid() bool {
 			return false
 		}
 	}
-	if s.MilestoneNote != "" {
-		if utf8.RuneCountInString(s.MilestoneNote) > 80 || strings.ContainsRune(s.MilestoneNote, 0) || !hasHangul(s.MilestoneNote) {
+	if note := strings.TrimSpace(s.MilestoneNote); note != "" {
+		if utf8.RuneCountInString(note) > 80 || strings.ContainsRune(s.MilestoneNote, 0) || !hasHangul(note) {
 			return false
 		}
+	} else if strings.ContainsRune(s.MilestoneNote, 0) {
+		return false
 	}
 	if s.SeasonDigest != nil {
 		season := strings.TrimSpace(s.SeasonDigest.Season)
-		summary := s.SeasonDigest.Summary
-		if season == "" || utf8.RuneCountInString(season) > 24 || strings.ContainsRune(season, 0) ||
-			utf8.RuneCountInString(summary) > 160 || strings.ContainsRune(summary, 0) || !hasHangul(summary) {
+		summary := strings.TrimSpace(s.SeasonDigest.Summary)
+		if season == "" || utf8.RuneCountInString(season) > 24 || strings.ContainsRune(s.SeasonDigest.Season, 0) ||
+			utf8.RuneCountInString(summary) > 160 || strings.ContainsRune(s.SeasonDigest.Summary, 0) || !hasHangul(summary) {
 			return false
 		}
 	}
