@@ -16,7 +16,7 @@ This `L4` directory holds single-role presentational screens and widgets
   `ModalDialog`, `Photo`, `ToastHost`).
 - Keep raw `<button>`, `<input>`, `<textarea>`, `<select>`, and `<dialog>`
   tags out of `screens/` and `routes/`.
-- Keep `screens/` free of legacy classes (`t-mini-btn`, `text-btn`,
+- Keep `screens/` free of legacy classes (`w-card`, `t-mini-btn`, `text-btn`,
   `icon-btn`, `soft-cta`, `status-chip`) and arbitrary px/hex utilities.
 - Read server/storage state through `L3` controllers (`#lib/state/*`), keeping
   `#lib/platform/*` out of screen rendering logic (`scripts/ci/web-arch.sh`).

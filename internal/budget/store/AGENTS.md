@@ -12,6 +12,11 @@ tags: [agent-guide, go]
 
 - Serialize every reservation, settlement, release, and settings update under
   `SELECT singleton FROM app_settings FOR UPDATE`.
+- Local dev-only Qwen calls reserve through `ReserveLocalWith`, which records
+  `tier = 'local'` and `reserved_micros = 0` under the same `app_settings` lock.
+  In `finish`, the `tier == "local"` branch writes `settled_micros = 0` on
+  success, `released` when unsent, or `failed` with `settled_micros = NULL` on
+  error without pausing paid settings.
 - When token usage is unknown after a failed call, `Settle` writes
   `status = 'failed'`, `settled_micros = NULL`, and the canonical `error_code`
   so the `005_budget.sql` check constraint holds while
