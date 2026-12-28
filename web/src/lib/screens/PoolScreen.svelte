@@ -1,6 +1,5 @@
 <script lang="ts">
-import { Bell, LayoutGrid, List } from '@lucide/svelte';
-import { ActionBar } from '#lib/components/ui/action-bar/index.ts';
+import { LayoutGrid, List } from '@lucide/svelte';
 import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
@@ -12,6 +11,7 @@ import {
 	langAttr,
 	type Penpal
 } from '#lib/domain/mail.ts';
+import TabHeader from '#lib/screens/TabHeader.svelte';
 
 interface Props {
 	people: Penpal[];
@@ -44,74 +44,61 @@ const langOptions = [
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
-	<ActionBar class="min-h-13 bg-card py-1.5">
-		<h1 class="truncate text-lg font-bold tracking-tight text-ink-1">펜팔 찾기</h1>
-		<div class="flex shrink-0 items-center gap-1.5">
-			<span class="text-micro font-semibold text-ink-3 tnum">{filtered.length}명</span>
-			<div class="inline-flex shrink-0 rounded-full border border-hairline bg-tile/60 p-0.5" role="group" aria-label="목록 보기 방식">
-				<Button
-					variant="unstyled"
-					size="none"
-					class="inline-flex min-h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-xs font-bold transition-colors {layout === 'list'
-						? 'bg-day-active-bg text-day-active-fg'
-						: 'text-ink-3 hover:text-ink-1'}"
-					aria-label="리스트 보기"
-					aria-pressed={layout === 'list'}
-					onclick={() => {
-						layout = 'list';
-					}}
-				>
-					<List size={14} strokeWidth={2.2} aria-hidden="true" />
-				</Button>
-				<Button
-					variant="unstyled"
-					size="none"
-					class="inline-flex min-h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-xs font-bold transition-colors {layout === 'grid'
-						? 'bg-day-active-bg text-day-active-fg'
-						: 'text-ink-3 hover:text-ink-1'}"
-					aria-label="2열 보기"
-					aria-pressed={layout === 'grid'}
-					onclick={() => {
-						layout = 'grid';
-					}}
-				>
-					<LayoutGrid size={14} strokeWidth={2.2} aria-hidden="true" />
-				</Button>
-			</div>
-			{#if onOpenAlerts}
-				<Button
-					variant="ghost"
-					size="icon"
-					class="relative -mr-2"
-					aria-label={unreadNotices > 0 ? `알림 (읽지 않음 ${unreadNotices}건)` : '알림'}
-					onclick={onOpenAlerts}
-				>
-					<Bell size={19} strokeWidth={2} aria-hidden="true" />
-					{#if unreadNotices > 0}
-						<span class="absolute top-2.5 right-2.5 size-2 rounded-full bg-accent ring-2 ring-card" aria-hidden="true"></span>
-					{/if}
-				</Button>
-			{/if}
-		</div>
-	</ActionBar>
+	<TabHeader title="펜팔 찾기" {unreadNotices} {onOpenAlerts} />
 
 	<div class="min-h-0 flex-1 overflow-y-auto">
-		<div class="flex flex-wrap items-center gap-1.5 border-b border-hairline bg-card px-3 py-2" role="group" aria-label="언어 필터">
-			{#each langOptions as option (option.id)}
-				<Button
-					variant="unstyled"
-					size="none"
-					class="min-h-9 rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors {language === option.id
-						? 'bg-day-active-bg text-day-active-fg'
-						: 'bg-tile text-ink-2 hover:text-ink-1'}"
-					aria-pressed={language === option.id}
-					onclick={() => {
-						language = option.id;
-					}}
-				>
-					{option.label}
-				</Button>
-			{/each}
+		<div class="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-card px-3 py-2">
+			<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="언어 필터">
+				{#each langOptions as option (option.id)}
+					<Button
+						variant="unstyled"
+						size="none"
+						class="min-h-9 rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors {language === option.id
+							? 'bg-day-active-bg text-day-active-fg'
+							: 'bg-tile text-ink-2 hover:text-ink-1'}"
+						aria-pressed={language === option.id}
+						onclick={() => {
+							language = option.id;
+						}}
+					>
+						{option.label}
+					</Button>
+				{/each}
+			</div>
+
+			<div class="flex shrink-0 items-center gap-1.5">
+				<span class="text-micro font-semibold text-ink-3 tnum">{filtered.length}명</span>
+				<div class="inline-flex shrink-0 rounded-full border border-hairline bg-tile/60 p-0.5" role="group" aria-label="목록 보기 방식">
+					<Button
+						variant="unstyled"
+						size="none"
+						class="inline-flex min-h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-xs font-bold transition-colors {layout === 'list'
+							? 'bg-day-active-bg text-day-active-fg'
+							: 'text-ink-3 hover:text-ink-1'}"
+						aria-label="리스트 보기"
+						aria-pressed={layout === 'list'}
+						onclick={() => {
+							layout = 'list';
+						}}
+					>
+						<List size={14} strokeWidth={2.2} aria-hidden="true" />
+					</Button>
+					<Button
+						variant="unstyled"
+						size="none"
+						class="inline-flex min-h-7 min-w-7 items-center justify-center rounded-full px-1.5 text-xs font-bold transition-colors {layout === 'grid'
+							? 'bg-day-active-bg text-day-active-fg'
+							: 'text-ink-3 hover:text-ink-1'}"
+						aria-label="2열 보기"
+						aria-pressed={layout === 'grid'}
+						onclick={() => {
+							layout = 'grid';
+						}}
+					>
+						<LayoutGrid size={14} strokeWidth={2.2} aria-hidden="true" />
+					</Button>
+				</div>
+			</div>
 		</div>
 
 		<div class="px-3 pt-3 pb-4">

@@ -121,8 +121,8 @@ with sync_playwright() as pw:
     p.get_by_text("test-unique-canary", exact=True).wait_for()
     check()
     click("돌아가기")
-    click("우편함")
-    click("관리")
+    click("내 프로필")
+    p.get_by_role("navigation", name="운영 메뉴").get_by_role("button", name=re.compile(r"^운영 현황")).click()
     p.get_by_text("운영 설정", exact=True).click()
     check()
     click("초대 발급 · 7일")
@@ -132,7 +132,10 @@ with sync_playwright() as pw:
     open_link(other, link)
     other.get_by_text("패스키로 가입하기").click()
     other.get_by_text("첫 편지를 보내 볼까요?").wait_for()
-    assert other.get_by_role("button", name="관리", exact=True).count() == 0
+    other.get_by_role("navigation", name="주 메뉴").get_by_role("link", name="내 프로필", exact=True).click()
+    other.get_by_role("heading", level=1, name="내 프로필", exact=True).wait_for()
+    assert other.get_by_role("navigation", name="운영 메뉴").count() == 0
+    assert other.get_by_role("button", name=re.compile(r"^운영 현황")).count() == 0
     assert (
         other.evaluate("async()=> (await fetch('/api/admin/world-status')).status")
         == 401

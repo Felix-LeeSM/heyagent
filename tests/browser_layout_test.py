@@ -6,6 +6,7 @@ from __future__ import annotations
 import functools
 import http.server
 import os
+import re
 import sys
 import threading
 from pathlib import Path
@@ -438,9 +439,8 @@ def check_admin(browser, base, width, scale):
         route.fulfill(json={"session": {"id": 1, "admin": True},
                             "admin/world-status": report}.get(path, []))
     page.route("**/api/**", handle)
-    page.goto(base)
+    page.goto(f"{base.rstrip('/')}/admin", wait_until="networkidle")
     page.evaluate("s=>document.documentElement.style.fontSize=s+'%'", scale)
-    page.get_by_role("button", name="관리", exact=True).click()
     page.locator("p").filter(has_text=name).first.wait_for()
     assert_no_horizontal_overflow(page, "admin")
     page.close()
@@ -493,6 +493,12 @@ def check_css_and_motion(browser, base: str) -> None:
             "el => { const s = getComputedStyle(el); return [parseFloat(s.marginTop), parseFloat(s.marginBottom)]; }"
         )
         assert margins[0] >= 8 and margins[1] >= 16, f"inbox margins overridden: {margins}"
+        header_box = page.locator("[data-slot='action-bar']").first.bounding_box()
+        card_box = page.locator("[data-slot='card']").first.bounding_box()
+        assert header_box is not None and card_box is not None
+        assert card_box["y"] > header_box["y"] + header_box["height"] + 40, (
+            f"empty inbox card should be vertically balanced below header: {header_box}, {card_box}"
+        )
 
         semibold_el = page.locator(".font-semibold").first
         weight = semibold_el.evaluate("el => getComputedStyle(el).fontWeight")
@@ -731,7 +737,7 @@ def check_avatar_fallback_and_notes(browser, base: str) -> None:
     page.keyboard.press("Escape")
     page.get_by_role("dialog").wait_for(state="detached")
     page.wait_for_function(
-        "() => document.activeElement?.tagName === 'H2' && document.activeElement?.textContent?.trim() === '표현 노트'"
+        "() => document.activeElement?.tagName === 'H1' && document.activeElement?.textContent?.trim() === '표현 노트'"
     )
     assert not errors, errors
     page.close()
@@ -1178,6 +1184,17 @@ def check_router_navigation(browser, base: str) -> None:
     page.route("**/api/**", handle)
     page.goto(base, wait_until="networkidle")
     page.wait_for_url(f"{base.rstrip('/')}/inbox")
+    assert page.get_by_role("button", name="관리", exact=True).count() == 0, "inbox header must not show admin button"
+    header_sizes = []
+    for path, title in (("/inbox", "우편함"), ("/pool", "펜팔 찾기"), ("/notes", "표현 노트"), ("/profile", "내 프로필")):
+        if path != "/inbox":
+            page.get_by_role("navigation", name="주 메뉴").get_by_role("link", name=title, exact=True).click()
+            page.wait_for_url(f"{base.rstrip('/')}{path}")
+        h1 = page.get_by_role("heading", level=1, name=title, exact=True)
+        h1.wait_for()
+        header_sizes.append(h1.evaluate("el => getComputedStyle(el).fontSize"))
+        assert page.get_by_role("button", name="알림").count() == 1, f"{path} must have single header alert button"
+    assert len(set(header_sizes)) == 1, f"tab header h1 font sizes must match: {header_sizes}"
 
     nav = page.get_by_role("navigation", name="주 메뉴")
     nav.get_by_role("link", name="펜팔 찾기", exact=True).click()
@@ -1208,6 +1225,7 @@ def check_router_navigation(browser, base: str) -> None:
     page.get_by_role("button", name="알림").click()
     page.wait_for_url(f"{base.rstrip('/')}/notifications")
     page.goto(f"{base.rstrip('/')}/profile", wait_until="networkidle")
+    assert page.locator("[data-slot='card']").count() == 1, "profile details must render in one unified card"
     page.get_by_role("button", name="프로필 수정", exact=True).click()
     dispatch_ime_enter = """(el, isComposing) => {
         const ev = new KeyboardEvent('keydown', {
@@ -1242,11 +1260,14 @@ def check_router_navigation(browser, base: str) -> None:
     assert city_input.get_attribute("aria-expanded") == "false"
     assert city_input.input_value() == "서울"
     page.get_by_role("button", name="내 프로필로", exact=True).click()
-    page.get_by_role("button", name="랜딩 화면 보기", exact=True).click()
-    page.wait_for_url(f"{base.rstrip('/')}/landing")
-    page.goto(f"{base.rstrip('/')}/inbox", wait_until="networkidle")
+    page.get_by_role("button", name="로그아웃", exact=True).wait_for()
+    assert page.get_by_role("button", name="랜딩 화면 보기", exact=True).count() == 0
+    assert page.get_by_role("button", name="표현 노트", exact=True).count() == 0
+    assert page.get_by_role("button", name="알림").count() == 1
+    assert page.get_by_role("navigation", name="운영 메뉴").get_by_role("button", name="로그아웃", exact=True).count() == 0
+    assert page.get_by_role("button", name="로그아웃", exact=True).count() == 1
     page.evaluate("() => { window.__spaMarker = 'alive'; }")
-    page.get_by_role("button", name="관리", exact=True).click()
+    page.get_by_role("navigation", name="운영 메뉴").get_by_role("button", name=re.compile(r"^운영 현황")).click()
     page.wait_for_url(f"{base.rstrip('/')}/admin")
     page.get_by_role("heading", name="운영 대시보드").wait_for()
     assert page.evaluate("() => window.__spaMarker") == "alive", "expected SPA navigation to /admin"
@@ -1262,6 +1283,8 @@ def check_router_navigation(browser, base: str) -> None:
     page.get_by_role("link", name="페르소나 설정", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/admin/persona")
     assert page.evaluate("() => window.__spaMarker") == "alive", "expected SPA navigation across /admin/*"
+    page.goto(f"{base.rstrip('/')}/landing", wait_until="networkidle")
+    page.get_by_role("heading", name="AI와 천천히 펜팔하며 일본어 · 영어 익히기", exact=True).wait_for()
 
     # Deep-link query param on /admin/persona?id=haruka
     page.goto(f"{base.rstrip('/')}/admin/persona?id=haruka", wait_until="networkidle")

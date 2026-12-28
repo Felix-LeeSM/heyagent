@@ -1,12 +1,12 @@
 <script lang="ts">
-import { Bell, Bookmark, Trash2 } from '@lucide/svelte';
+import { Bookmark, Trash2 } from '@lucide/svelte';
 import { onMount } from 'svelte';
-import { ActionBar } from '#lib/components/ui/action-bar/index.ts';
 import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
 import { langAttr, langCodeBadge, type NoteEntry, noteKindBadge } from '#lib/domain/mail.ts';
 import NoteDetailSheet from '#lib/screens/NoteDetailSheet.svelte';
+import TabHeader from '#lib/screens/TabHeader.svelte';
 import { createNotesState } from '#lib/state/notes.svelte.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
 
@@ -49,28 +49,15 @@ function closeSheet(): void {
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col bg-canvas">
-	<ActionBar class="min-h-13 bg-card py-1.5">
-		<h2 bind:this={heading} tabindex="-1" class="truncate text-lg font-bold tracking-tight text-ink-1">표현 노트</h2>
-		<div class="flex shrink-0 items-center gap-1">
-			<span class="text-micro font-semibold text-ink-3 tnum">{notes.saved.length}개</span>
-			{#if onOpenAlerts}
-				<Button
-					variant="ghost"
-					size="icon"
-					class="relative -mr-2"
-					aria-label={unreadNotices > 0 ? `알림 (읽지 않음 ${unreadNotices}건)` : '알림'}
-					onclick={onOpenAlerts}
-				>
-					<Bell size={19} strokeWidth={2} aria-hidden="true" />
-					{#if unreadNotices > 0}
-						<span class="absolute top-2.5 right-2.5 size-2 rounded-full bg-accent ring-2 ring-card" aria-hidden="true"></span>
-					{/if}
-				</Button>
-			{/if}
-		</div>
-	</ActionBar>
+	<TabHeader title="표현 노트" bind:heading focusable {unreadNotices} {onOpenAlerts} />
 
-	<div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-2.5 overflow-y-auto px-3 pt-3 pb-4">
+	{#if notes.saved.length > 0}
+		<div class="flex shrink-0 items-center justify-between border-b border-hairline bg-card px-4 py-2">
+			<span class="text-micro font-semibold text-ink-3 tnum">저장한 표현 {notes.saved.length}개</span>
+		</div>
+	{/if}
+
+	<div class="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto px-3 pt-3 pb-4">
 		{#if notes.error && !sheetOpen}
 			<p role="alert" class="rounded-tile bg-error-bg px-3 py-2 text-caption font-semibold text-error-ink">
 				{notes.error}
@@ -78,11 +65,13 @@ function closeSheet(): void {
 		{/if}
 
 		{#if notes.saved.length === 0}
-			<Card variant="bordered" class="flex flex-col items-center px-4 py-12 text-center">
-				<Bookmark size={24} strokeWidth={1.8} class="text-ink-3" aria-hidden="true" />
-				<p class="mt-2 text-sm font-bold text-ink-1">아직 저장한 표현이 없어요</p>
-				<p class="mt-1 text-caption text-ink-3">편지 속 문장 앞의 점을 눌러 기억할 표현을 저장해 보세요.</p>
-			</Card>
+			<div class="my-auto py-4">
+				<Card variant="bordered" class="flex flex-col items-center px-4 py-12 text-center">
+					<Bookmark size={24} strokeWidth={1.8} class="text-ink-3" aria-hidden="true" />
+					<p class="mt-2 text-sm font-bold text-ink-1">아직 저장한 표현이 없어요</p>
+					<p class="mt-1 text-caption text-ink-3">편지 속 문장 앞의 점을 눌러 기억할 표현을 저장해 보세요.</p>
+				</Card>
+			</div>
 		{:else}
 			{#each notes.saved as note (note.id)}
 				{@const meta = noteKindBadge(note.kind)}
