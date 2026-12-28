@@ -63,6 +63,7 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 	let recovery = $state(false);
 	let ready = $state(false);
 	let loaded = $state(false);
+	let loading = $state(false);
 	let pending = $state(false);
 	let error = $state('');
 	let unreadNotices = $state(0);
@@ -125,6 +126,10 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 	}
 
 	async function load(): Promise<void> {
+		if (loading) {
+			return;
+		}
+		loading = true;
 		error = '';
 		try {
 			const [list, mail] = await Promise.all([
@@ -140,6 +145,8 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 			void loadMyInterests();
 		} catch {
 			error = '우편함을 불러오지 못했어요. 잠시 후 다시 열어 주세요.';
+		} finally {
+			loading = false;
 		}
 	}
 
@@ -268,6 +275,9 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 		},
 		get loaded() {
 			return loaded;
+		},
+		get loading() {
+			return loading;
 		},
 		get pending() {
 			return pending;

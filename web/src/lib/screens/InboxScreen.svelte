@@ -73,7 +73,7 @@ let {
 			<p role="alert" class="rounded-tile bg-error-bg p-3 text-sm text-error-ink">{error}</p>
 		{/if}
 
-		{#if !inboxCards.length && !draftCards.length}
+		{#if !inboxCards.length && !draftCards.length && !error}
 			<Card variant="bordered" class="gap-0 rounded-panel px-5 py-12 text-center shadow-xs">
 				<span class="mx-auto mb-4 grid size-14 place-items-center rounded-full bg-accent-soft text-accent" aria-hidden="true">
 					<Mail size={26} strokeWidth={1.9} />
