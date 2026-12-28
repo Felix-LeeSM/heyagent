@@ -37,10 +37,12 @@ var Japanese = []string{
 	"haruka", "ren", "kenji", "aoi", "natsu", "rin", "mina", "sota",
 	"yuto", "koharu", "ryo", "akane",
 	"hikari", "daiki", "mayu", "takahiro",
+	"yumi", "koichi", "chisato", "shigeru",
 }
 
 var English = []string{
 	"sam", "claire", "noah", "maya", "liam", "chloe", "ethan", "hannah",
 	"milo", "tessa", "diego", "priyanka",
 	"owen", "nadia", "mateo", "fiona",
+	"david", "mei", "gavin", "rachel",
 }
