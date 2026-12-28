@@ -99,7 +99,7 @@ base:
   money_contradiction:
     usual_behavior:
       lang: ko
-      text: 가게 외식비와 개인 옷값은 거의 쓰지 않고 조용히 산다.
+      text: 밖에서 사 먹는 식비와 개인 옷값은 거의 쓰지 않고 조용히 산다.
     exception_and_trigger:
       lang: ko
       text: 마음에 드는 도자기·목공 소품과 좋은 원두에는 망설임 없이 지갑을 연다.

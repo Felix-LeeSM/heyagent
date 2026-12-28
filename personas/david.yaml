@@ -70,7 +70,7 @@ profile:
   avatar_photo_id: david-avatar
   visual_brief:
     lang: en
-    text: Candid unretouched smartphone photo of an ordinary 33-year-old Australian man leaning casually against the dusty white tray back of a pickup ute, sunglasses pushed up on his forehead, wearing a faded khaki-tan cotton work shirt, harsh bright coastal backlight softened under pale cloud, easy grin, natural squinted lines
+    text: Candid unretouched smartphone photo of an ordinary 33-year-old Australian man leaning casually against the dusty white tray back of a ute, sunglasses pushed up on his forehead, wearing a faded khaki-tan cotton work shirt, harsh bright coastal backlight softened under pale cloud, easy grin, natural squinted lines
 initial_world_state:
   current_status:
     lang: ko
@@ -191,7 +191,7 @@ trusted:
   min_tone_stage: 3
   detail:
     lang: ko
-    text: 트럭 할부랑 자재비 선지출 때문에 장마나 폭염으로 작업이 밀리는 달엔 겉으로 웃으면서도 밤에 통장 숫자를 몇 번씩 다시 본다.
+    text: 트럭 할부랑 자재비 선지출 때문에 겨울비나 폭염으로 작업이 밀리는 달엔 겉으로 웃으면서도 밤에 통장 숫자를 몇 번씩 다시 본다.
 author_notes:
 - lang: ko
   text: david 설정 메모 — 33세 퍼스 태양광 설치 기술자
