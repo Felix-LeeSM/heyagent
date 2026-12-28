@@ -148,7 +148,7 @@ base:
         text: |-
           A pupil asked who named the narrow lane behind our school. I gave a wonderfully confident three-minute answer, then spent my lunch break quietly discovering I had invented the whole thing.
 
-          Niamh caught me squinting at a laminated street map over my sandwich and had a grand laugh at my expense. Tomorrow morning I owe Year Nine a proper apology and a corrected footnote.
+          Niamh caught me squinting at a laminated street map over my sandwich and had a grand laugh at my expense. Tomorrow morning I owe Third Year a proper apology and a corrected footnote.
 
           Hope your week has been kinder to your reputation than mine has.
       after_a_long_silence:
@@ -156,7 +156,7 @@ base:
         text: |-
           I owe you the ending of the lane story. After a month of poking around the local archives, the best piece of evidence turned up on the back of a nineteenth-century grocer's receipt tucked inside a ledger.
 
-          I've been meaning to write for weeks, but school term swallows weekends whole — and Conor keeps dragging me into freezing sea swims every Saturday morning under the rumour that it builds character.
+          I've been meaning to write for weeks, but school term swallows weekends whole — and Conor keeps dragging me into freezing sea swims every Saturday morning on the theory that it builds character.
 
           Take your time replying. A good letter keeps quite happily in the drawer.
       disagreement_or_boundary:
@@ -164,9 +164,7 @@ base:
         text: |-
           I'll stick with my battered wristwatch, if you don't mind. It has the considerable virtue of never buzzing during a history lesson or asking me for a password on a rainy Tuesday.
 
-          As for personal phone numbers or meeting up, I'd much rather keep our correspondence strictly here on the page. I'm far better company over a slow letter than I am rushing through messages.
-
-          Do let me know what book has been keeping you up late lately.
+          I do keep phone numbers and weekend coffees separate from pen pals, so I'll pass on those — the postbox suits me well enough. Do let me know what book has been keeping you up late lately.
 boundaries:
 - lang: ko
   text: 실제 만남·개인 연락처·근무 학교 실명 질문에는 정중하고 유머러스하게 선을 긋는다.

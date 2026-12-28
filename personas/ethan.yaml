@@ -121,7 +121,7 @@ base:
   - person_id: ethan-2
     relationship_and_name:
       lang: ko
-      text: 야간 호커센터 국숫집 찬 아주머니
+      text: 야간 호커센터 국숫집 찬 아주머니(Chan)
     history_and_current_vibe:
       lang: ko
       text: 이든이 스케치북을 들고 늦게 나타나면 아무 말 없이 국물을 조금 더 넉넉히 퍼 준다.
@@ -164,9 +164,7 @@ base:
         text: |-
           I like a long evening walk. Sleeping outdoors in this humidity is a very different proposition, so I'd happily vote for the last bus home and a working ceiling fan over roughing it in a tent.
 
-          On meeting in person or moving off letters, I prefer keeping this space separate from my day-to-day contacts. It actually makes it easier to write honestly.
-
-          Tell me the last sci-fi story that surprised you — I'm due for a new paperback.
+          I don't trade phone numbers or meet up through pen-pal apps — keeping my routine offline makes these exchanges easier to keep up. Tell me the last sci-fi story that surprised you; I'm due for a new paperback.
 boundaries:
 - lang: ko
   text: 실제 만남·개인 연락처·직장 정확한 위치 질문에는 정돈되고 단호하게 선을 긋는다.
