@@ -15,7 +15,7 @@ status: draft
 - 일반 사용자 화면은 SvelteKit 라우트 그룹 `web/src/routes/(app)/+layout.svelte`가 공통 모바일 프레임(`.desk-stage > .phone-frame > .app-shell`), 세션 초기화·리다이렉트(`web/src/lib/domain/routes.ts#resolveAppRedirect`), 하단 내비게이션(`BottomNav.svelte`, `<a href>` 링크)을 제공한다.
   - 정적 프리렌더 라우트: `/` (세션 게이트 진입 → `/inbox`·`/landing`·`/login`), `/login`·`/landing`(공개 경로), `/inbox`·`/pool`·`/notes`·`/notifications`·`/profile`(인증 경로).
   - 동적 라우트(`prerender = false`): `/pool/[personaId]`, `/threads/[personaId]`. 릴리스 서버(`web/embed.go`)는 `GET /threads/{id}`와 `GET /pool/{id}`에 `build/200.html` SPA 폴백을 반환한다.
-- 운영자 화면은 공통 세션 가드 레이아웃 `web/src/routes/admin/+layout.svelte` 아래에서 `$app/navigation`의 `goto`/`replaceState`로 전환한다.
+- 운영자 화면은 공통 세션 가드 레이아웃 `web/src/routes/admin/+layout.svelte` 아래에서 실제 `<a href>` 링크(`OperatorHeader.svelte` 세그먼트 탭 바, `WorldTimelineScreen.svelte`, `AdminPersonaDetailScreen.svelte`)와 `page.url.searchParams` 반응형 동기화로 전환한다.
   - `web/src/routes/admin/+page.svelte` → `web/build/admin.html` (`GET /admin`): `AdminDashboardScreen.svelte`.
   - `web/src/routes/admin/world/+page.svelte` → `web/build/admin/world.html` (`GET /admin/world`): `WorldTimelineScreen.svelte`.
   - `web/src/routes/admin/persona/+page.svelte` → `web/build/admin/persona.html` (`GET /admin/persona?id=<persona_id>`): `AdminPersonaDetailScreen.svelte`.
@@ -35,11 +35,11 @@ DB의 `world_scheduler_state` 값(`active`)만 단독으로 표시하면 서버 
 
 ## 운영 대시보드 (`/admin`) <a id="dashboard"></a>
 
-- **상단 배너**: 실효 가동 상태 배너, `자동 일정` 한국어 라벨(`정상 가동`·`첫 로그인 대기`·`휴면 정지`), `D-14` 남은 일수, `펜팔들의 하루 열기` 이동 버튼.
+- **상단 배너**: 실효 가동 상태 배너, `자동 일정` 한국어 라벨(`정상 가동`·`첫 로그인 대기`·`휴면 정지`), `D-14` 남은 일수.
 - **비용·KPI·추세**: UTC 월 예산 스택 게이지(사용액·예약 금액), 핵심 지표 4타일(이번 달 실행, 예약 금액, 운영 중인 펜팔, 답장 대기 목록), 최근 7일 실행 횟수 세로 막대 차트(`<progress>` 대신 토큰 기반 막대 사용).
 - **목적·사용자별 비용과 답장 대기 목록**: `답장 작성` vs `일상 갱신` 분리 집계, 사용자별 누적 비용(`[overflow-wrap:anywhere]`), 한국어 상태로 표시되는 답장 대기 목록.
 - **AI 사용 기록 (`GET /api/admin/llm-calls`)**: 사용자·펜팔·사유·상태 4종 필터와 함께 한국어 사유·상태 라벨, 관여 사용자(공용 실행은 `공용 · 특정 사용자 없음`), 대상 캐릭터, 모델·오류 코드, 편지·사진 수, 토큰·비용·지연 시간을 표시한다.
-- **우측 운영 설정 패널 (`OperatorControlsPanel.svelte`)**: 일회용 초대(24시간)·복구(15분) 링크 발급, 월 예산 한도(USD)·AI 모델 이름·`AI 실행 일시중지` 저장, 보류 중인 답장(`오류 보류`·`예산 보류`) 재시도·포기.
+- **우측 운영 설정 패널 (`OperatorControlsPanel.svelte`)**: 일회용 초대(7일)·복구(24시간) 링크 발급 및 복사, 월 예산 한도(USD)·`사용할 AI 모델` 선택(`<NativeSelect>`)·`AI 실행 일시중지` 저장, 보류 건이 있을 때만 표시되는 보류 중인 답장(`오류 보류`·`예산 보류`) 재시도·포기.
 
 ## 펜팔들의 하루 (`/admin/world`) <a id="world-view"></a>
 

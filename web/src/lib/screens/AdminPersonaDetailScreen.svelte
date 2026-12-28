@@ -27,8 +27,12 @@ let { initialPersonaId = '', onLogout }: Props = $props();
 const ctrl = createPersonaDetailState();
 
 $effect(() => {
-	if (ctrl.people.length > 0 && initialPersonaId && initialPersonaId !== ctrl.selectedId) {
-		void ctrl.select(initialPersonaId);
+	if (ctrl.people.length === 0) {
+		return;
+	}
+	const target = initialPersonaId || ctrl.people[0].id;
+	if (target && target !== ctrl.selectedId) {
+		void ctrl.select(target);
 	}
 });
 

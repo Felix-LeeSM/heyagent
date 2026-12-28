@@ -40,3 +40,34 @@ func TestFinishDeniedOnExpiredOrRacedInvite(t *testing.T) {
 		t.Fatalf("second Finish(raced invite) error = %v, want ErrDenied", err)
 	}
 }
+
+func TestCreateInviteAndRecoveryTTLs(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	s := Store{Pool: p}
+	var userID int64
+	if err := p.QueryRow(ctx, `INSERT INTO users(is_admin) VALUES(false) RETURNING id`).Scan(&userID); err != nil {
+		t.Fatal(err)
+	}
+	inviteTok := "invite-ttl-0123456789abcdef0123456789abcdef"
+	recoveryTok := "recovery-ttl-0123456789abcdef0123456789abcd"
+	if err := s.CreateInvite(ctx, inviteTok); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CreateRecoveryCode(ctx, recoveryTok, userID); err != nil {
+		t.Fatal(err)
+	}
+	var inviteHours, recoveryHours float64
+	if err := p.QueryRow(ctx, `SELECT extract(epoch FROM (expires_at - now())) / 3600 FROM invite_codes WHERE code_hash = $1`, auth.Digest(inviteTok)).Scan(&inviteHours); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.QueryRow(ctx, `SELECT extract(epoch FROM (expires_at - now())) / 3600 FROM recovery_codes WHERE code_hash = $1`, auth.Digest(recoveryTok)).Scan(&recoveryHours); err != nil {
+		t.Fatal(err)
+	}
+	if inviteHours < 167 || inviteHours > 169 {
+		t.Fatalf("invite TTL = %.2fh, want ~168h (7 days)", inviteHours)
+	}
+	if recoveryHours < 23.5 || recoveryHours > 24.5 {
+		t.Fatalf("recovery TTL = %.2fh, want ~24h", recoveryHours)
+	}
+}

@@ -299,7 +299,10 @@ func TestGuardAdminPages(t *testing.T) {
 		want int
 	}{
 		{"anon /admin", "", "/admin", http.StatusNotFound},
+		{"anon /admin/", "", "/admin/", http.StatusNotFound},
 		{"anon /admin/world", "", "/admin/world", http.StatusNotFound},
+		{"anon /admin//world", "", "/admin//world", http.StatusNotFound},
+		{"anon /admin%2fworld", "", "/admin%2fworld", http.StatusNotFound},
 		{"anon /admin/persona", "", "/admin/persona", http.StatusNotFound},
 		{"non-admin /admin", userTok, "/admin", http.StatusNotFound},
 		{"non-admin /admin/world", userTok, "/admin/world", http.StatusNotFound},

@@ -268,7 +268,7 @@ onMount(() => {
 					</Card>
 				</div>
 
-				<aside class="grid min-w-0 gap-5 lg:sticky lg:top-20 lg:col-span-4">
+				<aside class="grid min-w-0 gap-5 lg:sticky lg:top-24 lg:col-span-4">
 					{#key data}
 						<OperatorControlsPanel
 							{data}

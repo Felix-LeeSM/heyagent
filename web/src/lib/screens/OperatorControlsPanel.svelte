@@ -54,8 +54,12 @@ const heldJobs = $derived(
 );
 
 async function copyLink(): Promise<void> {
+	if (!navigator.clipboard) {
+		copied = false;
+		return;
+	}
 	try {
-		await navigator.clipboard?.writeText(link);
+		await navigator.clipboard.writeText(link);
 		copied = true;
 	} catch {
 		copied = false;
