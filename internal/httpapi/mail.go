@@ -18,7 +18,7 @@ import (
 
 type Mail struct {
 	API
-	Roster  [16]persona.Sheet
+	Roster  []persona.Sheet
 	Storage objectstore.Store
 	Clock   func() time.Time
 }
@@ -30,7 +30,7 @@ func (m Mail) Register(mux *http.ServeMux) {
 		"PUT /api/threads/{id}/read/{letter}": m.read, "GET /api/inbox": m.inbox, "GET /api/threads/{id}": m.thread, "POST /api/threads/{id}": m.send,
 	} {
 		mux.HandleFunc(path, m.Guard(false, func(w http.ResponseWriter, r *http.Request, a auth.Account) {
-			var ids public.Population
+			ids := make(public.Population, len(m.Roster))
 			for i, s := range m.Roster {
 				ids[i] = s.PersonaID
 			}

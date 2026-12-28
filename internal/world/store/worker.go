@@ -20,7 +20,7 @@ type Worker struct {
 	Pool   *pgxpool.Pool
 	Client genai.Client
 	Model  string
-	Roster [16]persona.Sheet
+	Roster []persona.Sheet
 	Clock  func() time.Time
 }
 
@@ -76,9 +76,9 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 	r.date = now.In(loc).Format(time.DateOnly)
 	err = pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error {
 		var status, goal, anchors string
-		var retry, lease *time.Time
-		if err := tx.QueryRow(ctx, `SELECT status,attempt_count,next_tick_at,next_attempt_at,lease_until,lease_generation,pending_catchup,version,current_status,coalesce(active_goal_note,''),daily_anchors::text
- FROM persona_world_state WHERE persona_id=$1 FOR UPDATE`, r.id).Scan(&r.Status, &r.Attempts, &r.Next, &retry, &lease, &r.Generation, &r.Catchup, &r.version, &status, &goal, &anchors); err != nil {
+		var retry, lease, lastInteraction *time.Time
+		if err := tx.QueryRow(ctx, `SELECT status,attempt_count,next_tick_at,next_attempt_at,lease_until,lease_generation,pending_catchup,version,current_status,coalesce(active_goal_note,''),daily_anchors::text,last_interaction_at
+ FROM persona_world_state WHERE persona_id=$1 FOR UPDATE`, r.id).Scan(&r.Status, &r.Attempts, &r.Next, &retry, &lease, &r.Generation, &r.Catchup, &r.version, &status, &goal, &anchors, &lastInteraction); err != nil {
 			return err
 		}
 		if retry != nil {
@@ -86,6 +86,9 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		}
 		if lease != nil {
 			r.Lease = *lease
+		}
+		if lastInteraction != nil {
+			r.LastInteraction = *lastInteraction
 		}
 		var scheduler world.Scheduler
 		var last *time.Time
@@ -95,14 +98,28 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		if last != nil {
 			scheduler.Last = *last
 		}
-		scheduler.People[i] = r.Tick
-		if mode == "manual" && scheduler.People[i].Next.After(now) {
-			scheduler.People[i].Next = now
+		scheduler.People = make([]world.Tick, len(w.Roster))
+		claimTick := r.Tick
+		manualDormant := false
+		if mode == "manual" {
+			if claimTick.Next.After(now) {
+				claimTick.Next = now
+			}
+			if world.DecayTier(now, claimTick.LastInteraction) == "dormant" {
+				manualDormant = true
+				claimTick.LastInteraction = now
+			}
 		}
+		scheduler.People[i] = claimTick
 		t, ok := scheduler.Claim(now, i)
 		if !ok || mode == "catchup" && (!t.Catchup || t.Status == "retrying") {
 			return ErrUnavailable
 		}
+		// Never let a failed manual tick on a dormant persona arm background paid retries.
+		if manualDormant {
+			t.Catchup = false
+		}
+		t.LastInteraction = r.LastInteraction
 		r.Tick = t
 		r.reason = "world_tick_regular"
 		if t.Catchup {
@@ -134,7 +151,11 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		if err != nil {
 			return err
 		}
-		base := fmt.Sprintf("모든 문장은 한국어로 작성. 모든 필드 비우지 말고 글자 수 엄수 JSON 반환: current_status(짧은 구 15자 이내), active_goal_note(한 문장 45자 이내), episode_summary(2문장 110자 이내), daily_anchors{meal_note, commute_note, small_detail}(각 20자 이내), photo_tag(%v 중 하나 또는 null). 추천인 추측 금지. 거주지·직업·성격은 유지하되 이전 상태·daily_anchors·최근 에피소드 문구를 복사하지 말고 현지 날짜·계절·요일·오늘 흐름에 맞춰 식사·동선·작은 관찰과 사건을 새롭게 바꿀 것. 현지 날짜 %s %s. 공백 요약 %t. 오늘 흐름: %s. 이전 상태 %s %s %s.\n%s", r.tags, r.date, koreanWeekday(now.In(loc).Weekday()), t.Catchup, densityHint(r.density), status, goal, anchors, s.WorldPrompt())
+		decayHint := ""
+		if tier := world.DecayTier(now, r.LastInteraction); tier != "active" {
+			decayHint = " 장기 근황 모드: 사소한 식사·출근길 반복은 줄이고 계절 변화·목표 진전·굵직한 사건 위주로 요약할 것."
+		}
+		base := fmt.Sprintf("모든 문장은 한국어로 작성. 모든 필드 비우지 말고 글자 수 엄수 JSON 반환: current_status(짧은 구 15자 이내), active_goal_note(한 문장 45자 이내), episode_summary(2문장 110자 이내), daily_anchors{meal_note, commute_note, small_detail}(각 20자 이내), photo_tag(%v 중 하나 또는 null). 추천인 추측 금지. 거주지·직업·성격은 유지하되 이전 상태·daily_anchors·최근 에피소드 문구를 복사하지 말고 현지 날짜·계절·요일·오늘 흐름에 맞춰 식사·동선·작은 관찰과 사건을 새롭게 바꿀 것.%s 현지 날짜 %s %s. 공백 요약 %t. 오늘 흐름: %s. 이전 상태 %s %s %s.\n%s", r.tags, decayHint, r.date, koreanWeekday(now.In(loc).Weekday()), t.Catchup, densityHint(r.density), status, goal, anchors, s.WorldPrompt())
 		r.prompt = base
 		remaining := 4000 - len(r.prompt)
 		var kept []string
@@ -162,7 +183,7 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 }
 
 func (w Worker) Tick(ctx context.Context, i int, mode string) error {
-	if i < 0 || i >= 16 {
+	if i < 0 || i >= len(w.Roster) {
 		return ErrUnavailable
 	}
 	now := w.Clock()
@@ -187,7 +208,7 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 			if err := claim(tx); err != nil {
 				return err
 			}
-			return r.finish(ctx, tx, i, now, world.Scene{}, world.ErrCodeContextOverflow)
+			return r.finish(ctx, tx, i, len(w.Roster), now, world.Scene{}, world.ErrCodeContextOverflow)
 		})
 	}
 	bounded, cancel := context.WithTimeout(ctx, 150*time.Second)
@@ -218,7 +239,7 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 			code = world.ErrCodeWorldConflict
 			r.version = version
 		}
-		return r.finish(ctx, tx, i, w.Clock(), out, code)
+		return r.finish(ctx, tx, i, len(w.Roster), w.Clock(), out, code)
 	})
 	if saveErr != nil {
 		return saveErr
@@ -229,8 +250,13 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 	return nil
 }
 
-func (r run) finish(ctx context.Context, tx pgx.Tx, i int, at time.Time, out world.Scene, code world.ErrorCode) error {
-	t := r.Finish(at, i, code == "")
+func (r run) finish(ctx context.Context, tx pgx.Tx, i, total int, at time.Time, out world.Scene, code world.ErrorCode) error {
+	t := r.FinishFor(at, i, total, code == "")
+	if code != "" && world.DecayTier(at, r.LastInteraction) == "dormant" && !t.Catchup {
+		t.Status = "error"
+		t.Attempts = 0
+		t.Retry = time.Time{}
+	}
 	var retry *time.Time
 	if !t.Retry.IsZero() {
 		retry = &t.Retry
@@ -248,11 +274,18 @@ WHERE persona_id=$1 AND lease_generation=$2 AND lease_until>$9 AND status!='paus
 		return err
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,photo_tag) VALUES($1,$2,$3,$4,$5,nullif($6,''))`, r.id, r.version+1, r.date, r.density, out.Episode, out.Tag)
+	if err != nil {
+		return err
+	}
+	// Keep the latest 12 episodes plus all older major milestones; prune stale routine entries.
+	_, err = tx.Exec(ctx, `DELETE FROM persona_episodes
+WHERE persona_id=$1 AND density_kind='routine_variation'
+AND seq NOT IN (SELECT seq FROM persona_episodes WHERE persona_id=$1 ORDER BY seq DESC LIMIT 12)`, r.id)
 	return err
 }
 
 func (w Worker) Run(ctx context.Context) {
-	var ids Population
+	ids := make(Population, len(w.Roster))
 	for i, s := range w.Roster {
 		ids[i] = s.PersonaID
 	}

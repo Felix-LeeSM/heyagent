@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Felix-LeeSM/heyagent/internal/genai/gemini"
+	"github.com/Felix-LeeSM/heyagent/internal/persona"
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
 
 	"github.com/Felix-LeeSM/heyagent/internal/budget"
@@ -47,7 +48,7 @@ INSERT INTO letter_photos(letter_id,source,object_key,width,height) SELECT i,'us
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := Worker{}
+	w := Worker{World: public.Worker{Roster: make([]persona.Sheet, 1)}}
 	w.World.Clock = func() time.Time { return now }
 	w.World.Roster[0].PersonaID = "a"
 	w.World.Model = "a"
@@ -175,7 +176,7 @@ INSERT INTO relationship_facts(user_id,persona_id,thread_id,fact_key,value,sourc
 	if err = l.Configure(ctx, 100000, []string{"gemini-test"}, false); err != nil {
 		t.Fatal(err)
 	}
-	w := Worker{World: public.Worker{Pool: p, Clock: func() time.Time { return at }, Model: "gemini-test", Client: gemini.New(l, "synthetic")}, Catalog: public.Catalog{"book": "Book"}}
+	w := Worker{World: public.Worker{Pool: p, Clock: func() time.Time { return at }, Model: "gemini-test", Client: gemini.New(l, "synthetic"), Roster: make([]persona.Sheet, 1)}, Catalog: public.Catalog{"book": "Book"}}
 	w.World.Roster[0].PersonaID = "a"
 	w.World.Roster[0].Profile.PrimaryLanguage = "en"
 	for n := 1; n <= 5; n++ {
@@ -206,4 +207,35 @@ INSERT INTO relationship_facts(user_id,persona_id,thread_id,fact_key,value,sourc
 	assert("SELECT status='retrying' AND attempt_count=1 AND lease_until IS NULL AND next_attempt_at>now() FROM persona_world_state")
 	assert("SELECT count(*)=7 AND count(*) FILTER(WHERE status='failed')=6 AND count(*) FILTER(WHERE status='settled' AND settled_micros IS NOT NULL)=1 AND count(*) FILTER(WHERE error_code='E_GENERATION')=5 AND count(*) FILTER(WHERE error_code='E_TIMEOUT')=1 FROM ai_budget_ledger")
 	assert("SELECT count(*)=1 AND max(read_at)<(SELECT actual_written_at FROM reply_jobs WHERE id=1) FROM letters WHERE id=1")
+}
+
+func TestSaveUserLetterUpdatesWorldInteraction(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	now := time.Date(2027, 2, 1, 0, 0, 0, 0, time.UTC)
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, `INSERT INTO persona_world_state(persona_id,local_date,next_tick_at,last_interaction_at) VALUES
+('a','2027-02-01',$1,NULL),
+('b','2027-02-01',$1,$2),
+('c','2027-02-01',$1,$3),
+('d','2027-02-01',$1,$4)`, now.Add(48*time.Hour), now.Add(-20*24*time.Hour), now.Add(-95*24*time.Hour), now.Add(-2*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	s := Store{Pool: p}
+	for _, id := range []string{"a", "b", "c", "d"} {
+		sheet := persona.Sheet{PersonaID: id, Profile: persona.Profile{TimeZone: "Asia/Tokyo", ReplyTempo: "hours_to_day", ScheduleProfile: "weekday_office"}}
+		if err := s.SaveUserLetter(ctx, sheet, 1, "hello "+id, nil, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var ok bool
+	if err := p.QueryRow(ctx, `SELECT
+(SELECT last_interaction_at=$1 AND next_tick_at=$1 AND NOT pending_catchup FROM persona_world_state WHERE persona_id='a') AND
+(SELECT last_interaction_at=$1 AND next_tick_at=$2 AND pending_catchup FROM persona_world_state WHERE persona_id='b') AND
+(SELECT last_interaction_at=$1 AND next_tick_at=$1 AND pending_catchup FROM persona_world_state WHERE persona_id='c') AND
+(SELECT last_interaction_at=$1 AND next_tick_at=$2 AND NOT pending_catchup FROM persona_world_state WHERE persona_id='d')`, now, now.Add(48*time.Hour)).Scan(&ok); err != nil || !ok {
+		t.Fatal("SaveUserLetter world interaction update failed", err)
+	}
 }

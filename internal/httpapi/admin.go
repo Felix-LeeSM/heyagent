@@ -12,7 +12,7 @@ import (
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
 )
 
-func (a API) RegisterAudit(mux *http.ServeMux, roster [16]persona.Sheet, workerEnabled bool) {
+func (a API) RegisterAudit(mux *http.ServeMux, roster []persona.Sheet, workerEnabled bool) {
 	mux.HandleFunc("GET /api/admin/llm-calls", a.Guard(true, a.calls))
 	mux.HandleFunc("GET /api/admin/world-status", a.Guard(true, func(w http.ResponseWriter, r *http.Request, u auth.Account) {
 		a.status(w, r, u, roster, workerEnabled)
@@ -127,7 +127,7 @@ type adminPersonaView struct {
 	Zone     string `json:"zone,omitempty"`
 }
 
-func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, roster [16]persona.Sheet, workerEnabled bool) {
+func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, roster []persona.Sheet, workerEnabled bool) {
 	ctx := r.Context()
 	settings, err := a.Budget.GetSettings(ctx)
 	if err != nil {
@@ -206,7 +206,7 @@ func textsOf(items []persona.NaturalText) []string {
 	return out
 }
 
-func (a API) personaDetail(w http.ResponseWriter, r *http.Request, roster [16]persona.Sheet) {
+func (a API) personaDetail(w http.ResponseWriter, r *http.Request, roster []persona.Sheet) {
 	id := r.PathValue("id")
 	var found *persona.Sheet
 	for i := range roster {

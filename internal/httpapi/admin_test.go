@@ -32,7 +32,7 @@ INSERT INTO ai_budget_ledger(purpose,trigger_reason,trigger_meta,persona_id,ref_
 VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','flex',12)`); err != nil {
 		t.Fatal(err)
 	}
-	var roster [16]persona.Sheet
+	roster := make([]persona.Sheet, 1)
 	roster[0] = persona.Sheet{
 		PersonaID: "a",
 		Profile: persona.Profile{
@@ -125,7 +125,7 @@ VALUES('reply','user_letter_reply',2,10,'a',20,1,'test','flex',12),
 	}
 	a := API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}, Budget: billing.Ledger{Pool: p}}
 	mux := http.NewServeMux()
-	a.RegisterAudit(mux, [16]persona.Sheet{}, false)
+	a.RegisterAudit(mux, nil, false)
 	req := httptest.NewRequestWithContext(ctx, "GET", "/api/admin/llm-calls", nil)
 	req.Header.Set("Cookie", sessionCookie+"="+token)
 	res := httptest.NewRecorder()
@@ -230,8 +230,7 @@ author_notes: [{lang: ko, text: AUTHOR_ONLY}]
 	if err != nil {
 		t.Fatal(err)
 	}
-	var roster [16]persona.Sheet
-	roster[0] = sheet
+	roster := []persona.Sheet{sheet}
 	a := API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}, Budget: billing.Ledger{Pool: p}}
 	mux := http.NewServeMux()
 	a.RegisterAudit(mux, roster, true)

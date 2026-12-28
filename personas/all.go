@@ -6,17 +6,16 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/persona"
 )
 
-func All() ([16]persona.Sheet, error) {
-	var roster [16]persona.Sheet
-	ids := append([]string{}, Japanese...)
-	ids = append(ids, "sam", "claire", "noah", "maya", "liam", "chloe", "ethan", "hannah")
+func All() ([]persona.Sheet, error) {
+	ids := make([]string, 0, len(Japanese)+len(English))
+	ids = append(ids, Japanese...)
+	ids = append(ids, English...)
 	sheets, err := Load(ids)
 	if err != nil {
-		return roster, err
+		return nil, err
 	}
-	if len(sheets) != len(roster) {
-		return roster, errors.New("invalid roster")
+	if len(sheets) != len(ids) {
+		return nil, errors.New("invalid roster")
 	}
-	copy(roster[:], sheets)
-	return roster, nil
+	return sheets, nil
 }

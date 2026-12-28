@@ -34,3 +34,5 @@ func Load(ids []string) ([]persona.Sheet, error) {
 }
 
 var Japanese = []string{"haruka", "ren", "kenji", "aoi", "natsu", "rin", "mina", "sota"}
+
+var English = []string{"sam", "claire", "noah", "maya", "liam", "chloe", "ethan", "hannah"}

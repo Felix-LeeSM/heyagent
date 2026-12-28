@@ -7,12 +7,12 @@ import (
 	"testing"
 )
 
-func syntheticCatalog(t *testing.T) ([]CatalogSpec, map[string]Static) {
+func syntheticCatalogN(t *testing.T, count int) ([]CatalogSpec, map[string]Static) {
 	t.Helper()
 	hash := strings.Repeat("a", 64) + ".jpg"
-	specs := make([]CatalogSpec, 16)
-	entries := make(map[string]Static, 48)
-	for i := range 16 {
+	specs := make([]CatalogSpec, count)
+	entries := make(map[string]Static, count*3)
+	for i := range count {
 		pid := fmt.Sprintf("p%02d", i)
 		av := pid + "-av"
 		s1 := pid + "-1"
@@ -23,6 +23,11 @@ func syntheticCatalog(t *testing.T) ([]CatalogSpec, map[string]Static) {
 		entries[s2] = Static{Full: "personas/" + pid + "/" + s2 + "/" + hash, Thumb: "personas/" + pid + "/" + s2 + "/" + hash, Width: 600, Height: 800}
 	}
 	return specs, entries
+}
+
+func syntheticCatalog(t *testing.T) ([]CatalogSpec, map[string]Static) {
+	t.Helper()
+	return syntheticCatalogN(t, 16)
 }
 
 func TestValidateCatalog(t *testing.T) {
@@ -40,6 +45,18 @@ func TestValidateCatalog(t *testing.T) {
 		t.Fatalf("unexpected catalog size: %d %d", len(got.Avatars), len(got.Attachments))
 	}
 
+	t.Run("accepts 50-persona catalog", func(t *testing.T) {
+		t.Parallel()
+		s50, m50 := syntheticCatalogN(t, 50)
+		b, err := json.Marshal(m50)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := ValidateCatalog(b, s50)
+		if err != nil || len(got.Avatars) != 50 || len(got.Attachments) != 50 {
+			t.Fatalf("expected 50-persona catalog valid, got %v (%d)", err, len(got.Avatars))
+		}
+	})
 	t.Run("rejects wrong count", func(t *testing.T) {
 		t.Parallel()
 		_, m := syntheticCatalog(t)

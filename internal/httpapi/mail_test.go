@@ -39,7 +39,7 @@ INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',c
 		}
 	}
 	mux := http.NewServeMux()
-	m := Mail{API: API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}}, Clock: func() time.Time { return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC) }}
+	m := Mail{API: API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}}, Clock: func() time.Time { return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC) }, Roster: make([]persona.Sheet, 1)}
 	m.Roster[0] = persona.Sheet{
 		PersonaID: "a",
 		Profile: persona.Profile{
@@ -206,7 +206,7 @@ func TestLetterPhotoUpload(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	m := Mail{API: API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}}, Storage: objectstore.Store{Bucket: &bucket, Pool: p}, Clock: func() time.Time { return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC) }}
+	m := Mail{API: API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}}, Storage: objectstore.Store{Bucket: &bucket, Pool: p}, Clock: func() time.Time { return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC) }, Roster: make([]persona.Sheet, 1)}
 	m.Roster[0] = persona.Sheet{PersonaID: "a", Profile: persona.Profile{TimeZone: "Asia/Tokyo", ReplyTempo: "hours_to_day", ScheduleProfile: "weekday_office"}}
 	mux := http.NewServeMux()
 	m.Register(mux)
