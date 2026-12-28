@@ -38,6 +38,7 @@ var Japanese = []string{
 	"yuto", "koharu", "ryo", "akane",
 	"hikari", "daiki", "mayu", "takahiro",
 	"yumi", "koichi", "chisato", "shigeru",
+	"noriko", "masaru", "keiko", "fumio", "sachiko",
 }
 
 var English = []string{
@@ -45,4 +46,5 @@ var English = []string{
 	"milo", "tessa", "diego", "priyanka",
 	"owen", "nadia", "mateo", "fiona",
 	"david", "mei", "gavin", "rachel",
+	"tom", "ingrid", "carlos", "helen", "arthur",
 }
