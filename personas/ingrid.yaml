@@ -8,6 +8,8 @@ profile:
     text: Ingrid
   handle: '@ingrid'
   primary_language: en
+  language_variety: en_eu
+  voice_register: dry_understated
   gender: female
   birth_date: '1981-07-03'
   display_age: 45

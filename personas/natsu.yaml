@@ -8,6 +8,8 @@ profile:
     text: なつ
   handle: '@natsu'
   primary_language: ja
+  language_variety: ja_standard
+  voice_register: dry_understated
   gender: male
   birth_date: '1997-05-12'
   display_age: 29

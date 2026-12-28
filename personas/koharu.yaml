@@ -8,6 +8,8 @@ profile:
     text: こはる
   handle: '@koharu'
   primary_language: ja
+  language_variety: ja_chugoku_shikoku
+  voice_register: casual
   gender: female
   birth_date: '2006-05-22'
   display_age: 20

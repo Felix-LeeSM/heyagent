@@ -8,6 +8,8 @@ profile:
     text: Ethan
   handle: '@ethan'
   primary_language: en
+  language_variety: en_sg
+  voice_register: polite_everyday
   gender: male
   birth_date: '1997-07-12'
   display_age: 29

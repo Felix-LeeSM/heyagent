@@ -8,6 +8,8 @@ profile:
     text: けんじ
   handle: '@kenji'
   primary_language: ja
+  language_variety: ja_kyushu
+  voice_register: polite_everyday
   gender: male
   birth_date: '1993-03-12'
   display_age: 33

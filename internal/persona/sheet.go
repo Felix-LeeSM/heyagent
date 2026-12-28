@@ -52,6 +52,8 @@ type Profile struct {
 	DisplayName        NaturalText   `yaml:"display_name"`
 	Handle             string        `yaml:"handle"`
 	PrimaryLanguage    string        `yaml:"primary_language"`
+	LanguageVariety    string        `yaml:"language_variety"`
+	VoiceRegister      string        `yaml:"voice_register"`
 	Gender             string        `yaml:"gender"`
 	BirthDate          string        `yaml:"birth_date"`
 	DisplayAge         int           `yaml:"display_age"`
@@ -256,6 +258,9 @@ func (s Sheet) valid() bool {
 		!slices.Contains([]string{"rare", "occasional", "frequent"}, p.PhotoCadence) || len(p.Traits) == 0 {
 		return false
 	}
+	if !validVarietyAndRegister(p.PrimaryLanguage, p.LanguageVariety, p.VoiceRegister) {
+		return false
+	}
 	for _, trait := range p.Traits {
 		if !slices.Contains([]string{"이모지 적음", "담백함", "장난기", "플러팅 가능", "답장 며칠", "반말"}, trait) {
 			return false
@@ -301,6 +306,32 @@ func (s Sheet) valid() bool {
 	return distinct(people) && distinct(photos) && distinct(keys)
 }
 
+func validVarietyAndRegister(lang, variety, register string) bool {
+	if variety != "" {
+		switch lang {
+		case "en":
+			if !slices.Contains([]string{"en_us", "en_uk", "en_au", "en_nz", "en_ca", "en_ie", "en_sg", "en_eu"}, variety) {
+				return false
+			}
+		case "ja":
+			if !slices.Contains([]string{"ja_standard", "ja_kansai", "ja_kyushu", "ja_chugoku_shikoku", "ja_tohoku_hokkaido", "ja_chubu_hokuriku", "ja_okinawa"}, variety) {
+				return false
+			}
+		default:
+			return false
+		}
+	}
+	if register != "" {
+		if !slices.Contains([]string{"casual", "polite_everyday", "dry_understated", "posh_rp", "refined_keigo"}, register) {
+			return false
+		}
+		if register == "posh_rp" && lang != "en" || register == "refined_keigo" && lang != "ja" {
+			return false
+		}
+	}
+	return true
+}
+
 func (s Sheet) WorldPrompt() string {
 	p, b := s.Profile, s.Base
 	m := b.MoneyContradiction
@@ -339,6 +370,12 @@ func (s Sheet) Prompt(stage int) string {
 		}
 	}
 	add("짧은 인용", s.Profile.ShortQuote)
+	if s.Profile.LanguageVariety != "" {
+		lines = append(lines, "언어 변종 — "+s.Profile.LanguageVariety)
+	}
+	if s.Profile.VoiceRegister != "" {
+		lines = append(lines, "말투 레지스터 — "+s.Profile.VoiceRegister)
+	}
 	add("문체", v.RegisterAndProgression, v.LengthRhythmAndPunctuation, v.HumorAndEmojiPolicy)
 	add("금지", v.Avoids...)
 	add("예시", l.OrdinaryDay, l.AfterALongSilence, l.DisagreementOrBoundary)

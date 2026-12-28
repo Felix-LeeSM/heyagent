@@ -8,6 +8,8 @@ profile:
     text: あかね
   handle: '@akane'
   primary_language: ja
+  language_variety: ja_chugoku_shikoku
+  voice_register: dry_understated
   gender: female
   birth_date: '2004-05-30'
   display_age: 22

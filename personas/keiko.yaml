@@ -8,6 +8,8 @@ profile:
     text: 恵子
   handle: '@keiko'
   primary_language: ja
+  language_variety: ja_standard
+  voice_register: polite_everyday
   gender: female
   birth_date: '1978-11-02'
   display_age: 48

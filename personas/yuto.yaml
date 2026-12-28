@@ -8,6 +8,8 @@ profile:
     text: ゆうと
   handle: '@yuto'
   primary_language: ja
+  language_variety: ja_tohoku_hokkaido
+  voice_register: casual
   gender: male
   birth_date: '2007-05-14'
   display_age: 19

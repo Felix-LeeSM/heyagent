@@ -8,6 +8,8 @@ profile:
     text: David
   handle: '@david'
   primary_language: en
+  language_variety: en_au
+  voice_register: casual
   gender: male
   birth_date: '1993-04-14'
   display_age: 33

@@ -59,6 +59,8 @@ INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',c
 			ReplyTempo:         "hours_to_day",
 			ScheduleProfile:    "weekday_office",
 			PrimaryLanguage:    "ja",
+			LanguageVariety:    "ja_standard",
+			VoiceRegister:      "polite_everyday",
 			Traits:             []string{"담백함"},
 			Interests:          []persona.NaturalText{{Text: "필름 사진"}},
 			Dislikes:           []persona.NaturalText{{Text: "SECRET_DISLIKE"}},
@@ -87,9 +89,9 @@ INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',c
 	}
 	call(0, "GET", "inbox", "", 401)
 	call(1, "PUT", "people/a/favourite", "", 200)
-	for _, path := range []string{"people?language=ja", "people/a"} {
+	for _, path := range []string{"people?language=ja", "people?variety=ja_standard&register=polite_everyday", "people/a"} {
 		peopleBody := call(1, "GET", path, "", 200)
-		for _, want := range []string{`"favourite":true`, `"handle":"@haruka"`, `"age":27`, `"gender":"female"`, `"hometown":"도쿄"`, `"country":"일본"`, `"hometownNote":"오래된 사진관 골목"`, `"hometownNoteNative":"古い写真館の路地"`, `"aboutNative":"東京でフィルム写真を撮っています。"`, `"quote":"帰りにポストの影を撮った。"`, `"interests":["필름 사진"]`} {
+		for _, want := range []string{`"favourite":true`, `"handle":"@haruka"`, `"languageVariety":"ja_standard"`, `"voiceRegister":"polite_everyday"`, `"age":27`, `"gender":"female"`, `"hometown":"도쿄"`, `"country":"일본"`, `"hometownNote":"오래된 사진관 골목"`, `"hometownNoteNative":"古い写真館の路地"`, `"aboutNative":"東京でフィルム写真を撮っています。"`, `"quote":"帰りにポストの影を撮った。"`, `"interests":["필름 사진"]`} {
 			if !strings.Contains(peopleBody, want) {
 				t.Fatalf("%s missing %s in %s", path, want, peopleBody)
 			}
@@ -99,6 +101,9 @@ INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',c
 				t.Fatalf("%s leaked private field %s", path, secret)
 			}
 		}
+	}
+	if emptyBody := call(1, "GET", "people?variety=en_uk&register=posh_rp", "", 200); strings.TrimSpace(emptyBody) != "[]" {
+		t.Fatalf("expected empty list for non-matching variety/register, got %s", emptyBody)
 	}
 	call(1, "POST", "threads/a", "", 400)
 	call(1, "POST", "threads/a", "private1", 200)

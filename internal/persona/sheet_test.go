@@ -129,3 +129,35 @@ func TestStrictSheet(t *testing.T) {
 		}
 	}
 }
+
+func TestLanguageVarietyAndRegister(t *testing.T) {
+	t.Parallel()
+	enValid := strings.Replace(example, "primary_language: en", "primary_language: en\n  language_variety: en_uk\n  voice_register: posh_rp", 1)
+	s, err := Load([]byte(enValid))
+	if err != nil {
+		t.Fatalf("expected valid en_uk/posh_rp sheet, got %v", err)
+	}
+	if !strings.Contains(s.Prompt(1), "언어 변종 — en_uk") || !strings.Contains(s.Prompt(1), "말투 레지스터 — posh_rp") {
+		t.Fatalf("expected variety and register in Prompt(1)")
+	}
+	if strings.Contains(s.WorldPrompt(), "en_uk") || strings.Contains(s.WorldPrompt(), "posh_rp") {
+		t.Fatalf("WorldPrompt should not expand with register directives")
+	}
+	jaBase := strings.NewReplacer("primary_language: en", "primary_language: ja", "lang: en", "lang: ja", "I saw a robin.", "鳥を見た。", "Welcome back.", "おかえり。", "I would rather walk.", "歩きたい。").Replace(example)
+	jaValid := strings.Replace(jaBase, "primary_language: ja", "primary_language: ja\n  language_variety: ja_kansai\n  voice_register: refined_keigo", 1)
+	if _, err := Load([]byte(jaValid)); err != nil {
+		t.Fatalf("expected valid ja_kansai/refined_keigo sheet, got %v", err)
+	}
+	for name, bad := range map[string]string{
+		"unknown_variety":     strings.Replace(example, "primary_language: en", "primary_language: en\n  language_variety: en_mars", 1),
+		"ja_variety_on_en":    strings.Replace(example, "primary_language: en", "primary_language: en\n  language_variety: ja_kansai", 1),
+		"en_variety_on_ja":    strings.Replace(jaBase, "primary_language: ja", "primary_language: ja\n  language_variety: en_uk", 1),
+		"posh_rp_on_ja":       strings.Replace(jaBase, "primary_language: ja", "primary_language: ja\n  voice_register: posh_rp", 1),
+		"refined_keigo_on_en": strings.Replace(example, "primary_language: en", "primary_language: en\n  voice_register: refined_keigo", 1),
+		"unknown_register":    strings.Replace(example, "primary_language: en", "primary_language: en\n  voice_register: robotic", 1),
+	} {
+		if _, err := Load([]byte(bad)); err == nil {
+			t.Errorf("%s: expected error, got nil", name)
+		}
+	}
+}

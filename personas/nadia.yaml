@@ -8,6 +8,8 @@ profile:
     text: Nadia
   handle: '@nadia'
   primary_language: en
+  language_variety: en_us
+  voice_register: dry_understated
   gender: female
   birth_date: '1999-11-23'
   display_age: 27

@@ -8,6 +8,8 @@ profile:
     text: Mei
   handle: '@mei'
   primary_language: en
+  language_variety: en_us
+  voice_register: dry_understated
   gender: female
   birth_date: '1990-08-05'
   display_age: 36

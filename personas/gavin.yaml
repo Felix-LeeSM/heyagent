@@ -8,6 +8,8 @@ profile:
     text: Gavin
   handle: '@gavin'
   primary_language: en
+  language_variety: en_uk
+  voice_register: dry_understated
   gender: male
   birth_date: '1987-03-08'
   display_age: 39

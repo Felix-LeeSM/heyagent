@@ -8,6 +8,8 @@ profile:
     text: 美奈
   handle: '@mina'
   primary_language: ja
+  language_variety: ja_chubu_hokuriku
+  voice_register: casual
   gender: female
   birth_date: '2003-07-12'
   display_age: 23

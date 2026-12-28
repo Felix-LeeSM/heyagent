@@ -8,6 +8,8 @@ profile:
     text: Claire
   handle: '@claire'
   primary_language: en
+  language_variety: en_au
+  voice_register: polite_everyday
   gender: female
   birth_date: '1998-02-12'
   display_age: 28

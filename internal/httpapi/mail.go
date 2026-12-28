@@ -61,7 +61,7 @@ func (m Mail) people(w http.ResponseWriter, r *http.Request, a auth.Account) {
 	ids := make([]string, 0, len(m.Roster))
 	for _, s := range m.Roster {
 		p := s.Profile
-		if s.PersonaID == "" || targetID != "" && s.PersonaID != targetID || q.Get("language") != "" && p.PrimaryLanguage != q.Get("language") || q.Get("trait") != "" && !slices.Contains(p.Traits, q.Get("trait")) {
+		if s.PersonaID == "" || targetID != "" && s.PersonaID != targetID || q.Get("language") != "" && p.PrimaryLanguage != q.Get("language") || q.Get("variety") != "" && p.LanguageVariety != q.Get("variety") || q.Get("register") != "" && p.VoiceRegister != q.Get("register") || q.Get("trait") != "" && !slices.Contains(p.Traits, q.Get("trait")) {
 			continue
 		}
 		selected = append(selected, s)
@@ -112,6 +112,8 @@ func (m Mail) people(w http.ResponseWriter, r *http.Request, a auth.Account) {
 			"hometownNote":       p.HometownNote.Text,
 			"quote":              p.ShortQuote.Text,
 			"language":           p.PrimaryLanguage,
+			"languageVariety":    p.LanguageVariety,
+			"voiceRegister":      p.VoiceRegister,
 			"status":             status,
 			"favourite":          favourites[s.PersonaID],
 			"traits":             p.Traits,

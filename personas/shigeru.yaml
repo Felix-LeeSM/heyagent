@@ -8,6 +8,8 @@ profile:
     text: 茂
   handle: '@shigeru'
   primary_language: ja
+  language_variety: ja_kyushu
+  voice_register: polite_everyday
   gender: male
   birth_date: '1984-04-03'
   display_age: 42

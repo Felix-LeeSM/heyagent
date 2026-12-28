@@ -8,6 +8,8 @@ profile:
     text: 勝
   handle: '@masaru'
   primary_language: ja
+  language_variety: ja_tohoku_hokkaido
+  voice_register: dry_understated
   gender: male
   birth_date: '1980-08-21'
   display_age: 46

@@ -8,6 +8,8 @@ profile:
     text: Carlos
   handle: '@carlos'
   primary_language: en
+  language_variety: en_us
+  voice_register: polite_everyday
   gender: male
   birth_date: '1977-09-29'
   display_age: 49

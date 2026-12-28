@@ -8,6 +8,8 @@ profile:
     text: 由美
   handle: '@yumi'
   primary_language: ja
+  language_variety: ja_kyushu
+  voice_register: polite_everyday
   gender: female
   birth_date: '1991-02-17'
   display_age: 35

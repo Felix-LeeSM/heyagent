@@ -8,6 +8,8 @@ profile:
     text: Tom
   handle: '@tom'
   primary_language: en
+  language_variety: en_nz
+  voice_register: dry_understated
   gender: male
   birth_date: '1983-02-25'
   display_age: 43

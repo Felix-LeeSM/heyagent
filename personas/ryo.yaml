@@ -8,6 +8,8 @@ profile:
     text: りょう
   handle: '@ryo'
   primary_language: ja
+  language_variety: ja_kansai
+  voice_register: casual
   gender: male
   birth_date: '2005-08-03'
   display_age: 21

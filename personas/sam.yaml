@@ -8,6 +8,8 @@ profile:
     text: Sam
   handle: '@sam'
   primary_language: en
+  language_variety: en_uk
+  voice_register: dry_understated
   gender: male
   birth_date: '1995-01-12'
   display_age: 31

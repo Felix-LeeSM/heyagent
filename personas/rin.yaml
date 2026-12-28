@@ -8,6 +8,8 @@ profile:
     text: りん
   handle: '@rin'
   primary_language: ja
+  language_variety: ja_tohoku_hokkaido
+  voice_register: polite_everyday
   gender: female
   birth_date: '1995-06-12'
   display_age: 31

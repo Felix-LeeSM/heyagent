@@ -8,6 +8,8 @@ profile:
     text: 幸子
   handle: '@sachiko'
   primary_language: ja
+  language_variety: ja_chubu_hokuriku
+  voice_register: polite_everyday
   gender: female
   birth_date: '1969-09-14'
   display_age: 57

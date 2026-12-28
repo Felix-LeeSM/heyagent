@@ -8,6 +8,8 @@ profile:
     text: 大輝
   handle: '@daiki'
   primary_language: ja
+  language_variety: ja_chubu_hokuriku
+  voice_register: casual
   gender: male
   birth_date: '1998-10-15'
   display_age: 28

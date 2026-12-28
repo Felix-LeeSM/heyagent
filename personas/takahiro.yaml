@@ -8,6 +8,8 @@ profile:
     text: 貴弘
   handle: '@takahiro'
   primary_language: ja
+  language_variety: ja_chubu_hokuriku
+  voice_register: polite_everyday
   gender: male
   birth_date: '1992-09-04'
   display_age: 34
