@@ -11,10 +11,8 @@ const { mail } = getAppContext();
 		admin={mail.account.admin}
 		unreadNotices={mail.unreadNotices}
 		onOpenAlerts={() => void goto('/notifications')}
-		onOpenNotes={() => void goto('/notes')}
 		onOpenAdmin={() => void goto('/admin')}
 		onOpenWorld={() => void goto('/admin/world')}
-		onOpenLanding={() => void goto('/landing')}
 		onEditingChange={(editing) => {
 			mail.editingProfile = editing;
 		}}

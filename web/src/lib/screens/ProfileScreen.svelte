@@ -1,23 +1,13 @@
 <script lang="ts">
-import {
-	Bell,
-	Bookmark,
-	ChevronRight,
-	ExternalLink,
-	Globe2,
-	LogOut,
-	MapPin,
-	Pencil,
-	ShieldCheck
-} from '@lucide/svelte';
+import { ChevronRight, Globe2, LogOut, MapPin, Pencil, ShieldCheck } from '@lucide/svelte';
 import { onMount } from 'svelte';
-import { ActionBar } from '#lib/components/ui/action-bar/index.ts';
 import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
 import Photo from '#lib/components/ui/Photo.svelte';
 import { proficiencyLabel } from '#lib/domain/mail.ts';
 import ProfileEditScreen from '#lib/screens/ProfileEditScreen.svelte';
+import TabHeader from '#lib/screens/TabHeader.svelte';
 import { createProfileState } from '#lib/state/profile.svelte.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
 
@@ -25,10 +15,8 @@ interface Props {
 	admin?: boolean;
 	unreadNotices?: number;
 	onOpenAlerts?: () => void;
-	onOpenNotes?: () => void;
 	onOpenAdmin?: () => void;
 	onOpenWorld?: () => void;
-	onOpenLanding?: () => void;
 	onEditingChange?: (editing: boolean) => void;
 	onLogout?: () => void;
 }
@@ -37,10 +25,8 @@ let {
 	admin = false,
 	unreadNotices = 0,
 	onOpenAlerts,
-	onOpenNotes,
 	onOpenAdmin,
 	onOpenWorld,
-	onOpenLanding,
 	onEditingChange,
 	onLogout
 }: Props = $props();
@@ -71,23 +57,7 @@ onMount(() => {
 	/>
 {:else}
 	<div class="flex min-h-0 flex-1 flex-col bg-canvas">
-		<ActionBar class="min-h-13 bg-card py-1.5">
-			<h1 class="truncate text-body font-bold text-ink-1">내 프로필</h1>
-			{#if onOpenAlerts}
-				<Button
-					variant="ghost"
-					size="icon"
-					class="relative -mr-2"
-					aria-label={unreadNotices > 0 ? `알림 (읽지 않음 ${unreadNotices}건)` : '알림'}
-					onclick={onOpenAlerts}
-				>
-					<Bell size={19} strokeWidth={2} aria-hidden="true" />
-					{#if unreadNotices > 0}
-						<span class="absolute top-2.5 right-2.5 size-2 rounded-full bg-accent ring-2 ring-card" aria-hidden="true"></span>
-					{/if}
-				</Button>
-			{/if}
-		</ActionBar>
+		<TabHeader title="내 프로필" {unreadNotices} {onOpenAlerts} />
 
 		<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pt-3 pb-4">
 			{#if ctrl.message}
@@ -103,189 +73,126 @@ onMount(() => {
 					다시 불러오기
 				</Button>
 			{:else}
-				<div class="flex shrink-0 flex-col gap-2.5">
-					<Card variant="bordered" class="gap-3 rounded-panel p-3.5">
-						<div class="flex min-w-0 items-center gap-3.5">
-							<Photo
-								photo={{ src: '' }}
-								fallback={ctrl.profile.display_name || '나'}
-								alt=""
-								class="size-16 shrink-0 rounded-full border border-hairline"
-							/>
-							<div class="grid min-w-0 flex-1 gap-1">
-								{#if ctrl.profile.display_name}
-									<div class="flex min-w-0 flex-wrap items-baseline gap-1.5">
-										<strong class="truncate text-lg font-bold text-ink-1" title={ctrl.profile.display_name}>
-											{ctrl.profile.display_name}
-										</strong>
-									</div>
-									{#if ctrl.profile.city}
-										<p class="text-caption text-ink-2 [overflow-wrap:anywhere]">{ctrl.profile.city}</p>
-									{/if}
-								{:else}
-									<p class="text-sm leading-relaxed text-ink-2">
-										관심사와 언어 수준을 알려 주세요. 펜팔이 답장을 쓸 때 참고해요.
-									</p>
-								{/if}
-							</div>
+				<Card variant="bordered" class="shrink-0 gap-0 overflow-hidden rounded-panel p-0">
+					<div class="flex min-w-0 items-center gap-3.5 border-b border-hairline bg-accent-soft/60 px-4 py-4">
+						<Photo
+							photo={{ src: '' }}
+							fallback={ctrl.profile.display_name || '나'}
+							alt=""
+							class="size-16 shrink-0 rounded-full border border-hairline"
+						/>
+						<div class="grid min-w-0 flex-1 gap-1">
+							{#if ctrl.profile.display_name}
+								<strong class="truncate text-lg font-bold text-ink-1" title={ctrl.profile.display_name}>
+									{ctrl.profile.display_name}
+								</strong>
+								<p class="flex items-center gap-1 text-caption text-ink-2 [overflow-wrap:anywhere]">
+									<MapPin size={13} strokeWidth={2.2} class="shrink-0 text-accent" aria-hidden="true" />
+									<span>{ctrl.profile.city || '서울'}</span>
+								</p>
+							{:else}
+								<p class="text-sm leading-relaxed text-ink-2">
+									관심사와 언어 수준을 알려 주세요. 펜팔이 답장을 쓸 때 참고해요.
+								</p>
+							{/if}
 						</div>
-					</Card>
+					</div>
 
-					{#if ctrl.profile.bio}
-						<Card variant="bordered" class="gap-1.5 rounded-panel p-3.5">
-							<h2 class="text-caption font-bold text-ink-1">자기소개</h2>
-							<p class="whitespace-pre-wrap text-sm leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
-								{ctrl.profile.bio}
-							</p>
-						</Card>
-					{/if}
-
-					<Card variant="bordered" class="gap-2 rounded-panel p-3.5">
-						<h2 class="text-caption font-bold text-ink-1">언어</h2>
-						<div class="flex flex-wrap gap-1.5">
-							{#each [['일본어', ctrl.profile.japanese_level], ['영어', ctrl.profile.english_level]] as [langLabel, lvl]}
-								{@const levelNum = Number(lvl)}
-								{@const levelLabel = proficiencyLabel(levelNum)}
-								<Badge tone="neutral" class="gap-1.5 px-2.5 py-1 text-caption font-normal">
-									<span class="font-bold text-ink-1">{langLabel}</span>
-									<span class="inline-flex items-center gap-0.5" aria-hidden="true">
-										{#each [1, 2, 3] as dot (dot)}
-											<span class="size-1.5 rounded-full {dot <= levelNum ? 'bg-accent' : 'bg-ink-3/30'}"></span>
-										{/each}
-									</span>
-									<span class="text-micro text-ink-3">{levelLabel}</span>
-									<span class="sr-only">3단계 중 {levelNum}단계 ({levelLabel})</span>
-								</Badge>
-							{/each}
-						</div>
-					</Card>
-
-					{#if ctrl.profile.interests.length > 0}
-						<Card variant="bordered" class="gap-2 rounded-panel p-3.5">
-							<h2 class="text-caption font-bold text-ink-1">관심사</h2>
-							<div class="flex flex-wrap gap-1.5">
-								{#each ctrl.profile.interests as tag, i (`${tag}-${i}`)}
-									<Badge tone="neutral" class="px-2.5 py-1 text-caption font-semibold">{tag}</Badge>
-								{/each}
-							</div>
-						</Card>
-					{/if}
-
-					<Card variant="bordered" class="gap-0 overflow-hidden rounded-panel p-0">
-						<div class="grid gap-1.5 p-3.5">
-							<div class="grid gap-1.5 rounded-tile bg-tile px-3 py-2.5">
-								<p class="flex items-center justify-center gap-1.5 text-micro font-semibold text-ink-2 tnum">
-									<MapPin size={12} strokeWidth={2.2} class="shrink-0 text-accent" aria-hidden="true" />
-									<span>{ctrl.profile.city || '서울'} 기준</span>
+					<div class="grid gap-4 px-4 py-4">
+						{#if ctrl.profile.bio}
+							<div class="grid gap-1.5">
+								<h2 class="text-xs font-bold tracking-wide text-ink-3">자기소개</h2>
+								<p class="whitespace-pre-wrap text-sm leading-relaxed text-ink-2 [overflow-wrap:anywhere]">
+									{ctrl.profile.bio}
 								</p>
 							</div>
+						{/if}
+
+						<div class="grid gap-2">
+							<h2 class="text-xs font-bold tracking-wide text-ink-3">언어</h2>
+							<div class="flex flex-wrap gap-1.5">
+								{#each [['일본어', ctrl.profile.japanese_level], ['영어', ctrl.profile.english_level]] as [langLabel, lvl]}
+									{@const levelNum = Number(lvl)}
+									{@const levelLabel = proficiencyLabel(levelNum)}
+									<Badge tone="neutral" class="gap-1.5 px-2.5 py-1 text-caption font-normal">
+										<span class="font-bold text-ink-1">{langLabel}</span>
+										<span class="inline-flex items-center gap-0.5" aria-hidden="true">
+											{#each [1, 2, 3] as dot (dot)}
+												<span class="size-1.5 rounded-full {dot <= levelNum ? 'bg-accent' : 'bg-ink-3/30'}"></span>
+											{/each}
+										</span>
+										<span class="text-micro text-ink-3">{levelLabel}</span>
+										<span class="sr-only">3단계 중 {levelNum}단계 ({levelLabel})</span>
+									</Badge>
+								{/each}
+							</div>
 						</div>
-						<div class="pp-airmail-edge w-full" aria-hidden="true"></div>
-					</Card>
-				</div>
 
-				<nav aria-label="내 계정 메뉴" class="shrink-0 overflow-hidden rounded-panel border border-hairline bg-card">
-					{#if onOpenAlerts}
-						<Button
-							variant="unstyled"
-							size="none"
-							class="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-tile"
-							onclick={onOpenAlerts}
-						>
-							<span class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-ink-1">
-								<Bell size={16} strokeWidth={2} class="shrink-0 text-ink-2" aria-hidden="true" />
-								<span class="truncate">알림</span>
-							</span>
-							<span class="flex shrink-0 items-center gap-1.5">
-								{#if unreadNotices > 0}
-									<Badge tone="accent" class="bg-accent text-micro text-on-accent tnum">{unreadNotices}</Badge>
-								{/if}
-								<ChevronRight size={16} strokeWidth={2} class="text-ink-3" aria-hidden="true" />
-							</span>
-						</Button>
-					{/if}
+						{#if ctrl.profile.interests.length > 0}
+							<div class="grid gap-2">
+								<h2 class="text-xs font-bold tracking-wide text-ink-3">관심사</h2>
+								<div class="flex flex-wrap gap-1.5">
+									{#each ctrl.profile.interests as tag, i (`${tag}-${i}`)}
+										<Badge tone="neutral" class="px-2.5 py-1 text-caption font-semibold">{tag}</Badge>
+									{/each}
+								</div>
+							</div>
+						{/if}
+					</div>
 
-					{#if onOpenNotes}
-						<Button
-							variant="unstyled"
-							size="none"
-							class="flex min-h-12 w-full items-center justify-between gap-3 border-t border-hairline px-3.5 py-2.5 text-left transition-colors hover:bg-tile"
-							onclick={onOpenNotes}
-						>
-							<span class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-ink-1">
-								<Bookmark size={16} strokeWidth={2} class="shrink-0 text-ink-2" aria-hidden="true" />
-								<span class="truncate">표현 노트</span>
-							</span>
-							<ChevronRight size={16} strokeWidth={2} class="shrink-0 text-ink-3" aria-hidden="true" />
-						</Button>
-					{/if}
+					<div class="pp-airmail-edge w-full" aria-hidden="true"></div>
+				</Card>
 
-					{#if admin && onOpenAdmin}
-						<Button
-							variant="unstyled"
-							size="none"
-							class="flex min-h-12 w-full items-center justify-between gap-3 border-t border-hairline px-3.5 py-2.5 text-left transition-colors hover:bg-tile"
-							onclick={onOpenAdmin}
-						>
-							<span class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-ink-1">
-								<ShieldCheck size={16} strokeWidth={2} class="shrink-0 text-ink-2" aria-hidden="true" />
-								<span class="truncate">운영 현황</span>
-							</span>
-							<span class="flex shrink-0 items-center gap-1.5">
-								<Badge tone="neutral" class="text-micro">운영자 전용</Badge>
-								<ChevronRight size={16} strokeWidth={2} class="text-ink-3" aria-hidden="true" />
-							</span>
-						</Button>
-					{/if}
+				{#if admin && (onOpenAdmin || onOpenWorld)}
+					<nav aria-label="운영 메뉴" class="shrink-0 overflow-hidden rounded-panel border border-hairline bg-card">
+						{#if onOpenAdmin}
+							<Button
+								variant="unstyled"
+								size="none"
+								class="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-tile"
+								onclick={onOpenAdmin}
+							>
+								<span class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-ink-1">
+									<ShieldCheck size={16} strokeWidth={2} class="shrink-0 text-ink-2" aria-hidden="true" />
+									<span class="truncate">운영 현황</span>
+								</span>
+								<span class="flex shrink-0 items-center gap-1.5">
+									<Badge tone="neutral" class="text-micro">운영자 전용</Badge>
+									<ChevronRight size={16} strokeWidth={2} class="text-ink-3" aria-hidden="true" />
+								</span>
+							</Button>
+						{/if}
 
-					{#if admin && onOpenWorld}
-						<Button
-							variant="unstyled"
-							size="none"
-							class="flex min-h-12 w-full items-center justify-between gap-3 border-t border-hairline px-3.5 py-2.5 text-left transition-colors hover:bg-tile"
-							onclick={onOpenWorld}
-						>
-							<span class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-ink-1">
-								<Globe2 size={16} strokeWidth={2} class="shrink-0 text-ink-2" aria-hidden="true" />
-								<span class="truncate">펜팔들의 하루</span>
-							</span>
-							<span class="flex shrink-0 items-center gap-1.5">
-								<Badge tone="neutral" class="text-micro">운영자 전용</Badge>
-								<ChevronRight size={16} strokeWidth={2} class="text-ink-3" aria-hidden="true" />
-							</span>
-						</Button>
-					{/if}
+						{#if onOpenWorld}
+							<Button
+								variant="unstyled"
+								size="none"
+								class="flex min-h-12 w-full items-center justify-between gap-3 px-3.5 py-2.5 text-left transition-colors hover:bg-tile {onOpenAdmin ? 'border-t border-hairline' : ''}"
+								onclick={onOpenWorld}
+							>
+								<span class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-ink-1">
+									<Globe2 size={16} strokeWidth={2} class="shrink-0 text-ink-2" aria-hidden="true" />
+									<span class="truncate">펜팔들의 하루</span>
+								</span>
+								<span class="flex shrink-0 items-center gap-1.5">
+									<Badge tone="neutral" class="text-micro">운영자 전용</Badge>
+									<ChevronRight size={16} strokeWidth={2} class="text-ink-3" aria-hidden="true" />
+								</span>
+							</Button>
+						{/if}
+					</nav>
+				{/if}
 
-					{#if onOpenLanding}
-						<Button
-							variant="unstyled"
-							size="none"
-							class="flex min-h-12 w-full items-center justify-between gap-3 border-t border-hairline px-3.5 py-2.5 text-left transition-colors hover:bg-tile"
-							onclick={onOpenLanding}
-						>
-							<span class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-ink-1">
-								<ExternalLink size={16} strokeWidth={2} class="shrink-0 text-ink-2" aria-hidden="true" />
-								<span class="truncate">랜딩 화면 보기</span>
-							</span>
-							<ChevronRight size={16} strokeWidth={2} class="shrink-0 text-ink-3" aria-hidden="true" />
-						</Button>
-					{/if}
-
-					{#if onLogout}
-						<Button
-							variant="unstyled"
-							size="none"
-							class="flex min-h-12 w-full items-center justify-between gap-3 border-t border-hairline px-3.5 py-2.5 text-left transition-colors hover:bg-tile"
-							onclick={onLogout}
-						>
-							<span class="flex min-w-0 items-center gap-2.5 text-sm font-semibold text-confirm-ink">
-								<LogOut size={16} strokeWidth={2} class="shrink-0" aria-hidden="true" />
-								<span class="truncate">로그아웃</span>
-							</span>
-							<ChevronRight size={16} strokeWidth={2} class="shrink-0 text-ink-3" aria-hidden="true" />
-						</Button>
-					{/if}
-				</nav>
+				{#if onLogout}
+					<Button
+						variant="outline"
+						class="mt-1 min-h-11 w-full shrink-0 rounded-tile border-hairline bg-card text-sm font-semibold text-confirm-ink hover:bg-tile"
+						onclick={onLogout}
+					>
+						<LogOut size={15} strokeWidth={2} aria-hidden="true" />
+						<span>로그아웃</span>
+					</Button>
+				{/if}
 			{/if}
 		</div>
 
