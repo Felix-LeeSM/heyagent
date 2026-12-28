@@ -29,6 +29,10 @@ func wrapLocalNoAuth(ctx context.Context, accounts store.Store, next http.Handle
 		return nil, err
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/api/auth/logout" {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if _, err := r.Cookie(httpapi.SessionCookie); err != nil {
 			req := r.Clone(r.Context())
 			req.AddCookie(&http.Cookie{
