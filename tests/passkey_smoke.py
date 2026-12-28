@@ -100,8 +100,14 @@ with sync_playwright() as pw:
     click("내 프로필")
     click("프로필 수정")
     p.get_by_label("이름", exact=True).fill("Sample")
-    p.get_by_label("아이디", exact=True).fill("sample")
-    p.get_by_label("영어 수준").select_option(index=2)
+    p.get_by_role("button", name="영어 숙련도 3단계 (모국어)").click()
+    p.get_by_label("사는 도시").fill("c" * 100)
+    check()
+    p.get_by_role("button", name="도시 지우기").click()
+    p.get_by_label("관심사", exact=True).fill("x" * 41)
+    click("추가")
+    p.get_by_role("alert").wait_for()
+    assert p.get_by_label("관심사", exact=True).input_value() == "x" * 41
     p.get_by_label("관심사", exact=True).fill("rock, jazz")
     click("저장하기")
     p.get_by_text("프로필을 저장했어요.").wait_for()
@@ -157,8 +163,13 @@ with sync_playwright() as pw:
     click("내 프로필")
     click("프로필 수정")
     assert p.get_by_label("이름", exact=True).input_value() == "Sample"
-    p.get_by_text("rock, jazz 삭제", exact=True).wait_for()
-    assert p.get_by_label("영어 수준").evaluate("el=>el.selectedIndex") == 2
+    p.get_by_role("button", name="rock, jazz 삭제", exact=True).wait_for()
+    assert (
+        p.get_by_role("button", name="영어 숙련도 3단계 (모국어)", exact=True).get_attribute(
+            "aria-pressed"
+        )
+        == "true"
+    )
     assert not errors, errors
     print("WebAuthn PASS")
     b.close()

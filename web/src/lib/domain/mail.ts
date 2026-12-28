@@ -106,6 +106,38 @@ export const PRESET_INTERESTS = [
 	'여행'
 ] as const;
 
+export type CityOption = {
+	name: string;
+	region: string;
+	alias: string;
+};
+
+export const CITY_CATALOG: readonly CityOption[] = [
+	{ name: '서울', region: '대한민국', alias: 'seoul' },
+	{ name: '부산', region: '대한민국', alias: 'busan' },
+	{ name: '인천', region: '대한민국', alias: 'incheon' },
+	{ name: '대구', region: '대한민국', alias: 'daegu' },
+	{ name: '제주', region: '대한민국', alias: 'jeju' },
+	{ name: '도쿄', region: '일본', alias: 'tokyo' },
+	{ name: '오사카', region: '일본', alias: 'osaka' },
+	{ name: '교토', region: '일본', alias: 'kyoto' },
+	{ name: '런던', region: '영국', alias: 'london' },
+	{ name: '뉴욕', region: '미국', alias: 'new york' }
+];
+
+export function filterCities(query: string, limit = 8): CityOption[] {
+	const q = query.trim().toLowerCase();
+	if (!q) {
+		return CITY_CATALOG.slice(0, limit);
+	}
+	return CITY_CATALOG.filter(
+		(item) =>
+			item.name.toLowerCase().includes(q) ||
+			item.region.toLowerCase().includes(q) ||
+			item.alias.includes(q)
+	).slice(0, limit);
+}
+
 export function emptyProfile(): ProfileData {
 	return {
 		[displayNameKey]: '',
@@ -119,7 +151,7 @@ export function emptyProfile(): ProfileData {
 }
 
 export function normalizeProfile(raw: Partial<ProfileData> | null | undefined): ProfileData {
-	if (!raw || typeof raw !== 'object' || !('handle' in raw)) {
+	if (!raw || typeof raw !== 'object' || (!('handle' in raw) && !('display_name' in raw))) {
 		return emptyProfile();
 	}
 	return {
