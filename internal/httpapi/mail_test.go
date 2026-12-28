@@ -43,24 +43,26 @@ INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',c
 	m.Roster[0] = persona.Sheet{
 		PersonaID: "a",
 		Profile: persona.Profile{
-			DisplayName:     persona.NaturalText{Text: "はるか"},
-			Handle:          "@haruka",
-			DisplayAge:      27,
-			Gender:          "female",
-			Hometown:        persona.NaturalText{Text: "도쿄"},
-			CurrentCity:     persona.NaturalText{Text: "도쿄"},
-			Country:         persona.NaturalText{Text: "일본"},
-			HometownNote:    persona.NaturalText{Text: "오래된 사진관 골목"},
-			ShortQuote:      persona.NaturalText{Text: "帰りにポストの影を撮った。"},
-			TimeZone:        "Asia/Tokyo",
-			DistanceKm:      1160,
-			ReplyTempo:      "hours_to_day",
-			ScheduleProfile: "weekday_office",
-			PrimaryLanguage: "ja",
-			Traits:          []string{"담백함"},
-			Interests:       []persona.NaturalText{{Text: "필름 사진"}},
-			Dislikes:        []persona.NaturalText{{Text: "SECRET_DISLIKE"}},
-			VisualBrief:     persona.NaturalText{Text: "SECRET_VISUAL_BRIEF"},
+			DisplayName:        persona.NaturalText{Text: "はるか"},
+			Handle:             "@haruka",
+			DisplayAge:         27,
+			Gender:             "female",
+			Hometown:           persona.NaturalText{Text: "도쿄"},
+			CurrentCity:        persona.NaturalText{Text: "도쿄"},
+			Country:            persona.NaturalText{Text: "일본"},
+			HometownNote:       persona.NaturalText{Text: "오래된 사진관 골목"},
+			HometownNoteNative: persona.NaturalText{Text: "古い写真館の路地"},
+			AboutMeNative:      persona.NaturalText{Text: "東京でフィルム写真を撮っています。"},
+			ShortQuote:         persona.NaturalText{Text: "帰りにポストの影を撮った。"},
+			TimeZone:           "Asia/Tokyo",
+			DistanceKm:         1160,
+			ReplyTempo:         "hours_to_day",
+			ScheduleProfile:    "weekday_office",
+			PrimaryLanguage:    "ja",
+			Traits:             []string{"담백함"},
+			Interests:          []persona.NaturalText{{Text: "필름 사진"}},
+			Dislikes:           []persona.NaturalText{{Text: "SECRET_DISLIKE"}},
+			VisualBrief:        persona.NaturalText{Text: "SECRET_VISUAL_BRIEF"},
 		},
 		Boundaries: []persona.NaturalText{{Text: "SECRET_BOUNDARY"}},
 	}
@@ -87,7 +89,7 @@ INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',c
 	call(1, "PUT", "people/a/favourite", "", 200)
 	for _, path := range []string{"people?language=ja", "people/a"} {
 		peopleBody := call(1, "GET", path, "", 200)
-		for _, want := range []string{`"favourite":true`, `"handle":"@haruka"`, `"age":27`, `"gender":"female"`, `"hometown":"도쿄"`, `"country":"일본"`, `"hometownNote":"오래된 사진관 골목"`, `"quote":"帰りにポストの影を撮った。"`, `"interests":["필름 사진"]`} {
+		for _, want := range []string{`"favourite":true`, `"handle":"@haruka"`, `"age":27`, `"gender":"female"`, `"hometown":"도쿄"`, `"country":"일본"`, `"hometownNote":"오래된 사진관 골목"`, `"hometownNoteNative":"古い写真館の路地"`, `"aboutNative":"東京でフィルム写真を撮っています。"`, `"quote":"帰りにポストの影を撮った。"`, `"interests":["필름 사진"]`} {
 			if !strings.Contains(peopleBody, want) {
 				t.Fatalf("%s missing %s in %s", path, want, peopleBody)
 			}

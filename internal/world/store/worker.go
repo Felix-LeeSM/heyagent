@@ -196,7 +196,10 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 		tag, err := tx.Exec(ctx, `UPDATE persona_world_state SET lease_until=$4::timestamptz+interval '3 minutes',lease_generation=$2,pending_catchup=$3
  WHERE persona_id=$1 AND lease_generation=$2::bigint-1 AND version=$5 AND status!='paused'
  AND EXISTS (SELECT FROM app_settings WHERE world_scheduler_state='active' AND last_user_active_at>$4::timestamptz-interval '14 days')`, r.id, r.Generation, r.Catchup, now, r.version)
-		if err != nil || tag.RowsAffected() != 1 {
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() != 1 {
 			return ErrUnavailable
 		}
 		claimed = true
@@ -233,7 +236,10 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 	saveErr := pgx.BeginFunc(ctx, w.Pool, func(tx pgx.Tx) error {
 		var version int64
 		if e := tx.QueryRow(ctx, "SELECT version FROM persona_world_state WHERE persona_id=$1 AND lease_generation=$2 FOR UPDATE", r.id, r.Generation).Scan(&version); e != nil {
-			return ErrUnavailable
+			if errors.Is(e, pgx.ErrNoRows) {
+				return ErrUnavailable
+			}
+			return e
 		}
 		if version != r.version {
 			code = world.ErrCodeWorldConflict
@@ -263,7 +269,10 @@ func (r run) finish(ctx context.Context, tx pgx.Tx, i, total int, at time.Time, 
 	}
 	tag, err := tx.Exec(ctx, `UPDATE persona_world_state SET lease_until=NULL,status=$3,attempt_count=$4,next_tick_at=$5,next_attempt_at=$6,pending_catchup=$7,last_error_code=nullif($8,'')
 WHERE persona_id=$1 AND lease_generation=$2 AND lease_until>$9 AND status!='paused' AND version=$10`, r.id, r.Generation, t.Status, t.Attempts, t.Next, retry, t.Catchup, string(code), at, r.version)
-	if err != nil || tag.RowsAffected() != 1 {
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() != 1 {
 		return ErrUnavailable
 	}
 	if code != "" {

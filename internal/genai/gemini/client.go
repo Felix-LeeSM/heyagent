@@ -127,7 +127,8 @@ func (c Client) GenerateWith(ctx context.Context, r Request, claim func(pgx.Tx) 
 		}
 		over := usage.Input > inCap || usage.Output > outCap || usage.Thinking > rate.Cap
 		if rate.Level != "" {
-			over = usage.Input > inCap || usage.Output+usage.Thinking > outCap+rate.Cap
+			combinedCap := outCap + rate.Cap
+			over = usage.Input > inCap || usage.Output > combinedCap || usage.Thinking > combinedCap-usage.Output
 		}
 		if over {
 			return nil, ErrResponse

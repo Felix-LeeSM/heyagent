@@ -124,6 +124,7 @@ func TestLocalQwenPreSendRejections(t *testing.T) {
 		{"non-loopback", "http://example.com:18125/v1", "qwen35-9b"},
 		{"userinfo", "http://user:pass@127.0.0.1:18125/v1", "qwen35-9b"},
 		{"query", "http://127.0.0.1:18125/v1?a=1", "qwen35-9b"},
+		{"force-query", "http://127.0.0.1:18125/v1?", "qwen35-9b"},
 		{"fragment", "http://127.0.0.1:18125/v1#x", "qwen35-9b"},
 		{"empty-model", "http://127.0.0.1:18125/v1", ""},
 		{"bad-model", "http://127.0.0.1:18125/v1", "bad model!"},
@@ -252,9 +253,15 @@ func TestLocalQwenResponseErrorsAndPrivacy(t *testing.T) {
 	if redirectHits.Load() != 0 {
 		t.Fatalf("redirect target received %d requests", redirectHits.Load())
 	}
-	var timedOutRows int
+	var timedOutRows, reservedRows, failedRows int
 	if err := p.QueryRow(ctx, "SELECT count(*) FROM ai_budget_ledger WHERE status='failed' AND error_code='E_TIMEOUT' AND settled_micros IS NULL").Scan(&timedOutRows); err != nil || timedOutRows != 1 {
 		t.Fatalf("expected 1 E_TIMEOUT failed row, got %d (%v)", timedOutRows, err)
+	}
+	if err := p.QueryRow(ctx, "SELECT count(*) FROM ai_budget_ledger WHERE status='reserved'").Scan(&reservedRows); err != nil || reservedRows != 0 {
+		t.Fatalf("expected 0 reserved rows, got %d (%v)", reservedRows, err)
+	}
+	if err := p.QueryRow(ctx, "SELECT count(*) FROM ai_budget_ledger WHERE status='failed' AND settled_micros IS NULL").Scan(&failedRows); err != nil || failedRows != 11 {
+		t.Fatalf("expected 11 failed rows with NULL settled_micros, got %d (%v)", failedRows, err)
 	}
 }
 
