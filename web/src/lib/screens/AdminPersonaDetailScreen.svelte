@@ -13,23 +13,24 @@ import {
 	replyTempoLabel,
 	scheduleProfileLabel
 } from '#lib/domain/operator.ts';
+import { adminPathFor } from '#lib/domain/routes.ts';
 import OperatorHeader from '#lib/screens/OperatorHeader.svelte';
 import { createPersonaDetailState } from '#lib/state/personaDetail.svelte.ts';
 
 interface Props {
 	initialPersonaId?: string;
-	onSelectPersona?: (personaId: string) => void;
 	onLogout: () => void;
 }
 
-let { initialPersonaId = '', onSelectPersona, onLogout }: Props = $props();
+let { initialPersonaId = '', onLogout }: Props = $props();
 
 const ctrl = createPersonaDetailState();
 
-function handleSelect(id: string): void {
-	onSelectPersona?.(id);
-	void ctrl.select(id);
-}
+$effect(() => {
+	if (ctrl.people.length > 0 && initialPersonaId && initialPersonaId !== ctrl.selectedId) {
+		void ctrl.select(initialPersonaId);
+	}
+});
 
 onMount(() => {
 	void ctrl.loadRoster(initialPersonaId);
@@ -57,11 +58,11 @@ onMount(() => {
 				{#each ctrl.people as person (person.id)}
 					{@const active = ctrl.selectedId === person.id}
 					<Button
+						href={adminPathFor('persona', person.id)}
 						variant={active ? 'default' : 'outline'}
 						size="sm"
-						aria-pressed={active}
+						aria-current={active ? 'page' : undefined}
 						class="min-h-9 rounded-full px-3 text-caption"
-						onclick={() => handleSelect(person.id)}
 					>
 						<span>{personaLabel(person)}</span>
 					</Button>

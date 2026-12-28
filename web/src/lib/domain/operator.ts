@@ -87,6 +87,7 @@ export type AdminReport = {
 	limit: number;
 	paused: boolean;
 	models: string[];
+	availableModels?: string[];
 	scheduler: string;
 	lastActive: string | null;
 	people: WorldPerson[];

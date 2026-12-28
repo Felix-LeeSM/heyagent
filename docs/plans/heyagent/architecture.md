@@ -146,6 +146,6 @@ Admin 화면은 데스크톱 와이드 운영 대시보드(`/admin`)와 독립 �
 1. **예산·사용자별 비용과 답장 작업 큐 (`/admin`)**: UTC 월 예산 스택 게이지, `답장 생성(reply)` vs `공용 월드 틱(world_tick)` 분리 집계, 최근 7일 호출 막대 차트, 사용자별 누적 비용, 답장 작업 상태 목록.
 2. **LLM 호출 감사 로그 (`GET /api/admin/llm-calls`)**: `ai_budget_ledger` 기반의 사유·관여 사용자·캐릭터·모델·오류 코드·토큰·비용·지연 시간과 사용자·펜팔·사유·상태 4종 필터.
 3. **월드 관측 (`GET /api/admin/world-status`, `/admin/world`)**: `workerEnabled`를 포함한 실효 가동 상태, `D-14` 휴면 게이지, 16인×7일 타임라인·사건 밀도 보드, 캐릭터별 공개 메타·장기 목표·`daily_anchors`·`persona_episodes`·공개 `persona_events`.
-4. **수동 제어 API**: ① 초대(24시간)·복구(15분) 링크 발급(`POST /api/admin/invites`, `POST /api/admin/recovery-codes`), ② 월 예산(USD)·허용 모델·`ai_calls_paused` 변경(`PATCH /api/admin/settings`), ③ 보류 답장 재시도·포기(`POST /api/admin/reply-jobs/{id}/retry`, `POST /api/admin/reply-jobs/{id}/abandon`), ④ 캐릭터 월드 틱 수동 1회 실행·일시정지 토글(`POST /api/admin/world/{persona_id}/tick`, `PATCH /api/admin/world/{persona_id}/pause`).
+4. **수동 제어 API**: ① 초대(7일)·복구(24시간) 링크 발급(`POST /api/admin/invites`, `POST /api/admin/recovery-codes`), ② 월 예산(USD)·허용 모델·`ai_calls_paused` 변경(`PATCH /api/admin/settings`), ③ 보류 답장 재시도·포기(`POST /api/admin/reply-jobs/{id}/retry`, `POST /api/admin/reply-jobs/{id}/abandon`), ④ 캐릭터 월드 틱 수동 1회 실행·일시정지 토글(`POST /api/admin/world/{persona_id}/tick`, `PATCH /api/admin/world/{persona_id}/pause`).
 
 사용자 화면의 동작은 [우편함에서 프로필까지](goals-and-scope.md#mail-screens)를 따른다.

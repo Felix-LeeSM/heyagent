@@ -12,10 +12,16 @@ import (
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
 )
 
-func (a API) RegisterAudit(mux *http.ServeMux, roster []persona.Sheet, workerEnabled bool) {
+func (a API) RegisterAudit(mux *http.ServeMux, roster []persona.Sheet, workerEnabled bool, availableModels ...string) {
+	available := make([]string, 0, len(availableModels))
+	for _, m := range availableModels {
+		if m != "" {
+			available = append(available, m)
+		}
+	}
 	mux.HandleFunc("GET /api/admin/llm-calls", a.Guard(true, a.calls))
 	mux.HandleFunc("GET /api/admin/world-status", a.Guard(true, func(w http.ResponseWriter, r *http.Request, u auth.Account) {
-		a.status(w, r, u, roster, workerEnabled)
+		a.status(w, r, u, roster, workerEnabled, available)
 	}))
 	mux.HandleFunc("GET /api/admin/personas/{id}", a.Guard(true, func(w http.ResponseWriter, r *http.Request, _ auth.Account) {
 		a.personaDetail(w, r, roster)
@@ -127,7 +133,7 @@ type adminPersonaView struct {
 	Zone     string `json:"zone,omitempty"`
 }
 
-func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, roster []persona.Sheet, workerEnabled bool) {
+func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, roster []persona.Sheet, workerEnabled bool, availableModels []string) {
 	ctx := r.Context()
 	settings, err := a.Budget.GetSettings(ctx)
 	if err != nil {
@@ -184,17 +190,18 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 		queue = []mail.AdminJob{}
 	}
 	respond(w, map[string]any{
-		"limit":         settings.Limit,
-		"paused":        settings.Paused,
-		"models":        settings.Models,
-		"scheduler":     settings.Scheduler,
-		"lastActive":    settings.LastActive,
-		"time":          settings.Time,
-		"people":        people,
-		"users":         users,
-		"queue":         queue,
-		"languages":     languages,
-		"workerEnabled": workerEnabled,
+		"limit":           settings.Limit,
+		"paused":          settings.Paused,
+		"models":          settings.Models,
+		"availableModels": availableModels,
+		"scheduler":       settings.Scheduler,
+		"lastActive":      settings.LastActive,
+		"time":            settings.Time,
+		"people":          people,
+		"users":           users,
+		"queue":           queue,
+		"languages":       languages,
+		"workerEnabled":   workerEnabled,
 	})
 }
 

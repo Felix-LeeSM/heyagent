@@ -50,7 +50,7 @@ func (s Store) SaveProfile(ctx context.Context, userID int64, p auth.Profile) (s
 }
 
 func (s Store) CreateInvite(ctx context.Context, token string) error {
-	_, err := s.Pool.Exec(ctx, "INSERT INTO invite_codes(code_hash,expires_at) VALUES($1,now()+interval '24 hours')", auth.Digest(token))
+	_, err := s.Pool.Exec(ctx, "INSERT INTO invite_codes(code_hash,expires_at) VALUES($1,now()+interval '7 days')", auth.Digest(token))
 	if isConstraintError(err) {
 		return ErrConflict
 	}
@@ -58,7 +58,7 @@ func (s Store) CreateInvite(ctx context.Context, token string) error {
 }
 
 func (s Store) CreateRecoveryCode(ctx context.Context, token string, userID int64) error {
-	_, err := s.Pool.Exec(ctx, "INSERT INTO recovery_codes(code_hash,user_id,expires_at) VALUES($1,$2,now()+interval '15 minutes')", auth.Digest(token), userID)
+	_, err := s.Pool.Exec(ctx, "INSERT INTO recovery_codes(code_hash,user_id,expires_at) VALUES($1,$2,now()+interval '24 hours')", auth.Digest(token), userID)
 	if isConstraintError(err) {
 		return ErrConflict
 	}

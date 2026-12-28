@@ -94,7 +94,8 @@ func main() {
 			slog.Error("authentication unavailable")
 			os.Exit(1)
 		}
-		handler, err = wrapLocalNoAuth(ctx, accounts, mux)
+		guarded := httpapi.API{Accounts: accounts}.GuardAdminPages(mux)
+		handler, err = wrapLocalNoAuth(ctx, accounts, guarded)
 		if err != nil {
 			slog.Error("authentication unavailable")
 			os.Exit(1)

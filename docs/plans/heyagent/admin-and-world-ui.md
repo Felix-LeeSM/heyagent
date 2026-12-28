@@ -19,7 +19,7 @@ status: draft
   - `web/src/routes/admin/+page.svelte` → `web/build/admin.html` (`GET /admin`): `AdminDashboardScreen.svelte`.
   - `web/src/routes/admin/world/+page.svelte` → `web/build/admin/world.html` (`GET /admin/world`): `WorldTimelineScreen.svelte`.
   - `web/src/routes/admin/persona/+page.svelte` → `web/build/admin/persona.html` (`GET /admin/persona?id=<persona_id>`): `AdminPersonaDetailScreen.svelte`.
-- `web/embed.go`는 릴리스 빌드에서 위 정적 HTML 경로와 `/threads/{id}`·`/pool/{id}` 폴백을 명시 allowlist로만 서빙하며, `/api/unknown`·`/metrics`·`/prototype/penpal`·`/_app/`는 `404`로 유지한다. 비관리자나 비로그인 사용자는 안내 화면과 홈 링크만 보며 API(`/api/admin/*`)는 동일하게 `401`로 차단된다.
+- `web/embed.go`는 릴리스 빌드에서 위 정적 HTML 경로와 `/threads/{id}`·`/pool/{id}` 폴백을 명시 allowlist로만 서빙하며, `/api/unknown`·`/metrics`·`/prototype/penpal`·`/_app/`는 `404`로 유지한다. 운영 서버(`internal/httpapi/auth.go#GuardAdminPages`)는 비관리자·미로그인 요청의 `/admin`·`/admin/*` HTML 경로에 `404`를 반환하고 API(`/api/admin/*`)는 `401`로 차단한다.
 - 우편함 상단 헤더의 `관리` 버튼과 내 프로필의 `운영 현황`·`펜팔들의 하루` 메뉴, `OperatorHeader.svelte`의 이동 링크는 전체 새로고침 없이 SvelteKit 클라이언트 라우팅으로 전환한다.
 
 ## 실효 가동 상태 배너 (`worldStatus.ts`) <a id="runtime-status"></a>

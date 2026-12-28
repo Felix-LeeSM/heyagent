@@ -7,6 +7,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/Felix-LeeSM/heyagent/internal/auth"
 	"github.com/Felix-LeeSM/heyagent/internal/auth/store"
@@ -102,6 +103,25 @@ func (a API) Guard(admin bool, next func(http.ResponseWriter, *http.Request, aut
 		}
 		next(w, r, account)
 	}
+}
+
+// GuardAdminPages returns 404 for anonymous or non-admin requests to /admin* HTML routes.
+func (a API) GuardAdminPages(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/admin" || strings.HasPrefix(r.URL.Path, "/admin/") {
+			c, err := r.Cookie(sessionCookie)
+			if err != nil {
+				http.NotFound(w, r)
+				return
+			}
+			account, err := a.Accounts.Session(r.Context(), c.Value)
+			if err != nil || !account.Allows(true) {
+				http.NotFound(w, r)
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func deny(w http.ResponseWriter) { w.WriteHeader(http.StatusUnauthorized) }

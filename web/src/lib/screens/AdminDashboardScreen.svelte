@@ -1,9 +1,8 @@
 <script lang="ts">
-import { ArrowRight, Globe2 } from '@lucide/svelte';
 import { onMount } from 'svelte';
 import { Badge } from '#lib/components/ui/badge/index.ts';
-import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
+import LoadingState from '#lib/components/ui/LoadingState.svelte';
 import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
 import {
 	callPurposeLabel,
@@ -14,7 +13,6 @@ import {
 	jobStatusLabel,
 	runtimeToneToBadge,
 	schedulerLabel,
-	stageOf,
 	summarizeCalls
 } from '#lib/domain/operator.ts';
 import OperatorControlsPanel from '#lib/screens/OperatorControlsPanel.svelte';
@@ -23,11 +21,10 @@ import { createOperatorState } from '#lib/state/operator.svelte.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
 
 interface Props {
-	onNavigate: (view: 'dashboard' | 'world' | 'persona', personaId?: string) => void;
 	onLogout: () => void;
 }
 
-let { onNavigate, onLogout }: Props = $props();
+let { onLogout }: Props = $props();
 
 const ctrl = createOperatorState({
 	notify: (message) => toast.show(message)
@@ -71,7 +68,7 @@ onMount(() => {
 			{@const data = ctrl.report}
 			{@const runtime = ctrl.runtime}
 			{@const tone = runtimeToneToBadge(runtime.tone)}
-			<section class="grid gap-4 rounded-panel border p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:p-5 {bannerToneClasses[tone as keyof typeof bannerToneClasses] ?? bannerToneClasses.info}">
+			<section class="grid gap-4 rounded-panel border p-4 sm:p-5 {bannerToneClasses[tone as keyof typeof bannerToneClasses] ?? bannerToneClasses.info}">
 				<div class="grid min-w-0 gap-1">
 					<div class="flex flex-wrap items-center gap-2">
 						<Badge tone="outline" class="border-transparent bg-card/85 px-2.5 text-micro text-ink-1">
@@ -84,15 +81,6 @@ onMount(() => {
 					<h2 class="text-lg font-bold text-ink-1">{runtime.headline}</h2>
 					<p class="text-caption leading-relaxed text-ink-2">{runtime.detail}</p>
 				</div>
-				<Button
-					variant="outline"
-					class="min-h-11 rounded-tile border-transparent bg-card px-4 text-caption text-accent hover:bg-tile"
-					onclick={() => onNavigate('world')}
-				>
-					<Globe2 size={16} aria-hidden="true" />
-					<span>펜팔들의 하루 열기</span>
-					<ArrowRight size={15} aria-hidden="true" />
-				</Button>
 			</section>
 
 			<div class="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-12">
@@ -280,7 +268,7 @@ onMount(() => {
 					</Card>
 				</div>
 
-				<aside class="grid min-w-0 gap-5 lg:col-span-4">
+				<aside class="grid min-w-0 gap-5 lg:sticky lg:top-20 lg:col-span-4">
 					{#key data}
 						<OperatorControlsPanel
 							{data}
@@ -290,33 +278,13 @@ onMount(() => {
 							onSaveSettings={(settings) => ctrl.saveSettings(settings)}
 							onRetryJob={(jobId) => ctrl.retryJob(jobId)}
 							onAbandonJob={(jobId) => ctrl.abandonJob(jobId)}
-							onOpenWorld={() => onNavigate('world')}
 						/>
 					{/key}
 
-					<Card variant="bordered" class="gap-2.5 rounded-panel p-4">
-						<div class="flex items-center justify-between gap-2">
-							<h2 class="text-base font-bold text-ink-1">펜팔 일상 요약</h2>
-							<Button variant="ghost" size="text" class="text-accent hover:underline" onclick={() => onNavigate('world')}>
-								전체 보기
-							</Button>
-						</div>
-						<p class="text-caption text-ink-2">
-							{data.people.length}명 펜팔의 일정표·일상 장면·에피소드와 상세 설정을 전용 화면에서 확인할 수 있어요.
-						</p>
-						<div class="flex flex-wrap gap-1.5">
-							{#each ['정지', '실행 중', '재시도', '오류', '대기', '예정'] as label (label)}
-								{@const count = data.people.filter((p) => stageOf(p, ctrl.now) === label).length}
-								{#if count > 0}
-									<Badge tone="neutral" class="px-2.5 py-1 text-micro tnum">{label} {count}</Badge>
-								{/if}
-							{/each}
-						</div>
-					</Card>
 				</aside>
 			</div>
 		{:else if !ctrl.error}
-			<p class="py-16 text-center text-caption text-ink-3">운영 현황을 불러오는 중…</p>
+			<LoadingState label="운영 현황을 불러오는 중…" />
 		{/if}
 	</main>
 </div>
