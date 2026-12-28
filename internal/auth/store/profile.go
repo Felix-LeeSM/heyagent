@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/Felix-LeeSM/heyagent/internal/auth"
 	"github.com/jackc/pgx/v5"
@@ -24,21 +25,28 @@ func (s Store) GetProfile(ctx context.Context, userID int64) (auth.Profile, erro
 	return p, err
 }
 
-func (s Store) SaveProfile(ctx context.Context, userID int64, p auth.Profile) error {
+func (s Store) SaveProfile(ctx context.Context, userID int64, p auth.Profile) (string, error) {
 	interests := p.Interests
 	if interests == nil {
 		interests = []string{}
 	}
-	_, err := s.Pool.Exec(ctx, `INSERT INTO user_profiles(user_id,display_name,handle,city,bio,interests,japanese_level,english_level)
+	handle := p.Handle
+	if handle == "" {
+		handle = fmt.Sprintf("user_%d", userID)
+	}
+	// Preserve the handle assigned on initial profile creation; subsequent updates ignore p.Handle.
+	var savedHandle string
+	err := s.Pool.QueryRow(ctx, `INSERT INTO user_profiles(user_id,display_name,handle,city,bio,interests,japanese_level,english_level)
  VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
  ON CONFLICT (user_id) DO UPDATE SET
- display_name=excluded.display_name,handle=excluded.handle,city=excluded.city,bio=excluded.bio,
- interests=excluded.interests,japanese_level=excluded.japanese_level,english_level=excluded.english_level`,
-		userID, p.Name, p.Handle, p.City, p.Bio, interests, p.Japanese, p.English)
+ display_name=excluded.display_name,city=excluded.city,bio=excluded.bio,
+ interests=excluded.interests,japanese_level=excluded.japanese_level,english_level=excluded.english_level
+ RETURNING handle`,
+		userID, p.Name, handle, p.City, p.Bio, interests, p.Japanese, p.English).Scan(&savedHandle)
 	if isConstraintError(err) {
-		return ErrConflict
+		return "", ErrConflict
 	}
-	return err
+	return savedHandle, err
 }
 
 func (s Store) CreateInvite(ctx context.Context, token string) error {

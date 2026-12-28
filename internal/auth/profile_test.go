@@ -21,6 +21,7 @@ func TestProfileValid(t *testing.T) {
 		want bool
 	}{
 		{"valid full", Profile{Name: "하나", Handle: "hana_01", City: "서울", Bio: "안녕", Interests: []string{"영화"}, Japanese: 2, English: 3}, true},
+		{"valid empty handle", Profile{Name: "하나", Handle: "", Japanese: 1, English: 2}, true},
 		{"blank name", Profile{Name: "   ", Handle: "hana", Japanese: 1, English: 1}, false},
 		{"long name", Profile{Name: strings.Repeat("가", 65), Handle: "hana", Japanese: 1, English: 1}, false},
 		{"bad handle", Profile{Name: "하나", Handle: "hana-01", Japanese: 1, English: 1}, false},
