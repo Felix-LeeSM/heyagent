@@ -20,6 +20,20 @@ const person = $derived(mail.findPerson(page.params.personaId ?? ''));
 		onOpenThread={(target) => void goto(threadPath(target.id))}
 		onToggleFavourite={(target) => void mail.toggleFavourite(target)}
 	/>
+{:else if mail.error}
+	<main class="grid flex-1 place-content-center gap-3 px-6 py-20 text-center">
+		<p role="alert" class="rounded-tile bg-error-bg px-4 py-3 text-caption font-semibold text-error-ink">
+			{mail.error}
+		</p>
+		<div class="flex flex-wrap justify-center gap-2">
+			<Button variant="outline" class="min-h-11 rounded-tile px-4 text-sm" onclick={() => void mail.load()}>
+				다시 시도
+			</Button>
+			<Button href="/pool" class="min-h-11 rounded-tile px-4 text-sm">
+				펜팔 찾기로 돌아가기
+			</Button>
+		</div>
+	</main>
 {:else if !mail.loaded}
 	<p class="py-20 text-center text-caption text-ink-3">불러오는 중…</p>
 {:else}

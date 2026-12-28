@@ -125,6 +125,7 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 	}
 
 	async function load(): Promise<void> {
+		error = '';
 		try {
 			const [list, mail] = await Promise.all([
 				resolved.client.mail.listPeople(),

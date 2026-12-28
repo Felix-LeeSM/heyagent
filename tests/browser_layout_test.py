@@ -1022,30 +1022,60 @@ def check_router_navigation(browser, base: str) -> None:
     }
     persona_detail = {
         "id": "haruka",
+        "version": 1,
+        "asOf": "2026-12-01",
         "profile": {
-            "id": "haruka",
             "name": "はるか",
+            "handle": "@haruka",
+            "language": "ja",
+            "gender": "female",
+            "birthDate": "1999-01-12",
+            "age": 27,
+            "hometown": "도쿄",
             "city": "도쿄",
             "country": "일본",
-            "language": "ja",
             "zone": "Asia/Tokyo",
-            "job": "사진가",
-            "age": 27,
-            "gender": "female",
-            "hometown": "도쿄",
-            "replyTempo": "normal",
-            "photoCadence": "normal",
-            "scheduleProfile": "weekday",
-            "bio": "테스트 소개",
+            "distanceKm": 1160,
+            "replyTempo": "half_day_to_day",
+            "scheduleProfile": "weekday_office",
+            "photoCadence": "frequent",
+            "paceLabel": "반나절~하루",
             "traits": ["담백함"],
             "interests": ["사진"],
-            "goals": [],
-            "styleNotes": [],
-            "exampleLetters": [],
-            "dailyAnchors": {"meal": "라멘", "commute": "전철", "detail": "필름"},
+            "dislikes": ["단체 스포츠"],
+            "quote": "테스트 한마디",
+            "aboutNative": "テスト紹介",
+            "about": "테스트 소개",
+            "hometownNote": "도쿄 소개",
+            "avatarPhotoId": "haruka-avatar",
+            "visualBrief": "자연광",
         },
-        "episodes": [],
-        "events": [],
+        "initialWorldState": {
+            "currentStatus": "산책 중",
+            "activeGoalNote": "필름 한 롤",
+            "anchors": {"meal": "라멘", "commute": "전철", "detail": "필름"},
+        },
+        "base": {
+            "upbringingAndHabit": "습관",
+            "educationAndWork": "사진가",
+            "weekdayAndWeekendRoutine": "루틴",
+            "moneyContradiction": {"usual": "절약", "exception": "필름"},
+            "people": [],
+            "voice": {
+                "register": "담백한 반말",
+                "lengthRhythm": "짧은 문단",
+                "humorEmoji": "이모지 적음",
+                "avoids": ["과장"],
+                "sampleLetters": {
+                    "ordinaryDay": "평범한 하루",
+                    "afterLongSilence": "오랜만",
+                    "disagreementOrBoundary": "다른 생각",
+                },
+            },
+        },
+        "trusted": [],
+        "boundaries": ["실명 비공개"],
+        "photoCatalog": [],
     }
 
     def handle(route):
@@ -1093,7 +1123,7 @@ def check_router_navigation(browser, base: str) -> None:
     page.go_forward()
     page.wait_for_url(f"{base.rstrip('/')}/threads/haruka")
 
-    # Deep links for dynamic routes
+    # Deep links for dynamic routes + admin SPA transition without full document reload
     page.goto(f"{base.rstrip('/')}/threads/haruka", wait_until="networkidle")
     page.get_by_role("button", name="편지 쓰기", exact=True).wait_for()
     page.goto(f"{base.rstrip('/')}/pool/haruka", wait_until="networkidle")
@@ -1107,12 +1137,41 @@ def check_router_navigation(browser, base: str) -> None:
     page.goto(f"{base.rstrip('/')}/profile", wait_until="networkidle")
     page.get_by_role("button", name="랜딩 화면 보기", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/landing")
-    page.goto(f"{base.rstrip('/')}/admin", wait_until="networkidle")
+    page.goto(f"{base.rstrip('/')}/inbox", wait_until="networkidle")
+    page.evaluate("() => { window.__spaMarker = 'alive'; }")
+    page.get_by_role("button", name="관리", exact=True).click()
+    page.wait_for_url(f"{base.rstrip('/')}/admin")
     page.get_by_role("heading", name="운영 대시보드").wait_for()
+    assert page.evaluate("() => window.__spaMarker") == "alive", "expected SPA navigation to /admin"
     page.get_by_role("link", name="펜팔들의 하루", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/admin/world")
     page.get_by_role("link", name="페르소나 설정", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/admin/persona")
+    assert page.evaluate("() => window.__spaMarker") == "alive", "expected SPA navigation across /admin/*"
+
+    # Deep-link query param on /admin/persona?id=haruka
+    page.goto(f"{base.rstrip('/')}/admin/persona?id=haruka", wait_until="networkidle")
+    page.get_by_role("heading", name="페르소나 설정").wait_for()
+
+    # Deep-link error state and retry recovery when /api/people fails on /threads/haruka
+    fail_people = {"enabled": True}
+
+    def fail_handle(route):
+        if fail_people["enabled"] and route.request.url.endswith("/api/people"):
+            route.fulfill(status=500, body="error")
+            return
+        handle(route)
+
+    err_page = context.new_page()
+    err_page.set_default_timeout(5000)
+    err_page.on("pageerror", lambda err: errors.append(str(err)))
+    err_page.route("**/api/**", fail_handle)
+    err_page.goto(f"{base.rstrip('/')}/threads/haruka", wait_until="networkidle")
+    err_page.get_by_role("alert").wait_for()
+    fail_people["enabled"] = False
+    err_page.get_by_role("button", name="다시 시도", exact=True).click()
+    err_page.get_by_role("button", name="편지 쓰기", exact=True).wait_for()
+    err_page.close()
 
     assert not errors, errors
     context.close()

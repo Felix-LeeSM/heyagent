@@ -100,6 +100,11 @@ describe('domain/routes', () => {
 			expected: null
 		},
 		{
+			name: 'redirects authenticated user with invite code to /login',
+			input: { pathname: '/inbox', ready: true, authenticated: true, hasInviteCode: true },
+			expected: '/login'
+		},
+		{
 			name: 'redirects authenticated user on / to /inbox',
 			input: { pathname: '/', ready: true, authenticated: true, hasInviteCode: false },
 			expected: '/inbox'

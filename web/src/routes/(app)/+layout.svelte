@@ -65,7 +65,7 @@ afterNavigate(({ from, to }) => {
 	if (fromPath === '/profile' && toPath !== '/profile') {
 		mail.editingProfile = false;
 	}
-	if (mail.account && toPath && tabForPath(toPath) !== null) {
+	if (mail.account && !mail.pending && toPath && tabForPath(toPath) !== null) {
 		mail.refreshDrafts();
 		void mail.load();
 	}
