@@ -155,9 +155,11 @@ const langOptions = [
 									</span>
 								</div>
 
-								<p class="line-clamp-2 text-caption leading-snug text-ink-2 [overflow-wrap:anywhere]">
-									{person.status}
-								</p>
+								{#if person.quote}
+									<p class="line-clamp-2 text-caption leading-snug text-ink-2 [overflow-wrap:anywhere]">
+										{person.quote}
+									</p>
+								{/if}
 
 								{#if interests.length > 0}
 									<div class="flex flex-wrap items-center gap-1">

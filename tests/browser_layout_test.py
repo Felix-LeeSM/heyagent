@@ -245,6 +245,7 @@ def check_composer(browser, base, width, scale):
                         "traits": ["반말"],
                         "city": "Tokyo",
                         "status": "a" * 200,
+                        "quote": "a" * 200,
                         "about": "b" * 200,
                     }
                 ],
@@ -1013,6 +1014,7 @@ def check_router_navigation(browser, base: str) -> None:
         "pace": "반나절~하루",
         "language": "ja",
         "status": "퇴근길",
+        "quote": "테스트 한마디",
         "traits": ["담백함"],
         "about": "도쿄에서 사진 찍고 있어요.",
         "favourite": False,
@@ -1180,6 +1182,8 @@ def check_router_navigation(browser, base: str) -> None:
     nav = page.get_by_role("navigation", name="주 메뉴")
     nav.get_by_role("link", name="펜팔 찾기", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/pool")
+    page.get_by_text("테스트 한마디", exact=True).wait_for()
+    assert page.get_by_text("퇴근길", exact=False).count() == 0, "pool list must not expose world current_status"
     page.get_by_role("button", name="はるか").first.click()
     page.wait_for_url(f"{base.rstrip('/')}/pool/haruka")
     page.get_by_role("button", name="편지함 열기", exact=True).click()
