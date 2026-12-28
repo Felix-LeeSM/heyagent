@@ -6,6 +6,7 @@ import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
 import Photo from '#lib/components/ui/Photo.svelte';
 import {
+	avatarPhoto,
 	formatLocalTime,
 	formatPaceText,
 	formatPartnerLocation,
@@ -67,7 +68,7 @@ const paceSentence = $derived(formatPaceText(person.pace));
 		<section class="grid shrink-0 gap-3 border-b border-hairline bg-accent-soft px-4 pt-5 pb-5">
 			<div class="flex min-w-0 items-center gap-3.5">
 				<Photo
-					photo={{ src: `/api/avatars/${person.id}` }}
+					photo={avatarPhoto(person.id, '88px')}
 					fallback={person.name}
 					alt=""
 					class="size-22 shrink-0 rounded-panel border border-hairline"

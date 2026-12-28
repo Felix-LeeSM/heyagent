@@ -5,7 +5,7 @@ import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
 import Photo from '#lib/components/ui/Photo.svelte';
-import { filterPoolPeople, formatLocalTime, type Penpal } from '#lib/domain/mail.ts';
+import { avatarPhoto, filterPoolPeople, formatLocalTime, type Penpal } from '#lib/domain/mail.ts';
 
 interface Props {
 	people: Penpal[];
@@ -137,7 +137,7 @@ const langOptions = [
 							onclick={() => onSelect(person)}
 						>
 							<Photo
-								photo={{ src: `/api/avatars/${person.id}` }}
+								photo={avatarPhoto(person.id, '64px')}
 								fallback={person.name}
 								alt=""
 								class="size-16 shrink-0 rounded-panel border border-hairline"
@@ -186,7 +186,7 @@ const langOptions = [
 						>
 							<div class="relative w-full">
 								<Photo
-									photo={{ src: `/api/avatars/${person.id}` }}
+									photo={avatarPhoto(person.id, '180px')}
 									fallback={person.name}
 									alt=""
 									class="aspect-square w-full"

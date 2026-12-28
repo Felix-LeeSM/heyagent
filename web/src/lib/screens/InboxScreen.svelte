@@ -13,7 +13,7 @@ import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
 import Photo from '#lib/components/ui/Photo.svelte';
-import type { Penpal } from '#lib/domain/mail.ts';
+import { avatarPhoto, type Penpal } from '#lib/domain/mail.ts';
 import type { DraftCardView, InboxCardView } from '#lib/state/mailbox.svelte.ts';
 
 interface Props {
@@ -99,7 +99,7 @@ let {
 						<span class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2 px-4 py-3">
 							<span class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5">
 								<Photo
-									photo={{ src: `/api/avatars/${card.person.id}` }}
+									photo={avatarPhoto(card.person.id, '40px')}
 									fallback={card.person.name}
 									alt=""
 									class="row-span-2 size-10 rounded-full"
@@ -129,7 +129,7 @@ let {
 						<span class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-2.5 px-4 py-3">
 							<span class="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2.5">
 								<Photo
-									photo={{ src: `/api/avatars/${card.thread.personaId}` }}
+									photo={avatarPhoto(card.thread.personaId, '40px')}
 									fallback={card.thread.name}
 									alt=""
 									class="row-span-2 size-10 rounded-full"

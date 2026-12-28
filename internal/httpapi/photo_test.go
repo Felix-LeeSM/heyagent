@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"image"
+	"image/color"
+	"image/jpeg"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -12,6 +15,7 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/auth/store"
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
 	mail "github.com/Felix-LeeSM/heyagent/internal/letters/store"
+	"github.com/Felix-LeeSM/heyagent/internal/photos"
 )
 
 func TestPrivateETag(t *testing.T) {
@@ -76,5 +80,89 @@ INSERT INTO letter_photos(letter_id,source,object_key,thumb_object_key,width,hei
 	get(2, "photos/"+catalog, "*", 403, "")
 	if calls != 4 {
 		t.Fatal(calls)
+	}
+}
+
+func TestPhotoCacheHeadersAndVariants(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	if _, err := p.Exec(ctx, `INSERT INTO users(id,is_admin) VALUES(1,false);
+INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a');
+INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,delivered_at) VALUES(1,1,1,'user','[]','',now(),now());
+INSERT INTO letter_photos(letter_id,source,object_key,thumb_object_key,width,height,catalog_photo_id) VALUES(1,'user_upload','full','thumb',400,400,NULL);`); err != nil {
+		t.Fatal(err)
+	}
+	var photoID string
+	if err := p.QueryRow(ctx, "SELECT id::text FROM letter_photos WHERE letter_id=1").Scan(&photoID); err != nil {
+		t.Fatal(err)
+	}
+	src := image.NewRGBA(image.Rect(0, 0, 400, 400))
+	for y := range 400 {
+		for x := range 400 {
+			src.Set(x, y, color.RGBA{R: uint8(x % 256), G: uint8(y % 256), B: 120, A: 255})
+		}
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, src, &jpeg.Options{Quality: 85}); err != nil {
+		t.Fatal(err)
+	}
+	jpegBytes := buf.Bytes()
+
+	mux := http.NewServeMux()
+	calls := 0
+	m := Media{
+		API:     API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}},
+		Avatars: map[string]string{"a": "avatar-key"},
+		Get:     func(_ context.Context, _ string) ([]byte, error) { calls++; return jpegBytes, nil },
+	}
+	m.Register(mux)
+	tok := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,1,now(),now()+interval '1 hour')", auth.Digest(tok)); err != nil {
+		t.Fatal(err)
+	}
+	do := func(path string) *httptest.ResponseRecorder {
+		t.Helper()
+		req := httptest.NewRequestWithContext(ctx, "GET", "/api/"+path, nil)
+		req.Header.Set("Cookie", sessionCookie+"="+tok)
+		res := httptest.NewRecorder()
+		mux.ServeHTTP(res, req)
+		return res
+	}
+	sm := do("avatars/a?size=sm")
+	md := do("avatars/a?size=md")
+	lg := do("avatars/a?size=lg")
+	bad := do("avatars/a?size=huge")
+	if sm.Code != 200 || md.Code != 200 || lg.Code != 200 || bad.Code != 400 {
+		t.Fatalf("unexpected codes: sm=%d md=%d lg=%d bad=%d", sm.Code, md.Code, lg.Code, bad.Code)
+	}
+	if sm.Header().Get("Cache-Control") != photos.AvatarCacheControl || sm.Header().Get("Vary") != "Cookie" {
+		t.Fatalf("bad avatar headers: cc=%q vary=%q", sm.Header().Get("Cache-Control"), sm.Header().Get("Vary"))
+	}
+	if sm.Header().Get("ETag") == md.Header().Get("ETag") || md.Header().Get("ETag") == lg.Header().Get("ETag") {
+		t.Fatal("variant ETags must differ")
+	}
+	for name, tc := range map[string]struct {
+		body []byte
+		want int
+	}{"sm": {sm.Body.Bytes(), 96}, "md": {md.Body.Bytes(), 200}, "lg": {lg.Body.Bytes(), 400}} {
+		cfg, err := jpeg.DecodeConfig(bytes.NewReader(tc.body))
+		if err != nil || cfg.Width != tc.want || cfg.Height != tc.want {
+			t.Fatalf("%s size=%dx%d err=%v want=%d", name, cfg.Width, cfg.Height, err, tc.want)
+		}
+	}
+	callsAfterFirst := calls
+	if repeat := do("avatars/a?size=md"); repeat.Code != 200 || calls != callsAfterFirst {
+		t.Fatalf("expected cache hit: code=%d calls=%d->%d", repeat.Code, callsAfterFirst, calls)
+	}
+	att := do("photos/" + photoID + "?size=sm")
+	if att.Code != 200 || att.Header().Get("Cache-Control") != photos.PhotoCacheControl || att.Header().Get("Vary") != "Cookie" {
+		t.Fatalf("bad attachment response: code=%d cc=%q vary=%q", att.Code, att.Header().Get("Cache-Control"), att.Header().Get("Vary"))
+	}
+	if do("photos/"+photoID+"?size=huge").Code != 400 {
+		t.Fatal("expected 400 on invalid attachment size")
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(att.Body.Bytes()))
+	if err != nil || cfg.Width != 240 || cfg.Height != 240 {
+		t.Fatalf("attachment sm=%dx%d err=%v", cfg.Width, cfg.Height, err)
 	}
 }

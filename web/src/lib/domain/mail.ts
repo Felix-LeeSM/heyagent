@@ -93,6 +93,33 @@ export type NoticeItem = {
 	created: string;
 };
 
+export type PhotoAsset = {
+	src: string;
+	srcset: string;
+	sizes: string;
+	eager: boolean;
+};
+
+export function avatarPhoto(personaId: string, sizes: string, eager = true): PhotoAsset {
+	const id = encodeURIComponent(personaId);
+	return {
+		src: `/api/avatars/${id}?size=md`,
+		srcset: `/api/avatars/${id}?size=sm 96w, /api/avatars/${id}?size=md 200w, /api/avatars/${id}?size=lg 400w`,
+		sizes,
+		eager
+	};
+}
+
+export function letterThumbPhoto(photoId: string): PhotoAsset {
+	const id = encodeURIComponent(photoId);
+	return {
+		src: `/api/photos/${id}?size=thumb`,
+		srcset: `/api/photos/${id}?size=sm 240w, /api/photos/${id}?size=thumb 400w`,
+		sizes: '240px',
+		eager: true
+	};
+}
+
 export const PROFICIENCY_LEVELS = ['기초', '일상', '모국어'] as const;
 
 export const PRESET_INTERESTS = [

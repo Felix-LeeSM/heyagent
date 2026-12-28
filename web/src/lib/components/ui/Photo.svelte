@@ -1,6 +1,9 @@
 <script lang="ts">
 export interface PhotoSource {
 	src: string;
+	srcset?: string;
+	sizes?: string;
+	eager?: boolean;
 }
 
 interface Props {
@@ -62,9 +65,11 @@ let tone = $derived(toneOf(photo.src || badge));
 			failed = photo.src;
 		}}
 		src={photo.src}
+		srcset={photo.srcset}
+		sizes={photo.sizes}
 		{alt}
-		loading="lazy"
-		decoding="async"
+		loading={photo.eager ? 'eager' : 'lazy'}
+		decoding={photo.eager ? 'sync' : 'async'}
 		class="object-cover {className}"
 	/>
 {/if}

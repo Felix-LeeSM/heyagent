@@ -133,7 +133,7 @@ OCI Object Storage (ap-osaka-1): heyagent-photos(캐릭터 정적 사진·사용
   - `internal/photos/objectstore/upload.go#Upload`은 원본과 썸네일에 같은 업로드 ID를 부여한다. 반환된 업로드는 동일 요청 안에서만 사용하며 편지 트랜잭션에서 두 행을 모두 확인한다.
   - **식별자**: 첨부마다 새 `letter_photos.id`를 발급한다. 정적 사진만 `catalog_photo_id`로 카탈로그를 참조한다. `sent_photo_ids`에는 카탈로그 ID를 기록한다. 프록시 경로는 `/api/photos/{id}`의 첨부 UUID와 `/api/avatars/{persona_id}`를 분리한다. 인가 후에만 조건부 요청을 처리한다.
   - **3종 열람 권한 규칙**: ① 캐릭터 프로필 아바타는 로그인 세션(및 랜딩 미리보기 허용 목록) 확인, ② 캐릭터 첨부 정적 일상 사진(`persona_catalog`)은 요청 사용자가 해당 사진이 첨부돼 배달 완료(`delivered_at IS NOT NULL`)된 편지를 보유했는지 확인, ③ 사용자 첨부 사진(`user_upload`)은 해당 스레드 소유자(`user_id`) 본인인지 확인(Admin 포함 타 사용자 열람 차단).
-  - 객체 키가 불변이므로 `Cache-Control: private, no-cache`와 강한 `ETag`를 내려 `304 Not Modified`로 OCI GET 호출을 아끼고, 로그아웃 응답에는 `Clear-Site-Data: "cache"`를 포함한다.
+  - 객체 키가 불변이므로 `Vary: Cookie`와 함께 아바타는 `Cache-Control: private, max-age=86400, stale-while-revalidate=604800`, 첨부 사진은 `Cache-Control: private, max-age=3600, immutable` 및 강한 `ETag`를 내려 페이지 이동 시 재요청·깜빡임을 없앤다. 아바타는 `?size=sm|md|lg`(96/200/400px), 첨부 사진은 `?size=sm|thumb|full`(240px/썸네일/원본)을 상한 256개의 메모리 변형 캐시로 제공하며, 로그아웃 응답에는 `Clear-Site-Data: "cache"`를 포함한다.
 
 `internal/httpapi/mail.go`는 세션 소유자의 우편함, 상대 탐색, 즐겨찾기와 편지 읽기·쓰기를 제공한다. 첫 편지는 프로필을 채우기 전에도 허용하며 비어 있는 프로필은 없는 값으로 전달한다.
 

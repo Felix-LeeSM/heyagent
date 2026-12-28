@@ -11,7 +11,11 @@ import (
 )
 
 const MaxBytes = 4 << 20
-const CacheControl = "private, no-cache"
+const (
+	CacheControl       = "private, no-cache"
+	AvatarCacheControl = "private, max-age=86400, stale-while-revalidate=604800"
+	PhotoCacheControl  = "private, max-age=3600, immutable"
+)
 
 type Images struct {
 	Full, Thumbnail []byte
@@ -52,6 +56,34 @@ func Normalize(raw []byte) (Images, error) {
 		}
 	}
 	return Images{full, thumb, w, h}, nil
+}
+
+// ResizeVariant는 maxSide를 넘는 JPEG만 비율을 유지해 축소하고, 이미 작으면 원본을 그대로 반환한다.
+func ResizeVariant(raw []byte, maxSide int) ([]byte, error) {
+	if maxSide < 1 {
+		return nil, errPhoto
+	}
+	cfg, err := jpeg.DecodeConfig(bytes.NewReader(raw))
+	if err != nil || min(cfg.Width, cfg.Height) < 1 {
+		return nil, errPhoto
+	}
+	side := max(cfg.Width, cfg.Height)
+	if side <= maxSide {
+		return raw, nil
+	}
+	img, err := jpeg.Decode(bytes.NewReader(raw))
+	if err != nil {
+		return nil, errPhoto
+	}
+	dstW := max(1, (maxSide*cfg.Width+side/2)/side)
+	dstH := max(1, (maxSide*cfg.Height+side/2)/side)
+	dst := image.NewRGBA(image.Rect(0, 0, dstW, dstH))
+	draw.CatmullRom.Scale(dst, dst.Bounds(), img, img.Bounds(), draw.Src, nil)
+	var b bytes.Buffer
+	if err := jpeg.Encode(&b, dst, &jpeg.Options{Quality: 80}); err != nil {
+		return nil, errPhoto
+	}
+	return b.Bytes(), nil
 }
 
 type Source string
