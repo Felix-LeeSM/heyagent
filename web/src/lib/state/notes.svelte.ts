@@ -56,7 +56,11 @@ export function createNotesState(deps: Partial<NotesDeps> = {}) {
 		const nextSaved = !note.saved;
 		try {
 			await resolved.client.notes.setSaved(note.id, nextSaved);
-			note.saved = nextSaved;
+			const updated = { ...note, saved: nextSaved };
+			if (entry && entry.id === note.id) {
+				entry = updated;
+			}
+			saved = saved.map((item) => (item.id === note.id ? updated : item));
 			resolved.notify(nextSaved ? '표현 노트에 저장했어요' : '표현 노트에서 뺐어요');
 			if (reloadList) {
 				await loadSaved();

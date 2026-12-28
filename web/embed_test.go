@@ -59,8 +59,10 @@ func TestReleaseSite(t *testing.T) {
 		}
 	}
 	manifest := get("/manifest.webmanifest")
-	if manifest.Code != http.StatusOK || !strings.Contains(manifest.Body.String(), `"heyagent"`) {
-		t.Fatalf("missing manifest: %d", manifest.Code)
+	if manifest.Code != http.StatusOK ||
+		!strings.HasPrefix(manifest.Header().Get("Content-Type"), "application/manifest+json") ||
+		!strings.Contains(manifest.Body.String(), `"heyagent"`) {
+		t.Fatalf("missing manifest: %d %s", manifest.Code, manifest.Header().Get("Content-Type"))
 	}
 	for _, path := range []string{"/api/unknown", "/metrics", "/prototype/penpal", "/_app/"} {
 		if get(path).Code != http.StatusNotFound {

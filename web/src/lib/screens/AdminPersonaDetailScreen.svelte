@@ -140,7 +140,7 @@ onMount(() => {
 							<div class="grid gap-1.5">
 								<p class="text-micro font-bold text-ink-3">내부 성향 메모 (사용자 화면 비노출)</p>
 								<div class="flex flex-wrap gap-1.5">
-									{#each p.traits as trait (trait)}
+									{#each p.traits as trait, idx (`${trait}-${idx}`)}
 										<Badge tone="neutral" class="text-micro">{trait}</Badge>
 									{/each}
 								</div>
@@ -151,7 +151,7 @@ onMount(() => {
 							<div class="grid gap-1.5">
 								<p class="text-micro font-bold text-ink-3">관심사</p>
 								<div class="flex flex-wrap gap-1.5">
-									{#each p.interests as item (item)}
+									{#each p.interests as item, idx (`${item}-${idx}`)}
 										<Badge tone="ok" class="text-micro">{item}</Badge>
 									{/each}
 								</div>
@@ -159,7 +159,7 @@ onMount(() => {
 							<div class="grid gap-1.5">
 								<p class="text-micro font-bold text-ink-3">비관심사</p>
 								<div class="flex flex-wrap gap-1.5">
-									{#each p.dislikes as item (item)}
+									{#each p.dislikes as item, idx (`${item}-${idx}`)}
 										<Badge tone="outline" class="text-micro">{item}</Badge>
 									{/each}
 								</div>
@@ -262,7 +262,7 @@ onMount(() => {
 							<div>
 								<dt class="text-micro font-bold text-ink-3">피하는 표현</dt>
 								<dd class="mt-1 flex flex-wrap gap-1.5">
-									{#each d.base.voice.avoids as avoid (avoid)}
+									{#each d.base.voice.avoids as avoid, idx (`${avoid}-${idx}`)}
 										<Badge tone="outline" class="text-micro">{avoid}</Badge>
 									{/each}
 								</dd>
@@ -270,7 +270,7 @@ onMount(() => {
 							<div>
 								<dt class="text-micro font-bold text-ink-3">사생활 경계선</dt>
 								<dd class="mt-1 grid gap-1.5">
-									{#each d.boundaries as boundary (boundary)}
+									{#each d.boundaries as boundary, idx (`${boundary}-${idx}`)}
 										<p class="rounded-tile bg-tile px-3 py-2 text-ink-2">{boundary}</p>
 									{/each}
 								</dd>

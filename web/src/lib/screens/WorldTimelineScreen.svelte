@@ -138,7 +138,7 @@ onMount(() => {
 					<div class="grid gap-0.5">
 						<h2 class="flex items-center gap-2 text-base font-bold text-ink-1">
 							<CalendarDays size={18} class="text-accent" aria-hidden="true" />
-							<span>16명 × 7일 일상 일정표 · 분위기 분포</span>
+							<span>{report.people.length}명 × 7일 일상 일정표 · 분위기 분포</span>
 						</h2>
 						<p class="text-micro text-ink-3">예정 시각은 UTC 기준, 완료 기록은 각 펜팔의 현지 날짜 기준이에요.</p>
 					</div>
@@ -331,7 +331,7 @@ onMount(() => {
 									<Button
 										variant="outline"
 										size="sm"
-										disabled={ctrl.actionBusy || person.status === 'paused' || report.paused || !report.workerEnabled}
+										disabled={ctrl.actionBusy || person.status === 'paused' || report.paused || !report.workerEnabled || report.limit <= 0 || ctrl.gauge.spent + ctrl.gauge.held >= report.limit}
 										class="min-h-10 rounded-tile border-card/40 bg-card/15 text-on-accent hover:bg-card/25"
 										onclick={() => void ctrl.triggerManualTick(person.id)}
 									>
