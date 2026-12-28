@@ -24,7 +24,21 @@ func TestReleaseSite(t *testing.T) {
 	if page.Code != http.StatusOK || !strings.Contains(page.Body.String(), "Hey Agent") {
 		t.Fatal("missing landing page")
 	}
-	for _, route := range []string{"/admin", "/admin/world"} {
+	routes := []string{
+		"/login",
+		"/landing",
+		"/inbox",
+		"/pool",
+		"/pool/haruka",
+		"/threads/haruka",
+		"/notes",
+		"/notifications",
+		"/profile",
+		"/admin",
+		"/admin/world",
+		"/admin/persona",
+	}
+	for _, route := range routes {
 		res := get(route)
 		if res.Code != http.StatusOK || !strings.HasPrefix(res.Header().Get("Content-Type"), "text/html") {
 			t.Fatalf("missing %s route: %d %s", route, res.Code, res.Header().Get("Content-Type"))

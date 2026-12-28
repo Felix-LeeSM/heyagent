@@ -35,12 +35,11 @@ import { createOperatorState } from '#lib/state/operator.svelte.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
 
 interface Props {
-	onBack: () => void;
 	onNavigate: (view: 'dashboard' | 'world' | 'persona', personaId?: string) => void;
 	onLogout: () => void;
 }
 
-let { onBack, onNavigate, onLogout }: Props = $props();
+let { onNavigate, onLogout }: Props = $props();
 
 const ctrl = createOperatorState({
 	notify: (message) => toast.show(message)
@@ -69,8 +68,6 @@ onMount(() => {
 		active="world"
 		title="펜팔들의 하루"
 		busy={ctrl.busy}
-		{onBack}
-		{onNavigate}
 		onReload={() => void ctrl.reload('펜팔 일상 현황을 불러오지 못했어요.')}
 		{onLogout}
 	/>

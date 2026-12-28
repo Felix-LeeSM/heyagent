@@ -18,13 +18,11 @@ import { createPersonaDetailState } from '#lib/state/personaDetail.svelte.ts';
 
 interface Props {
 	initialPersonaId?: string;
-	onBack: () => void;
-	onNavigate: (view: 'dashboard' | 'world' | 'persona', personaId?: string) => void;
 	onSelectPersona?: (personaId: string) => void;
 	onLogout: () => void;
 }
 
-let { initialPersonaId = '', onBack, onNavigate, onSelectPersona, onLogout }: Props = $props();
+let { initialPersonaId = '', onSelectPersona, onLogout }: Props = $props();
 
 const ctrl = createPersonaDetailState();
 
@@ -43,8 +41,6 @@ onMount(() => {
 		active="persona"
 		title="페르소나 설정"
 		busy={ctrl.busy}
-		{onBack}
-		{onNavigate}
 		onReload={() => void ctrl.loadRoster(ctrl.selectedId || initialPersonaId)}
 		{onLogout}
 	/>

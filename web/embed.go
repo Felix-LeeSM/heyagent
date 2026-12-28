@@ -15,18 +15,26 @@ import (
 var files embed.FS
 
 func Register(mux *http.ServeMux) {
-	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, files, "build/index.html")
-	})
-	mux.HandleFunc("GET /admin", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, files, "build/admin.html")
-	})
-	mux.HandleFunc("GET /admin/world", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, files, "build/admin/world.html")
-	})
-	mux.HandleFunc("GET /admin/persona", func(w http.ResponseWriter, r *http.Request) {
-		http.ServeFileFS(w, r, files, "build/admin/persona.html")
-	})
+	staticPages := map[string]string{
+		"GET /{$}":           "build/index.html",
+		"GET /login":         "build/login.html",
+		"GET /landing":       "build/landing.html",
+		"GET /inbox":         "build/inbox.html",
+		"GET /pool":          "build/pool.html",
+		"GET /notes":         "build/notes.html",
+		"GET /notifications": "build/notifications.html",
+		"GET /profile":       "build/profile.html",
+		"GET /admin":         "build/admin.html",
+		"GET /admin/world":   "build/admin/world.html",
+		"GET /admin/persona": "build/admin/persona.html",
+		"GET /threads/{id}":  "build/200.html",
+		"GET /pool/{id}":     "build/200.html",
+	}
+	for pattern, file := range staticPages {
+		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
+			http.ServeFileFS(w, r, files, file)
+		})
+	}
 	assets, err := fs.Sub(files, "build")
 	if err != nil {
 		panic(err)

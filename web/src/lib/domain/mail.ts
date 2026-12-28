@@ -106,8 +106,6 @@ export const PRESET_INTERESTS = [
 	'여행'
 ] as const;
 
-export const TAB_ORDER = ['우편함', '펜팔 찾기', '표현 노트', '내 프로필'] as const;
-
 export function emptyProfile(): ProfileData {
 	return {
 		[displayNameKey]: '',

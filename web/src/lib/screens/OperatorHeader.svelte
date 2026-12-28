@@ -15,19 +15,17 @@ interface Props {
 	active: 'dashboard' | 'world' | 'persona';
 	title: string;
 	busy?: boolean;
-	onBack: () => void;
-	onNavigate: (view: 'dashboard' | 'world' | 'persona', personaId?: string) => void;
 	onReload?: () => void;
 	onLogout: () => void;
 }
 
-let { active, title, busy = false, onBack, onNavigate, onReload, onLogout }: Props = $props();
+let { active, title, busy = false, onReload, onLogout }: Props = $props();
 </script>
 
 <header class="border-b border-hairline bg-card">
 	<div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
 		<div class="flex min-w-0 flex-wrap items-center gap-2">
-			<Button variant="secondary" size="sm" class="min-h-10 rounded-tile border border-hairline text-ink-1 hover:bg-hairline" onclick={onBack}>
+			<Button href="/inbox" variant="secondary" size="sm" class="min-h-10 rounded-tile border border-hairline text-ink-1 hover:bg-hairline">
 				<ArrowLeft size={15} strokeWidth={2.2} aria-hidden="true" />
 				<span>우편함으로</span>
 			</Button>
@@ -42,31 +40,31 @@ let { active, title, busy = false, onBack, onNavigate, onReload, onLogout }: Pro
 
 		<nav aria-label="운영 화면 이동" class="flex flex-wrap items-center gap-1.5">
 			<Button
+				href="/admin"
 				variant={active === 'dashboard' ? 'default' : 'outline'}
 				size="sm"
 				aria-current={active === 'dashboard' ? 'page' : undefined}
 				class="min-h-10 rounded-tile"
-				onclick={() => onNavigate('dashboard')}
 			>
 				<LayoutDashboard size={15} strokeWidth={2} aria-hidden="true" />
 				<span>운영 대시보드</span>
 			</Button>
 			<Button
+				href="/admin/world"
 				variant={active === 'world' ? 'default' : 'outline'}
 				size="sm"
 				aria-current={active === 'world' ? 'page' : undefined}
 				class="min-h-10 rounded-tile"
-				onclick={() => onNavigate('world')}
 			>
 				<Globe2 size={15} strokeWidth={2} aria-hidden="true" />
 				<span>펜팔들의 하루</span>
 			</Button>
 			<Button
+				href="/admin/persona"
 				variant={active === 'persona' ? 'default' : 'outline'}
 				size="sm"
 				aria-current={active === 'persona' ? 'page' : undefined}
 				class="min-h-10 rounded-tile"
-				onclick={() => onNavigate('persona')}
 			>
 				<UserRound size={15} strokeWidth={2} aria-hidden="true" />
 				<span>페르소나 설정</span>

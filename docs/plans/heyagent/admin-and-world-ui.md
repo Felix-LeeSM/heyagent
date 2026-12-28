@@ -12,11 +12,15 @@ status: draft
 
 ## 라우트와 정적 임베드 <a id="routes"></a>
 
-- `web/src/routes/admin/+page.svelte` → `web/build/admin.html` (`GET /admin`): 세션에서 `account.admin`을 확인한 뒤 `web/src/lib/screens/AdminDashboardScreen.svelte`를 마운트한다.
-- `web/src/routes/admin/world/+page.svelte` → `web/build/admin/world.html` (`GET /admin/world`): 세션에서 `account.admin`을 확인한 뒤 `web/src/lib/screens/WorldTimelineScreen.svelte`를 마운트한다.
-- `web/src/routes/admin/persona/+page.svelte` → `web/build/admin/persona.html` (`GET /admin/persona?id=<persona_id>`): 세션에서 `account.admin`을 확인한 뒤 `web/src/lib/screens/AdminPersonaDetailScreen.svelte`를 마운트한다.
-- `web/embed.go`는 릴리스 빌드에서 `GET /`, `GET /admin`, `GET /admin/world`, `GET /admin/persona`를 직접 서빙한다. 비관리자나 비로그인 사용자는 안내 화면과 홈 링크만 보며 API(`/api/admin/*`)는 동일하게 `401`로 차단된다.
-- 우편함 상단 헤더의 `관리` 버튼과 내 프로필의 `운영 현황`·`펜팔들의 하루` 메뉴는 같은 컴포넌트를 `.phone-frame` 바깥 와이드 레이아웃으로 전환해 연다.
+- 일반 사용자 화면은 SvelteKit 라우트 그룹 `web/src/routes/(app)/+layout.svelte`가 공통 모바일 프레임(`.desk-stage > .phone-frame > .app-shell`), 세션 초기화·리다이렉트(`web/src/lib/domain/routes.ts#resolveAppRedirect`), 하단 내비게이션(`BottomNav.svelte`, `<a href>` 링크)을 제공한다.
+  - 정적 프리렌더 라우트: `/`·`/login`·`/landing`(공개 경로), `/inbox`·`/pool`·`/notes`·`/notifications`·`/profile`(인증 경로).
+  - 동적 라우트(`prerender = false`): `/pool/[personaId]`, `/threads/[personaId]`. 릴리스 서버(`web/embed.go`)는 `GET /threads/{id}`와 `GET /pool/{id}`에 `build/200.html` SPA 폴백을 반환한다.
+- 운영자 화면은 공통 세션 가드 레이아웃 `web/src/routes/admin/+layout.svelte` 아래에서 `$app/navigation`의 `goto`/`replaceState`로 전환한다.
+  - `web/src/routes/admin/+page.svelte` → `web/build/admin.html` (`GET /admin`): `AdminDashboardScreen.svelte`.
+  - `web/src/routes/admin/world/+page.svelte` → `web/build/admin/world.html` (`GET /admin/world`): `WorldTimelineScreen.svelte`.
+  - `web/src/routes/admin/persona/+page.svelte` → `web/build/admin/persona.html` (`GET /admin/persona?id=<persona_id>`): `AdminPersonaDetailScreen.svelte`.
+- `web/embed.go`는 릴리스 빌드에서 위 정적 HTML 경로와 `/threads/{id}`·`/pool/{id}` 폴백을 명시 allowlist로만 서빙하며, `/api/unknown`·`/metrics`·`/prototype/penpal`·`/_app/`는 `404`로 유지한다. 비관리자나 비로그인 사용자는 안내 화면과 홈 링크만 보며 API(`/api/admin/*`)는 동일하게 `401`로 차단된다.
+- 우편함 상단 헤더의 `관리` 버튼과 내 프로필의 `운영 현황`·`펜팔들의 하루` 메뉴, `OperatorHeader.svelte`의 이동 링크는 전체 새로고침 없이 SvelteKit 클라이언트 라우팅으로 전환한다.
 
 ## 실효 가동 상태 배너 (`worldStatus.ts`) <a id="runtime-status"></a>
 
