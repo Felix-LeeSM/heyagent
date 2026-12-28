@@ -500,12 +500,13 @@ func TestWorldChroniclePersistenceAndFolding(t *testing.T) {
 	if savedNote != "카메라 수리 맡김" || len(kw) != 2 || kw[0] != "camera" || kw[1] != "수리" {
 		t.Fatalf("unexpected saved milestone/keywords: %q %v", savedNote, kw)
 	}
-	// Ensure folded seqs had milestone_note cleared while recent milestone seq 9 stayed intact.
+	// Folded routine rows (seq=1..3) get cleared and pruned; unfolded seq=4 and recent seq=9 stay intact.
 	var ok bool
 	if err := p.QueryRow(ctx, `SELECT
-(SELECT milestone_note IS NULL FROM persona_episodes WHERE persona_id='a' AND seq=$1) AND
+NOT EXISTS(SELECT FROM persona_episodes WHERE persona_id='a' AND seq=$1) AND
+(SELECT milestone_note IS NOT NULL FROM persona_episodes WHERE persona_id='a' AND seq=4) AND
 (SELECT milestone_note IS NOT NULL FROM persona_episodes WHERE persona_id='a' AND seq=9) AND
 (SELECT jsonb_typeof(season_digests)='array' AND jsonb_array_length(season_digests)=2 FROM persona_world_state WHERE persona_id='a')`, r.foldableSeqs[0]).Scan(&ok); err != nil || !ok {
-		t.Fatalf("expected foldable milestone cleared and season_digests updated, ok=%v err=%v", ok, err)
+		t.Fatalf("expected folded row pruned and unfolded milestones preserved, ok=%v err=%v", ok, err)
 	}
 }
