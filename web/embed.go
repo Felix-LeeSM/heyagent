@@ -54,5 +54,8 @@ func Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /apple-touch-icon.png", serve)
 	mux.HandleFunc("GET /icon-192.png", serve)
 	mux.HandleFunc("GET /icon-512.png", serve)
-	mux.HandleFunc("GET /manifest.webmanifest", serve)
+	mux.HandleFunc("GET /manifest.webmanifest", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/manifest+json; charset=utf-8")
+		serve(w, r)
+	})
 }

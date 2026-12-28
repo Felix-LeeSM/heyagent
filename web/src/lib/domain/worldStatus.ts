@@ -84,12 +84,22 @@ export function describeWorldRuntime(input: WorldRuntimeInput): WorldRuntimeStat
 	}
 
 	if (input.scheduler === 'active') {
+		if (input.lastActive !== null && idleDaysLeft === 0) {
+			return {
+				autoTickRunning: false,
+				tone: 'warn',
+				badge: '휴면 대기',
+				headline: '14일 무접속 휴면 전환 대기',
+				detail: '서비스 전체에서 14일간 활동이 없어 다음 주기 점검 시 휴면 정지로 전환돼요.',
+				idleDaysLeft: 0
+			};
+		}
 		return {
 			autoTickRunning: true,
 			tone: 'ok',
 			badge: '자동 진행 중',
 			headline: '일상 자동 갱신 중',
-			detail: '16명 펜팔이 84시간 간격으로 돌아가며 각자의 일상을 새로 쓰고 있어요.',
+			detail: '활성 펜팔들이 주기적으로 돌아가며 각자의 일상을 새로 쓰고 있어요.',
 			idleDaysLeft
 		};
 	}

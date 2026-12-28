@@ -17,23 +17,23 @@ while IFS= read -r file; do
 done < <(find web/src/lib/components/ui -type f -name '*.svelte' | sort)
 
 # 2. Five-layer unidirectional import rules (docs/architecture/web-architecture.md#layers).
-if git grep --untracked -nE "(from|import\()[[:space:]]*['\"](#lib/(platform|ui|components|state|screens)|\\\$app|svelte|\.\./(platform|ui|components|state|screens)|.*routes/)" -- 'web/src/lib/domain/'; then
+if git grep --untracked -nE "(from|import\()[[:space:]]*['\"](#lib/(platform|ui|components|state|screens)|\\\$app|svelte|(\.\./)+(platform|ui|components|state|screens)|.*routes/)" -- 'web/src/lib/domain/'; then
   report "L0 domain/ must not import higher layers, svelte, or \$app"
 fi
 
-if git grep --untracked -nE "(from|import\()[[:space:]]*['\"](#lib/(components|state|screens)|\.\./(components|state|screens)|.*routes/)" -- 'web/src/lib/platform/' 'web/src/lib/ui/'; then
+if git grep --untracked -nE "(from|import\()[[:space:]]*['\"](#lib/(components|state|screens)|(\.\./)+(components|state|screens)|.*routes/)" -- 'web/src/lib/platform/' 'web/src/lib/ui/'; then
   report "L1 platform/ and ui/ must not import components/, state/, screens/, or routes/"
 fi
 
-if git grep --untracked -nE "(from|import\()[[:space:]]*['\"](#lib/(domain|platform|state|screens)|\.\./(domain|platform|state|screens)|.*routes/)" -- 'web/src/lib/components/ui/'; then
+if git grep --untracked -nE "(from|import\()[[:space:]]*['\"](#lib/(domain|platform|state|screens)|(\.\./)+(domain|platform|state|screens)|.*routes/)" -- 'web/src/lib/components/ui/'; then
   report "L2 components/ui/ must stay domain-blind"
 fi
 
-if git grep --untracked -nE "(from|import\()[[:space:]]*['\"](#lib/(components|screens)|\.\./(components|screens)|.*routes/)" -- 'web/src/lib/state/'; then
+if git grep --untracked -nE "(from|import\()[[:space:]]*['\"](#lib/(components|screens)|(\.\./)+(components|screens)|.*routes/)" -- 'web/src/lib/state/'; then
   report "L3 state/ must not import components/, screens/, or routes/"
 fi
 
-if git grep --untracked -nE "(from|import\()[[:space:]]*['\"](#lib/platform|\.\./platform)" -- 'web/src/lib/screens/'; then
+if git grep --untracked -nE "(from|import\()[[:space:]]*['\"](#lib/platform|(\.\./)+platform)" -- 'web/src/lib/screens/'; then
   report "L4 screens/ must receive I/O through L3 state/ instead of importing platform/ directly"
 fi
 
@@ -42,7 +42,7 @@ if git grep --untracked -nE '(^|[^[:alnum:]_])fetch[[:space:]]*\(' -- 'web/src/'
   report "raw fetch() belongs only in web/src/lib/platform/http.ts"
 fi
 
-if git grep --untracked -nE "(from|import\()[[:space:]]*['\"]#lib/platform/http" -- 'web/src/' ':!web/src/lib/platform/' ':!**/*.md'; then
+if git grep --untracked -nE "(from|import\()[[:space:]]*['\"](#lib/platform/http|(\.\./)+platform/http)" -- 'web/src/' ':!web/src/lib/platform/' ':!**/*.md'; then
   report "import #lib/platform/apiClient.ts instead of low-level #lib/platform/http.ts"
 fi
 

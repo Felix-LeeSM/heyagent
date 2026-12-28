@@ -302,7 +302,7 @@ onMount(() => {
 							</Button>
 						</div>
 						<p class="text-caption text-ink-2">
-							16명 펜팔의 일정표·일상 장면·에피소드와 상세 설정을 전용 화면에서 확인할 수 있어요.
+							{data.people.length}명 펜팔의 일정표·일상 장면·에피소드와 상세 설정을 전용 화면에서 확인할 수 있어요.
 						</p>
 						<div class="flex flex-wrap gap-1.5">
 							{#each ['정지', '실행 중', '재시도', '오류', '대기', '예정'] as label (label)}

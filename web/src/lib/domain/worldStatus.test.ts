@@ -55,6 +55,11 @@ describe('describeWorldRuntime', () => {
 			name: 'paused idle after 14 days',
 			patch: { scheduler: 'paused_idle', lastActive: '2026-11-10T09:00:00Z' },
 			want: { autoTickRunning: false, tone: 'warn', badge: '휴면 정지', idleDaysLeft: 0 }
+		},
+		{
+			name: 'active scheduler past 14 idle days awaits pause transition',
+			patch: { scheduler: 'active', lastActive: '2026-11-10T09:00:00Z' },
+			want: { autoTickRunning: false, tone: 'warn', badge: '휴면 대기', idleDaysLeft: 0 }
 		}
 	])('$name', ({ patch, want }) => {
 		const status = describeWorldRuntime({ ...BASE, ...patch });

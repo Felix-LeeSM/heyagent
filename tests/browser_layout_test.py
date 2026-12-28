@@ -1152,6 +1152,8 @@ def check_router_navigation(browser, base: str) -> None:
     # Deep-link query param on /admin/persona?id=haruka
     page.goto(f"{base.rstrip('/')}/admin/persona?id=haruka", wait_until="networkidle")
     page.get_by_role("heading", name="페르소나 설정").wait_for()
+    page.get_by_text("@haruka", exact=False).first.wait_for()
+    page.get_by_text("テスト紹介", exact=False).first.wait_for()
 
     # Deep-link error state and retry recovery when /api/people fails on /threads/haruka
     fail_people = {"enabled": True}
