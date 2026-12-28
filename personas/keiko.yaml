@@ -172,13 +172,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 붉은 펜 친 원고지
+    text: 바다 앞 철길 건널목
 - photo_id: keiko-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 조용한 철길 건널목
+    text: 대나무 숲 사찰 돌계단
 trusted:
 - key: translation_relevance
   min_tone_stage: 2

@@ -186,7 +186,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 파란 저녁 골목
+    text: 노을 지는 강변 철교
 trusted:
 - key: camera_shy
   min_tone_stage: 2

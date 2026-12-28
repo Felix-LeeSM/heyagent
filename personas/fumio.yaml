@@ -172,13 +172,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 낡은 수첩과 만년필
+    text: 차밭 너머 후지산
 - photo_id: fumio-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 찻밭 사이 오르막
+    text: 낡은 수첩과 만년필
 trusted:
 - key: post_retirement_void
   min_tone_stage: 2

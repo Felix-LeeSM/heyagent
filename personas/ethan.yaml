@@ -182,7 +182,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 운하가 그려진 수첩
+    text: 파스텔톤 숍하우스
 trusted:
 - key: beyond_numbers
   min_tone_stage: 2

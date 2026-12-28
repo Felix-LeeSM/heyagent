@@ -173,13 +173,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 톱밥 묻은 목공 자
+    text: 캔터베리 평원과 설산
 - photo_id: tom-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 흐린 들판 헛간
+    text: 톱밥 묻은 목공 자
 trusted:
 - key: lonely_workshop
   min_tone_stage: 2

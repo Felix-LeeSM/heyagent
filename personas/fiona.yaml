@@ -178,7 +178,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 흐린 공원 연못
+    text: 클라이드 강 아치 다리
 trusted:
 - key: nhs_burnout
   min_tone_stage: 2

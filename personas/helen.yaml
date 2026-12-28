@@ -172,13 +172,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 전지가위와 삼베 노끈
+    text: 애들레이드 힐스 능선
 - photo_id: helen-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 저녁 유칼립투스 길
+    text: 햇살 드는 유리온실
 trusted:
 - key: kneeling_pain
   min_tone_stage: 2

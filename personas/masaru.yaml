@@ -179,7 +179,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 눈 치운 국도변
+    text: 눈 벽 쌓인 해안 국도
 trusted:
 - key: aging_back_pain
   min_tone_stage: 2

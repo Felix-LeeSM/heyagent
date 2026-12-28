@@ -172,13 +172,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 빌려 온 그림책 더미
+    text: 겨울 미시시피 스톤 아치
 - photo_id: rachel-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 눈 쌓인 주택가
+    text: 눈 쌓인 저녁 주택가
 trusted:
 - key: disappearing_self
   min_tone_stage: 2

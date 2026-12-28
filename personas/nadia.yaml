@@ -177,7 +177,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 붉은 벽돌 인도
+    text: 비콘 힐 붉은 벽돌집
 trusted:
 - key: glass_ceiling_lab
   min_tone_stage: 2

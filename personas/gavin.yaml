@@ -173,13 +173,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 교정쇄와 붉은 펜
+    text: 붉은 벽돌 운하와 철교
 - photo_id: gavin-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 비 젖은 운하 보도
+    text: 교정쇄와 붉은 펜
 trusted:
 - key: invisible_craft
   min_tone_stage: 2

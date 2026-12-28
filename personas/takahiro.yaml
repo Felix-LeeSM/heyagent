@@ -178,7 +178,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 안개 낀 과수원
+    text: 사과밭 너머 산맥
 trusted:
 - key: father_aging
   min_tone_stage: 2

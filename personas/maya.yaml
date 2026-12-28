@@ -181,7 +181,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 빗물 고인 도로
+    text: 시애틀 만과 페리
 trusted:
 - key: own_voice_awkward
   min_tone_stage: 2

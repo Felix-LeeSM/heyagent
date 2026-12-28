@@ -172,13 +172,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 매듭 연습한 밧줄
+    text: 바위 곶 위의 등대
 - photo_id: arthur-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 안개 낀 작은 등대
+    text: 해무 낀 핼리팩스 부두
 trusted:
 - key: sea_to_shore_gap
   min_tone_stage: 2

@@ -173,13 +173,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 납땜 인두와 콘덴서
+    text: 해 질 녘 오스틴 다리
 - photo_id: carlos-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 저녁 네온 골목
+    text: 진공관 앰프 작업대
 trusted:
 - key: eyes_on_circuit_boards
   min_tone_stage: 2

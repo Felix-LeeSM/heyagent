@@ -172,13 +172,13 @@ photo_catalog:
   - detail
   default_caption:
     lang: ko
-    text: 털실 뭉치와 대바늘
+    text: 검은 모래와 현무암 해안
 - photo_id: ingrid-street
   episode_tags:
   - street
   default_caption:
     lang: ko
-    text: 구름 낀 검은 모래 해변
+    text: 함석 지붕과 교회 첨탑
 trusted:
 - key: dark_winter_fatigue
   min_tone_stage: 2

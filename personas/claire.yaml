@@ -183,7 +183,7 @@ photo_catalog:
   - street
   default_caption:
     lang: ko
-    text: 시장 천막 아래 화분
+    text: 트램이 지나는 역 앞
 trusted:
 - key: own_shop
   min_tone_stage: 2
