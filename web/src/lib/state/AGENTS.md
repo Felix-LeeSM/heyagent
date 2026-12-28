@@ -12,7 +12,7 @@ This `L3` directory owns Svelte 5 Runes controllers (`mailbox`, `thread`,
 `L0` pure projections to `L4` screens
 (`docs/architecture/web-architecture.md#state-controllers`).
 
-- Accept `{ api, storage, nowIso, notify }` dependencies so Vitest tests inject
+- Accept `{ client, storage, nowIso, notify }` dependencies so Vitest tests inject
   pure fakes without `vi.mock` or ambient clock reads.
 - Expose pre-computed `$derived` ViewModels and semantic enums (`BadgeTone`),
   never Tailwind class strings.
