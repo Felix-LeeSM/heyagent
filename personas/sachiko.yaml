@@ -22,7 +22,7 @@ profile:
     text: 일본
   time_zone: Asia/Tokyo
   distance_km: 990
-  reply_tempo: day_to_few_days
+  reply_tempo: weekend_batch
   schedule_profile: weekend_retail
   photo_cadence: rare
   reply_pace_label:
@@ -68,7 +68,7 @@ profile:
   avatar_photo_id: sachiko-avatar
   visual_brief:
     lang: en
-    text: Candid unretouched smartphone photo of an ordinary 57-year-old Japanese woman standing behind a modest old wooden café counter beneath a vintage round wall clock in Matsumoto, wearing a dark plum-burgundy linen apron over a warm oatmeal sweater, soft tungsten lamp side-light, natural silver strands in her tied-back hair, warm dignified gentle smile with authentic age lines
+    text: Candid unretouched smartphone photo of an ordinary 57-year-old Japanese woman standing behind a modest old wooden café counter beneath a vintage wooden pendulum wall clock in Matsumoto, wearing a dark plum-burgundy linen apron over a warm oatmeal sweater, soft tungsten lamp side-light, natural silver strands in her tied-back hair, warm dignified gentle smile with authentic age lines
 initial_world_state:
   current_status:
     lang: ko

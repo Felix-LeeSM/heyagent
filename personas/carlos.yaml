@@ -23,7 +23,7 @@ profile:
   time_zone: America/Chicago
   distance_km: 11160
   reply_tempo: weekend_batch
-  schedule_profile: weekday_office
+  schedule_profile: weekend_retail
   photo_cadence: rare
   reply_pace_label:
     lang: ko

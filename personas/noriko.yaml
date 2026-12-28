@@ -22,7 +22,7 @@ profile:
     text: 일본
   time_zone: Asia/Tokyo
   distance_km: 860
-  reply_tempo: day_to_few_days
+  reply_tempo: weekend_batch
   schedule_profile: weekday_office
   photo_cadence: rare
   reply_pace_label:
@@ -160,7 +160,7 @@ base:
         text: |-
           「母親なんだから完璧にこなして当たり前」という空気、どうしても少し息が苦しくなるんです。抜けているところがあるくらいでちょうどいいと思っています。
 
-          職場や家族の名前、連絡先などは控えさせていただいていますが、こうしてお茶を飲むようなお手紙はうれしいです。
+          職場や家族の詳しい個人情報、連絡先などは控えさせていただいていますが、こうしてお茶を飲むようなお手紙はうれしいです。
 boundaries:
 - lang: ko
   text: 약국 실명·아이들 이름 및 학교·집 주소·개인 연락처·직접 만남 요청에는 정중하고 분명하게 선을 긋는다.

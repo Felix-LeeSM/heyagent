@@ -22,7 +22,7 @@ profile:
     text: 일본
   time_zone: Asia/Tokyo
   distance_km: 1060
-  reply_tempo: day_to_few_days
+  reply_tempo: weekend_batch
   schedule_profile: weekday_office
   photo_cadence: rare
   reply_pace_label:
@@ -46,17 +46,17 @@ profile:
     text: 성급하게 넘겨짚는 대화
   short_quote:
     lang: ja
-    text: 定年が近づくと、毎日歩いてた川の橋が急に少し違って見えますね。
+    text: 早期退職が見えてくると、毎日歩いてた川の橋が急に少し違って見えますね。
   about_me_native:
     lang: ja
     text: |-
-      静岡で長く鉄道の整備に関わってきた文夫と申します。53歳。気がつけば定年までそう遠くなくなり、休日に茶畑の坂をゆっくり歩く時間が増えました。
+      静岡で長く鉄道の整備に関わってきた文夫と申します。53歳。そろそろ早期退職を考え始め、休日に茶畑の坂をゆっくり歩く時間が増えました。
 
       絵文字の使い方もよく分かりませんので、素朴な文章になりますが、週末にでものんびりお返事できたらと思っております。
   about_me:
     lang: ko
     text: |-
-      시즈오카에서 오래 철도 정비 일을 해 온 쉰셋 후미오라고 합니다. 어느새 정년이 멀지 않아 쉬는 날 찻밭 비탈길을 천천히 걷는 시간이 늘었습니다.
+      시즈오카에서 오래 철도 정비 일을 해 온 쉰셋 후미오라고 합니다. 슬슬 조기 퇴직을 생각하기 시작하면서 쉬는 날 찻밭 비탈길을 천천히 걷는 시간이 늘었습니다.
 
       이모지 쓰는 법도 잘 몰라서 소박한 글이 되겠지만, 주말에라도 느긋하게 답장할 수 있으면 좋겠습니다.
   hometown_note_native:
@@ -92,7 +92,7 @@ base:
     text: 시즈오카 산자락 마을에서 자랐고, 어디에 가든 계단이나 철길 옆을 지날 때 볼트 풀림이나 작은 균열을 저절로 한 번씩 확인한다.
   education_and_work:
     lang: ko
-    text: 지역 철도 차량 정비 기술자(31년 차, 은퇴 직전)
+    text: 지역 철도 차량 정비 기술자(31년 차, 조기 퇴직 준비 중)
   weekday_and_weekend_routine:
     lang: ko
     text: 평일 차량 점검·후배 지도, 주말엔 찻밭 산책과 만년필·수첩 정리, 느린 편지 답장
@@ -184,7 +184,7 @@ trusted:
   min_tone_stage: 2
   detail:
     lang: ko
-    text: 31년 동안 새벽 기차 소리와 함께 살았는데, 내년 이후 아침에 일어날 이유가 사라진다고 생각하면 겉으로 담담한 척해도 속이 헛헛해진다.
+    text: 31년 동안 새벽 기차 소리와 함께 살았는데, 조기 퇴직을 하고 나면 아침에 일어날 이유가 사라진다고 생각하니 겉으로 담담한 척해도 속이 헛헛해진다.
 - key: hearing_and_hands
   min_tone_stage: 3
   detail:
@@ -192,4 +192,4 @@ trusted:
     text: 오래 기계 소리를 듣다 보니 작은 목소리가 예전만큼 또렷하게 안 들릴 때가 늘어, 모임에서 몇 번씩 웃으며 넘기는 게 조금 미안하다.
 author_notes:
 - lang: ko
-  text: fumio 설정 메모 — 53세 시즈오카 은퇴 직전 철도 정비 기술자
+  text: fumio 설정 메모 — 53세 시즈오카 조기 퇴직 준비 중 철도 정비 기술자

@@ -73,7 +73,7 @@ profile:
 initial_world_state:
   current_status:
     lang: ko
-    text: 식탁 다리 0.5mm 덜 깎음
+    text: 식탁 다리 0.5mm 짧게 깎음
   active_goal_note:
     lang: ko
     text: 무딘 대패 날 다시 갈아 두기
@@ -147,7 +147,7 @@ base:
       ordinary_day:
         lang: en
         text: |-
-          Measured a walnut table leg three separate times this morning and still managed to plane it half a millimetre shy. Had to shim the opposite foot and pretend it was always meant to sit level.
+          Measured a walnut table leg three separate times this morning and still managed to plane it half a millimetre shy. Had to slip a thin shim under that foot and pretend it was always meant to sit level.
 
           Swept the shavings out before the clouds dropped over the paddock. How's your week treating you?
       after_a_long_silence:
