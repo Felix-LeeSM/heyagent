@@ -1,13 +1,20 @@
 <script lang="ts">
 import { untrack } from 'svelte';
+import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
 import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 import { Input } from '#lib/components/ui/input/index.ts';
 import { Label } from '#lib/components/ui/label/index.ts';
 import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
+import { Radio } from '#lib/components/ui/radio/index.ts';
 import { Textarea } from '#lib/components/ui/textarea/index.ts';
-import type { AdminReport } from '#lib/domain/operator.ts';
+import {
+	type AdminReport,
+	buildModelOptions,
+	formatModelCallEstimate,
+	formatModelRateSummary
+} from '#lib/domain/operator.ts';
 
 interface Props {
 	data: AdminReport;
@@ -46,9 +53,7 @@ let link = $state('');
 let copied = $state(false);
 let error = $state('');
 
-const modelOptions = $derived(
-	Array.from(new Set([...(data.availableModels ?? []), ...data.models].filter(Boolean)))
-);
+const modelOptions = $derived(buildModelOptions(data));
 const heldJobs = $derived(
 	data.queue.filter((j) => j.status === 'failed_hold' || j.status === 'budget_hold')
 );
@@ -163,15 +168,54 @@ async function runMutation(fn: () => Promise<{ error?: string }>): Promise<void>
 					bind:value={limit}
 				/>
 			</div>
-			<div class="grid gap-1">
-				<Label for={modelId} class="font-semibold">사용할 AI 모델</Label>
-				<NativeSelect id={modelId} class="min-h-10 cursor-pointer bg-tile text-sm" required={!paused} bind:value={model}>
-					<option value="">모델 선택</option>
-					{#each modelOptions as option (option)}
-						<option value={option}>{option}</option>
+			<fieldset role="radiogroup" class="grid min-w-0 gap-2">
+				<legend class="mb-1 text-caption font-semibold text-ink-1">사용할 AI 모델</legend>
+				<div class="grid min-w-0 gap-2">
+					{#each modelOptions as option (option.id)}
+						{@const estimate = formatModelCallEstimate(option)}
+						{@const selected = model === option.id}
+						<label
+							class="grid min-h-11 min-w-0 cursor-pointer grid-cols-[auto_minmax(0,1fr)] items-start gap-2.5 rounded-tile border p-3 transition-colors {selected
+								? 'border-accent bg-accent-soft/40'
+								: 'border-hairline bg-tile'}"
+						>
+							<Radio
+								name={modelId}
+								value={option.id}
+								checked={selected}
+								onchange={() => {
+									model = option.id;
+								}}
+								required={!paused}
+								class="mt-0.5"
+							/>
+							<span class="grid min-w-0 gap-1">
+								<span class="flex flex-wrap items-center gap-1.5">
+									<span class="font-mono text-caption font-bold text-ink-1 [overflow-wrap:anywhere]">
+										{option.id}
+									</span>
+									{#if option.isDefault}
+										<Badge tone="outline" class="px-1.5 text-micro">기본</Badge>
+									{/if}
+									{#if option.level}
+										<Badge tone="outline" class="px-1.5 text-micro">사고 {option.level}</Badge>
+									{/if}
+								</span>
+								<span class="text-micro text-ink-2 tnum [overflow-wrap:anywhere]">
+									{formatModelRateSummary(option)}
+								</span>
+								{#if estimate}
+									<span class="text-micro text-ink-3 tnum [overflow-wrap:anywhere]">{estimate}</span>
+								{/if}
+							</span>
+						</label>
+					{:else}
+						<p class="rounded-tile bg-tile px-3 py-2 text-caption text-ink-3">
+							서버에 등록된 AI 모델이 없어요.
+						</p>
 					{/each}
-				</NativeSelect>
-			</div>
+				</div>
+			</fieldset>
 			<Label for={pauseId} class="min-h-10 cursor-pointer gap-2 text-sm font-semibold">
 				<Checkbox id={pauseId} bind:checked={paused} />
 				<span>AI 실행 일시중지</span>
@@ -184,7 +228,7 @@ async function runMutation(fn: () => Promise<{ error?: string }>): Promise<void>
 				<h3 class="text-caption font-bold text-ink-2">보류 중인 답장 · {heldJobs.length}건</h3>
 				{#each heldJobs as j (j.id)}
 					<div class="flex flex-wrap items-center justify-between gap-2 rounded-tile bg-tile p-2.5 text-caption">
-						<strong class="min-w-0 truncate text-ink-1">#{j.id} · {j.persona}</strong>
+						<strong class="min-w-0 [overflow-wrap:anywhere] text-ink-1">#{j.id} · {j.persona}</strong>
 						<div class="flex shrink-0 items-center gap-1.5">
 							<Button
 								size="sm"

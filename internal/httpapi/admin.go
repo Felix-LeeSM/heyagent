@@ -137,6 +137,19 @@ type adminPersonaView struct {
 	Zone     string `json:"zone,omitempty"`
 }
 
+type adminModelView struct {
+	ID                string `json:"id"`
+	InputMicros       int64  `json:"inputMicros"`
+	CachedInputMicros int64  `json:"cachedInputMicros"`
+	OutputMicros      int64  `json:"outputMicros"`
+	ThinkingMicros    int64  `json:"thinkingMicros"`
+	Cap               int64  `json:"cap"`
+	Level             string `json:"level,omitempty"`
+	ReplyMaxMicros    int64  `json:"replyMaxMicros"`
+	WorldMaxMicros    int64  `json:"worldMaxMicros"`
+	IsDefault         bool   `json:"isDefault,omitempty"`
+}
+
 func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, roster []persona.Sheet, workerEnabled bool, availableModels []string) {
 	ctx := r.Context()
 	settings, err := a.Budget.GetSettings(ctx)
@@ -229,11 +242,29 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 	if queue == nil {
 		queue = []mail.AdminJob{}
 	}
+	modelCatalog := make([]adminModelView, 0, len(availableModels))
+	for i, id := range availableModels {
+		item := adminModelView{ID: id, IsDefault: i == 0}
+		if price, ok := a.Budget.Rates[id]; ok {
+			replyMax, _ := price.Maximum(false, 0)
+			worldMax, _ := price.Maximum(true, 0)
+			item.InputMicros = price.Input
+			item.CachedInputMicros = price.CachedInput
+			item.OutputMicros = price.Output
+			item.ThinkingMicros = price.Thinking
+			item.Cap = price.Cap
+			item.Level = price.Level
+			item.ReplyMaxMicros = replyMax
+			item.WorldMaxMicros = worldMax
+		}
+		modelCatalog = append(modelCatalog, item)
+	}
 	respond(w, map[string]any{
 		"limit":           settings.Limit,
 		"paused":          settings.Paused,
 		"models":          settings.Models,
 		"availableModels": availableModels,
+		"modelCatalog":    modelCatalog,
 		"scheduler":       settings.Scheduler,
 		"lastActive":      settings.LastActive,
 		"time":            settings.Time,

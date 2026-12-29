@@ -11,6 +11,7 @@ import (
 
 	"github.com/Felix-LeeSM/heyagent/internal/auth"
 	"github.com/Felix-LeeSM/heyagent/internal/auth/store"
+	"github.com/Felix-LeeSM/heyagent/internal/budget"
 	billing "github.com/Felix-LeeSM/heyagent/internal/budget/store"
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
 	mail "github.com/Felix-LeeSM/heyagent/internal/letters/store"
@@ -47,11 +48,14 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','f
 			EducationAndWork: persona.NaturalText{Text: "사진 현상소"},
 		},
 	}
-	a := API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}, Budget: billing.Ledger{Pool: p}}
+	a := API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}, Budget: billing.Ledger{Pool: p, Rates: budget.Rates{
+		"gemini-helium": {Input: 750000, CachedInput: 75000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "low"},
+		"gemini-lite":   {Input: 100000, Output: 400000, Thinking: 800000, Cap: 512},
+	}}}
 	mux := http.NewServeMux()
 	a.RegisterAudit(mux, roster, false)
 	muxEnabled := http.NewServeMux()
-	a.RegisterAudit(muxEnabled, roster, true, "gemini-helium")
+	a.RegisterAudit(muxEnabled, roster, true, "gemini-helium", "gemini-lite")
 	for _, id := range []int{1, 2} {
 		token := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{byte(id & 255)}, 32))
 		if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,$2,now(),now()+interval '1 hour')", auth.Digest(token), id); err != nil {
@@ -112,8 +116,30 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','f
 			req.Header.Set("Cookie", sessionCookie+"="+token)
 			res := httptest.NewRecorder()
 			muxEnabled.ServeHTTP(res, req)
-			if res.Code != 200 || !strings.Contains(res.Body.String(), `"workerEnabled":true`) || !strings.Contains(res.Body.String(), `"availableModels":["gemini-helium"]`) {
+			if res.Code != 200 || !strings.Contains(res.Body.String(), `"workerEnabled":true`) || !strings.Contains(res.Body.String(), `"availableModels":["gemini-helium","gemini-lite"]`) {
 				t.Fatalf("workerEnabled=true or availableModels missing: %d %s", res.Code, res.Body.String())
+			}
+			var payload struct {
+				ModelCatalog []adminModelView `json:"modelCatalog"`
+			}
+			if err := json.Unmarshal(res.Body.Bytes(), &payload); err != nil {
+				t.Fatalf("decode world-status: %v", err)
+			}
+			if len(payload.ModelCatalog) != 2 {
+				t.Fatalf("expected 2 modelCatalog entries, got %d: %s", len(payload.ModelCatalog), res.Body.String())
+			}
+			// Hand-derived:
+			// gemini-helium reply(0 photos): (750000*12000 + 3750000*2048 + 3750000*2048 + 999999)/1e6 = 24360
+			// gemini-helium world: (750000*4000 + 3750000*800 + 3750000*2048 + 999999)/1e6 = 13680
+			// gemini-lite reply(0 photos): (100000*12000 + 400000*2048 + 800000*512 + 999999)/1e6 = 2429
+			// gemini-lite world: (100000*4000 + 400000*800 + 800000*512 + 999999)/1e6 = 1130
+			helium := payload.ModelCatalog[0]
+			if helium.ID != "gemini-helium" || !helium.IsDefault || helium.InputMicros != 750000 || helium.CachedInputMicros != 75000 || helium.OutputMicros != 3750000 || helium.ThinkingMicros != 3750000 || helium.Cap != 2048 || helium.Level != "low" || helium.ReplyMaxMicros != 24360 || helium.WorldMaxMicros != 13680 {
+				t.Fatalf("unexpected helium catalog entry: %+v", helium)
+			}
+			lite := payload.ModelCatalog[1]
+			if lite.ID != "gemini-lite" || lite.IsDefault || lite.InputMicros != 100000 || lite.CachedInputMicros != 0 || lite.OutputMicros != 400000 || lite.ThinkingMicros != 800000 || lite.Cap != 512 || lite.Level != "" || lite.ReplyMaxMicros != 2429 || lite.WorldMaxMicros != 1130 {
+				t.Fatalf("unexpected lite catalog entry: %+v", lite)
 			}
 		}
 	}

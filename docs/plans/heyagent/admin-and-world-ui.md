@@ -39,7 +39,7 @@ DB의 `world_scheduler_state` 값(`active`)만 단독으로 표시하면 서버 
 - **비용·KPI·추세**: UTC 월 예산 스택 게이지(사용액·예약 금액), 핵심 지표 4타일(이번 달 실행, 예약 금액, 운영 중인 펜팔, 답장 대기 목록), 최근 7일 실행 횟수 세로 막대 차트(`<progress>` 대신 토큰 기반 막대 사용).
 - **목적·사용자별 비용과 답장 대기 목록**: `답장 작성` vs `일상 갱신` vs `답장 테스트` 분리 집계, 사용자별 누적 비용(`[overflow-wrap:anywhere]`), 한국어 상태로 표시되는 답장 대기 목록.
 - **AI 사용 기록 (`GET /api/admin/llm-calls`)**: 사용자·펜팔·사유·상태 4종 필터와 함께 한국어 사유·상태 라벨, 관여 사용자(공용 실행은 `공용 · 특정 사용자 없음`), 대상 캐릭터, 모델·오류 코드, 편지·사진 수, 토큰(입력·`cachedContentTokenCount` 기반 캐시 적중률·출력·추론)·비용·지연 시간을 표시한다.
-- **우측 운영 설정 패널 (`OperatorControlsPanel.svelte`)**: 일회용 초대(7일)·복구(24시간) 링크 발급 및 복사, 월 예산 한도(USD)·`사용할 AI 모델` 선택(`<NativeSelect>`)·`AI 실행 일시중지` 저장, 보류 건이 있을 때만 표시되는 보류 중인 답장(`오류 보류`·`예산 보류`) 재시도·포기.
+- **우측 운영 설정 패널 (`OperatorControlsPanel.svelte`)**: 일회용 초대(7일)·복구(24시간) 링크 발급 및 복사, 월 예산 한도(USD)·`사용할 AI 모델` 라디오 카드 목록(전체 모델명·기본/사고 레벨 배지·1M 토큰당 단가[입력·캐시·출력·사고]·답장[사진 0장]/일상 1회 최대 예약액 표시)·`AI 실행 일시중지` 저장, 보류 건이 있을 때만 표시되는 보류 중인 답장(`오류 보류`·`예산 보류`) 재시도·포기.
 
 ## 펜팔 관리 (`/admin/world`) <a id="world-view"></a>
 
@@ -65,6 +65,6 @@ DB의 `world_scheduler_state` 값(`active`)만 단독으로 표시하면 서버 
 
 ## API·프라이버시 격리 경계 <a id="api-privacy"></a>
 
-- `GET /api/admin/world-status`는 `workerEnabled`, 캐릭터 공개 메타(`name`, `city`, `country`, `language`, `job`, `zone`), `daily_anchors`(`meal`, `commute`, `detail`), 공용 `persona_episodes`(최신 20건), 공개 `persona_events`(최신 20건, `date`, `workId`, `kind`, `title`, `category`, `summary`, `eventPeriod`, `source`)를 반환한다.
+- `GET /api/admin/world-status`는 `workerEnabled`, `availableModels`, `modelCatalog`(모델 ID, 1M당 입력·캐시·출력·사고 단가, `cap`, `level`, 답장[사진 0장]·일상 1회 최대 예약액, 기본 모델 표시), 캐릭터 공개 메타(`name`, `city`, `country`, `language`, `job`, `zone`), `daily_anchors`(`meal`, `commute`, `detail`), 공용 `persona_episodes`(최신 20건), 공개 `persona_events`(최신 20건, `date`, `workId`, `kind`, `title`, `category`, `summary`, `eventPeriod`, `source`)를 반환한다.
 - 개인 편지 본문, 사용자 첨부 사진, 표현 노트, `relationship_memory` 원문, 프로필 `bio`, `persona_events.prompted_by_recommendation`, `reaction_id`, 추천인 신원은 API와 화면에서 제외한다.
 - `+7일/+30일/+1년` 시뮬레이션 점프, 개인 편지 테스트 작성 폼, 시안 전용 미사용 지표(`표준 폴백 9%`, `이미지 생성` 런타임 호출, `14일 재연락 Cron`)는 정식 운영 화면에서 제외한다.

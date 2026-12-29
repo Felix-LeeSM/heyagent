@@ -25,6 +25,30 @@ type Worker struct {
 	Clock  func() time.Time
 }
 
+func (w Worker) ActiveModel(ctx context.Context) (string, error) {
+	var active string
+	err := w.Pool.QueryRow(ctx, "SELECT COALESCE(allowed_models[1], '') FROM app_settings WHERE singleton").Scan(&active)
+	if err != nil {
+		return "", err
+	}
+	if active != "" {
+		return active, nil
+	}
+	return w.Model, nil
+}
+
+func (w Worker) ActiveModelTx(ctx context.Context, tx pgx.Tx) (string, error) {
+	var active string
+	err := tx.QueryRow(ctx, "SELECT COALESCE(allowed_models[1], '') FROM app_settings WHERE singleton").Scan(&active)
+	if err != nil {
+		return "", err
+	}
+	if active != "" {
+		return active, nil
+	}
+	return w.Model, nil
+}
+
 var (
 	ErrUnavailable       = errors.New("world not due")
 	ErrPaused            = fmt.Errorf("persona paused: %w", ErrUnavailable)
@@ -329,9 +353,13 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 			return r.finish(ctx, tx, i, len(w.Roster), now, world.Scene{}, world.ErrCodeContextOverflow)
 		})
 	}
+	model, err := w.ActiveModel(ctx)
+	if err != nil {
+		return err
+	}
 	bounded, cancel := context.WithTimeout(ctx, 150*time.Second)
 	defer cancel()
-	data, err := w.Client.GenerateWith(bounded, genai.Request{Text: r.prompt, Call: store.Call{World: true, Catchup: r.Catchup, Persona: r.id, Model: w.Model, Reason: r.reason, Ref: r.Generation, Attempt: r.Attempts + 1}}, claim)
+	data, err := w.Client.GenerateWith(bounded, genai.Request{Text: r.prompt, Call: store.Call{World: true, Catchup: r.Catchup, Persona: r.id, Model: model, Reason: r.reason, Ref: r.Generation, Attempt: r.Attempts + 1}}, claim)
 	if !claimed {
 		return err
 	}

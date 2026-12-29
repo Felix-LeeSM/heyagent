@@ -165,13 +165,16 @@ func TestAdminMemoryOverrideAndDryRun(t *testing.T) {
 	http.DefaultTransport = localTransport{target: dest, base: srv.Client().Transport}
 	defer func() { http.DefaultTransport = old }()
 
-	l := billing.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000, Output: 1000}}}
+	l := billing.Ledger{Pool: p, Rates: budget.Rates{
+		"gemini-test": {Input: 1000, Output: 1000},
+		"gemini-lite": {Input: 500, Output: 500},
+	}}
 	if err := l.Configure(ctx, 1000000, []string{"gemini-test"}, false); err != nil {
 		t.Fatal(err)
 	}
 	a := API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}, Budget: l}
 	mux := http.NewServeMux()
-	a.RegisterAudit(mux, []persona.Sheet{base}, true, "gemini-test")
+	a.RegisterAudit(mux, []persona.Sheet{base}, true, "gemini-test", "gemini-lite")
 	c := Controls{API: a, Ledger: l}
 	c.Worker.World = public.Worker{
 		Pool:   p,
@@ -247,6 +250,20 @@ func TestAdminMemoryOverrideAndDryRun(t *testing.T) {
 	}
 	req(2, "POST", "personas/"+base.PersonaID+"/dry-run", `{"stage":2,"letter":"`+strings.Repeat("가", 2000)+`","override":{"quote":"`+strings.Repeat("나", 1000)+`"}}`, 400)
 	req(2, "DELETE", "personas/"+base.PersonaID+"/override", "", 204)
+
+	// Switch runtime model to secondary registered model and verify dry-run uses it.
+	req(2, "PATCH", "settings", `{"limit":1000000,"models":["gemini-lite"],"paused":false}`, 204)
+	dryBody2 := req(2, "POST", "personas/"+base.PersonaID+"/dry-run", `{"stage":1,"letter":"다시 테스트!"}`, 200)
+	var dryRes2 struct {
+		Model string `json:"model"`
+	}
+	if err := json.Unmarshal([]byte(dryBody2), &dryRes2); err != nil || dryRes2.Model != "gemini-lite" {
+		t.Fatalf("expected dry-run to use switched model gemini-lite, got %s err=%v", dryBody2, err)
+	}
+	var liteCount int
+	if err := p.QueryRow(ctx, `SELECT count(*) FROM ai_budget_ledger WHERE purpose='admin_dry_run' AND model='gemini-lite' AND status='settled'`).Scan(&liteCount); err != nil || liteCount != 1 {
+		t.Fatalf("expected 1 settled gemini-lite admin_dry_run ledger row, got %d err=%v", liteCount, err)
+	}
 
 	// Confirm structured conflict reason JSON when paused.
 	req(2, "PATCH", "world/"+base.PersonaID+"/pause", `{"paused":true}`, 204)

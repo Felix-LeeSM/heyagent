@@ -118,4 +118,11 @@ func TestValidateSettings(t *testing.T) {
 			}
 		}
 	}
+	// Multiple allowed models: secondary registered model succeeds, unregistered fails.
+	if got, err := ValidateSettings(&limit, []string{"gemini-lite"}, &active, "gemini-helium", "gemini-lite"); err != nil || got.Models[0] != "gemini-lite" {
+		t.Errorf("secondary allowed model failed: got=%v err=%v", got, err)
+	}
+	if _, err := ValidateSettings(&limit, []string{"gemini-unknown"}, &active, "gemini-helium", "gemini-lite"); err == nil {
+		t.Errorf("unregistered model unexpectedly succeeded")
+	}
 }

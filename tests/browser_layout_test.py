@@ -432,6 +432,30 @@ def check_admin(browser, base, width, scale):
     report = {
         "time": "2026-01-01T08:00:00Z", "limit": 0, "paused": True, "models": [],
         "workerEnabled": False,
+        "availableModels": ["gemini-helium", "gemini-3.1-flash-lite-preview-2026-06"],
+        "modelCatalog": [
+            {
+                "id": "gemini-helium",
+                "inputMicros": 750000,
+                "cachedInputMicros": 75000,
+                "outputMicros": 3750000,
+                "thinkingMicros": 3750000,
+                "cap": 2048,
+                "level": "low",
+                "replyMaxMicros": 24360,
+                "worldMaxMicros": 13680,
+                "isDefault": True,
+            },
+            {
+                "id": "gemini-3.1-flash-lite-preview-2026-06",
+                "inputMicros": 100000,
+                "outputMicros": 400000,
+                "thinkingMicros": 800000,
+                "cap": 512,
+                "replyMaxMicros": 2429,
+                "worldMaxMicros": 1130,
+            },
+        ],
         "scheduler": "active", "people": [], "queue": [], "languages": {},
         "users": [{"id": "1", "name": name, "handle": "a"}],
     }
@@ -752,7 +776,31 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
             "limit": 5_000_000,
             "paused": paused,
             "workerEnabled": worker_enabled,
-            "models": ["test-model"],
+            "models": ["gemini-helium"],
+            "availableModels": ["gemini-helium", "gemini-3.1-flash-lite-preview-2026-06"],
+            "modelCatalog": [
+                {
+                    "id": "gemini-helium",
+                    "inputMicros": 750000,
+                    "cachedInputMicros": 75000,
+                    "outputMicros": 3750000,
+                    "thinkingMicros": 3750000,
+                    "cap": 2048,
+                    "level": "low",
+                    "replyMaxMicros": 24360,
+                    "worldMaxMicros": 13680,
+                    "isDefault": True,
+                },
+                {
+                    "id": "gemini-3.1-flash-lite-preview-2026-06",
+                    "inputMicros": 100000,
+                    "outputMicros": 400000,
+                    "thinkingMicros": 800000,
+                    "cap": 512,
+                    "replyMaxMicros": 2429,
+                    "worldMaxMicros": 1130,
+                },
+            ],
             "scheduler": "active",
             "lastActive": "2026-12-01T09:00:00Z",
             "languages": {"p1": "ja", "p2": "en"},
@@ -1281,7 +1329,31 @@ def check_router_navigation(browser, base: str) -> None:
         "held": 0,
         "paused": False,
         "workerEnabled": True,
-        "models": [],
+        "models": ["gemini-helium"],
+        "availableModels": ["gemini-helium", "gemini-3.1-flash-lite-preview-2026-06"],
+        "modelCatalog": [
+            {
+                "id": "gemini-helium",
+                "inputMicros": 750000,
+                "cachedInputMicros": 75000,
+                "outputMicros": 3750000,
+                "thinkingMicros": 3750000,
+                "cap": 2048,
+                "level": "low",
+                "replyMaxMicros": 24360,
+                "worldMaxMicros": 13680,
+                "isDefault": True,
+            },
+            {
+                "id": "gemini-3.1-flash-lite-preview-2026-06",
+                "inputMicros": 100000,
+                "outputMicros": 400000,
+                "thinkingMicros": 800000,
+                "cap": 512,
+                "replyMaxMicros": 2429,
+                "worldMaxMicros": 1130,
+            },
+        ],
         "scheduler": "active",
         "people": [
             {
@@ -1520,7 +1592,14 @@ def check_router_navigation(browser, base: str) -> None:
     page.wait_for_url(f"{base.rstrip('/')}/admin")
     page.get_by_role("heading", name="운영 대시보드").wait_for()
     assert page.evaluate("() => window.__spaMarker") == "alive", "expected SPA navigation to /admin"
-    assert page.get_by_role("combobox", name="사용할 AI 모델", exact=True).count() == 1
+    model_group = page.get_by_role("radiogroup", name="사용할 AI 모델", exact=True)
+    assert model_group.count() == 1
+    assert model_group.get_by_text("gemini-helium", exact=True).is_visible()
+    assert model_group.get_by_text("gemini-3.1-flash-lite-preview-2026-06", exact=True).is_visible()
+    assert model_group.get_by_text("입력 $0.75 · 캐시 $0.075 · 출력 $3.75 / 1M", exact=True).is_visible()
+    assert model_group.get_by_text("입력 $0.10 · 출력 $0.40 / 1M · 사고 $0.80 / 1M", exact=True).is_visible()
+    assert model_group.get_by_text("답장 최대(사진 0장) $0.0244 · 일상 최대 $0.0137", exact=True).is_visible()
+    assert_no_horizontal_overflow(page, "admin-multi-model")
     page.get_by_role("link", name="펜팔 관리", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/admin/world")
     page.get_by_role("link", name=re.compile(r"haruka|はるか")).first.click()

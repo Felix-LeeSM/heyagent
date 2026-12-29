@@ -1,6 +1,9 @@
 package budget
 
-import "errors"
+import (
+	"errors"
+	"slices"
+)
 
 type ErrorCode string
 
@@ -20,11 +23,11 @@ type Settings struct {
 	Paused bool
 }
 
-func ValidateSettings(limit *int64, models []string, paused *bool, activeModel string) (Settings, error) {
+func ValidateSettings(limit *int64, models []string, paused *bool, allowedModels ...string) (Settings, error) {
 	if limit == nil || paused == nil || models == nil || *limit < 0 || len(models) > 1 {
 		return Settings{}, ErrInvalidSettings
 	}
-	if len(models) == 1 && (models[0] == "" || models[0] != activeModel) {
+	if len(models) == 1 && (models[0] == "" || !slices.Contains(allowedModels, models[0])) {
 		return Settings{}, ErrInvalidSettings
 	}
 	if !*paused && len(models) == 0 {
