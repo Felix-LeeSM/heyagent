@@ -8,6 +8,11 @@ import Photo from '#lib/components/ui/Photo.svelte';
 import { BottomSheet } from '#lib/components/ui/sheet/index.ts';
 import { Textarea } from '#lib/components/ui/textarea/index.ts';
 import { langAttr } from '#lib/domain/mail.ts';
+import {
+	COMPOSE_MAX_CHARS,
+	COMPOSE_MAX_PHOTOS,
+	createComposeState
+} from '#lib/state/compose.svelte.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
 
 interface Props {
@@ -49,99 +54,37 @@ let {
 
 const textareaId = $props.id();
 
-let text = $state('');
-let loadedKey = $state('');
-let draftSaved = $state(false);
-let photos = $state<{ blob: Blob; src: string }[]>([]);
-let error = $state('');
-let busy = $state(false);
-let count = $derived(Array.from(text).length);
-
-$effect(() => {
-	const nextKey = `${accountId}:${id}`;
-	if (nextKey !== loadedKey) {
-		loadedKey = nextKey;
-		text = loadDraft(accountId, id);
-		draftSaved = Boolean(text);
-	}
+const compose = createComposeState({
+	loadDraft: (acc, persona) => loadDraft(acc, persona),
+	saveDraft: (acc, persona, text) => saveDraft(acc, persona, text),
+	resizeImage: (file) => resizeImage(file),
+	sendLetter: (acc, persona, text, blobs) => sendLetter(acc, persona, text, blobs),
+	notify: (message) => toast.show(message),
+	onDraftChange: (saved) => onDraftChange?.(saved),
+	onAfterSend: () => onClose(),
+	onSent: () => onSent()
 });
 
-function remove(src: string): void {
-	URL.revokeObjectURL(src);
-	photos = photos.filter((p) => p.src !== src);
-}
-
-function clear(): void {
-	for (const p of photos) {
-		URL.revokeObjectURL(p.src);
-	}
-	photos = [];
-}
+$effect(() => {
+	compose.syncTarget(accountId, id);
+});
 
 onDestroy(() => {
-	clear();
+	compose.dispose();
 });
 
 function handleClose(): void {
-	if (busy) {
+	if (compose.busy) {
 		return;
 	}
-	error = '';
+	compose.clearError();
 	onClose();
-}
-
-async function handleFiles(files: File[]): Promise<void> {
-	if (files.length + photos.length > 2) {
-		error = '사진은 두 장까지 첨부할 수 있어요.';
-		return;
-	}
-	busy = true;
-	error = '';
-	try {
-		for (const f of files) {
-			const blob = await resizeImage(f);
-			photos.push({ blob, src: URL.createObjectURL(blob) });
-		}
-	} catch {
-		error = '사진을 열지 못했어요. 20MB 이하, 가로세로 비율 4대1 이내의 사진을 골라 주세요.';
-	} finally {
-		busy = false;
-	}
-}
-
-async function send(): Promise<void> {
-	if (busy || count > 2000 || (!text.trim() && !photos.length)) {
-		return;
-	}
-	busy = true;
-	error = '';
-	try {
-		const res = await sendLetter(
-			accountId,
-			id,
-			text,
-			photos.map((p) => p.blob)
-		);
-		if (!res.ok) {
-			error = res.error;
-			return;
-		}
-		clear();
-		text = '';
-		draftSaved = false;
-		onDraftChange?.(false);
-		onClose();
-		toast.show(`${name}님에게 편지를 보냈어요`);
-		await onSent();
-	} finally {
-		busy = false;
-	}
 }
 </script>
 
 <BottomSheet
 	{open}
-	{busy}
+	busy={compose.busy}
 	title={`${name}님에게 편지 쓰기`}
 	{subtitle}
 	closeLabel="편지 쓰기 닫기"
@@ -153,13 +96,11 @@ async function send(): Promise<void> {
 			id={textareaId}
 			lang={langAttr(language)}
 			rows={6}
-			bind:value={text}
+			value={compose.text}
 			oninput={(e) => {
-				const saved = saveDraft(accountId, id, e.currentTarget.value);
-				draftSaved = saved;
-				onDraftChange?.(saved);
+				compose.updateText(accountId, id, e.currentTarget.value);
 			}}
-			disabled={busy}
+			disabled={compose.busy}
 			placeholder="오늘은 어떤 하루를 보냈나요?"
 			class="pp-letter-font resize-none rounded-panel border-hairline bg-tile/55 px-3.5 py-3 text-sm leading-relaxed [overflow-wrap:anywhere]"
 		/>
@@ -167,36 +108,36 @@ async function send(): Promise<void> {
 			<FileTrigger
 				accept="image/*"
 				multiple
-				disabled={busy || photos.length >= 2}
+				disabled={compose.busy || compose.photos.length >= COMPOSE_MAX_PHOTOS}
 				variant="ghost"
 				size="sm"
 				class="px-2.5 text-caption font-semibold text-ink-2"
-				onFiles={handleFiles}
+				onFiles={(files) => void compose.addFiles(files)}
 			>
 				<ImageIcon size={15} strokeWidth={2} aria-hidden="true" />
-				<span>사진 첨부 ({photos.length}/2)</span>
+				<span>사진 첨부 ({compose.photos.length}/{COMPOSE_MAX_PHOTOS})</span>
 			</FileTrigger>
 			<div class="flex flex-wrap items-center gap-2 text-micro tnum">
-				{#if draftSaved}
+				{#if compose.draftSaved}
 					<span class="font-semibold text-accent">임시 저장됨</span>
 				{/if}
-				<span class={count > 2000 ? 'font-bold text-error-ink' : 'text-ink-3'}>
-					{count} / 2,000자
+				<span class={compose.count > COMPOSE_MAX_CHARS ? 'font-bold text-error-ink' : 'text-ink-3'}>
+					{compose.count} / 2,000자
 				</span>
 			</div>
 		</div>
 	</div>
 
-	{#if photos.length > 0}
+	{#if compose.photos.length > 0}
 		<div class="flex flex-wrap gap-2.5">
-			{#each photos as photo, i (photo.src)}
+			{#each compose.photos as photo, i (photo.src)}
 				<Button
 					variant="unstyled"
 					size="none"
 					class="relative"
 					aria-label={`${i + 1}번째 사진 삭제`}
-					disabled={busy}
-					onclick={() => remove(photo.src)}
+					disabled={compose.busy}
+					onclick={() => compose.removePhoto(photo.src)}
 				>
 					<Photo {photo} class="size-20 rounded-tile border border-hairline" alt="" />
 					<X
@@ -209,9 +150,9 @@ async function send(): Promise<void> {
 		</div>
 	{/if}
 
-	{#if error}
+	{#if compose.error}
 		<p role="alert" class="rounded-tile bg-error-bg px-3 py-2 text-caption font-semibold text-error-ink">
-			{error}
+			{compose.error}
 		</p>
 	{/if}
 
@@ -219,18 +160,18 @@ async function send(): Promise<void> {
 		<Button
 			variant="secondary"
 			class="min-h-11 rounded-tile border border-hairline px-4 text-sm text-ink-1 hover:bg-hairline"
-			disabled={busy}
+			disabled={compose.busy}
 			onclick={handleClose}
 		>
 			닫기
 		</Button>
 		<Button
 			class="min-h-11 min-w-0 flex-1 rounded-tile text-sm disabled:bg-tile disabled:text-ink-3 disabled:opacity-100"
-			disabled={busy || count > 2000 || (!text.trim() && !photos.length)}
-			onclick={send}
+			disabled={!compose.canSend}
+			onclick={() => void compose.send(accountId, id, name)}
 		>
 			<Send size={15} strokeWidth={2.2} aria-hidden="true" />
-			<span>{busy ? '처리 중…' : '편지 보내기'}</span>
+			<span>{compose.busy ? '처리 중…' : '편지 보내기'}</span>
 		</Button>
 	{/snippet}
 </BottomSheet>

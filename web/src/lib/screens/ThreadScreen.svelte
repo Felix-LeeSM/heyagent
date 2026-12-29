@@ -1,6 +1,7 @@
 <script lang="ts">
 import { ChevronLeft, Info, Mail } from '@lucide/svelte';
-import { onDestroy, onMount, tick } from 'svelte';
+import { onDestroy, tick } from 'svelte';
+import { MediaQuery } from 'svelte/reactivity';
 import { fly } from 'svelte/transition';
 import { ActionBar } from '#lib/components/ui/action-bar/index.ts';
 import { Badge } from '#lib/components/ui/badge/index.ts';
@@ -16,6 +17,7 @@ import {
 	letterThumbPhoto
 } from '#lib/domain/mail.ts';
 import ComposeLetterSheet from '#lib/screens/ComposeLetterSheet.svelte';
+import DesktopLetterComposer from '#lib/screens/DesktopLetterComposer.svelte';
 import NoteDetailSheet from '#lib/screens/NoteDetailSheet.svelte';
 import { createNotesState } from '#lib/state/notes.svelte.ts';
 import { createThreadState } from '#lib/state/thread.svelte.ts';
@@ -56,10 +58,12 @@ const noteState = createNotesState({
 	notify: (message) => toast.show(message)
 });
 
+const desktop = new MediaQuery('(min-width: 1024px)', false);
 let selectedNoteId = $state<string>();
 let noteSheetOpen = $state(false);
 let viewing = $state('');
 let writing = $state(false);
+let loadedId = '';
 let infoOpen = $state(false);
 let infoBtn = $state<HTMLButtonElement | null>(null);
 let popoverCard = $state<HTMLDivElement>();
@@ -71,6 +75,23 @@ let scrollEl = $state<HTMLDivElement>();
 
 $effect(() => {
 	ctrl.syncDraft(accountId, id);
+});
+
+$effect(() => {
+	if (id !== loadedId) {
+		loadedId = id;
+		viewing = '';
+		selectedNoteId = undefined;
+		noteSheetOpen = false;
+		writing = false;
+		void reload();
+	}
+});
+
+$effect(() => {
+	if (desktop.current && writing) {
+		writing = false;
+	}
 });
 
 $effect(() => {
@@ -127,10 +148,6 @@ async function reload(): Promise<void> {
 		}
 	}
 }
-
-onMount(() => {
-	void reload();
-});
 
 onDestroy(() => {
 	ctrl.cancelPending();
@@ -406,50 +423,69 @@ onDestroy(() => {
 		</div>
 	</div>
 
-	<div
-		role="group"
-		aria-label="편지함 하단 작업"
-		class="shrink-0 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))] lg:px-6"
-	>
-		<div class="mx-auto w-full max-w-2xl">
-			{#if ctrl.hasDraft}
-				<p class="mb-1.5 text-center text-micro font-semibold text-accent">
-					작성 중이던 초안이 저장되어 있어요
-				</p>
-			{/if}
-			<Button
-				class="min-h-11 w-full rounded-tile text-caption"
-				onclick={() => {
-					ctrl.error = '';
-					writing = true;
-				}}
-			>
-				<Mail size={16} strokeWidth={2.2} aria-hidden="true" />
-				<span>편지 쓰기</span>
-			</Button>
+	{#if desktop.current}
+		<DesktopLetterComposer
+			{id}
+			{name}
+			{accountId}
+			{language}
+			loadDraft={ctrl.loadDraft}
+			saveDraft={ctrl.saveDraft}
+			resizeImage={ctrl.resizeImage}
+			sendLetter={ctrl.sendLetter}
+			onDraftChange={() => {
+				onDraftChange?.();
+			}}
+			onSent={reload}
+		/>
+	{:else}
+		<div
+			role="group"
+			aria-label="편지함 하단 작업"
+			class="shrink-0 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]"
+		>
+			<div class="mx-auto w-full max-w-2xl">
+				{#if ctrl.hasDraft}
+					<p class="mb-1.5 text-center text-micro font-semibold text-accent">
+						작성 중이던 초안이 저장되어 있어요
+					</p>
+				{/if}
+				<Button
+					class="min-h-11 w-full rounded-tile text-caption"
+					onclick={() => {
+						ctrl.error = '';
+						writing = true;
+					}}
+				>
+					<Mail size={16} strokeWidth={2.2} aria-hidden="true" />
+					<span>편지 쓰기</span>
+				</Button>
+			</div>
 		</div>
-	</div>
+	{/if}
 </div>
 
-<ComposeLetterSheet
-	open={writing}
-	{id}
-	{name}
-	{accountId}
-	subtitle={metaLine}
-	{language}
-	loadDraft={ctrl.loadDraft}
-	saveDraft={ctrl.saveDraft}
-	resizeImage={ctrl.resizeImage}
-	sendLetter={ctrl.sendLetter}
-	onDraftChange={() => {
-		onDraftChange?.();
-	}}
-	onClose={() => {
-		writing = false;
-	}}
-	onSent={reload}
-/>
+{#if !desktop.current}
+	<ComposeLetterSheet
+		open={writing}
+		{id}
+		{name}
+		{accountId}
+		subtitle={metaLine}
+		{language}
+		loadDraft={ctrl.loadDraft}
+		saveDraft={ctrl.saveDraft}
+		resizeImage={ctrl.resizeImage}
+		sendLetter={ctrl.sendLetter}
+		onDraftChange={() => {
+			onDraftChange?.();
+		}}
+		onClose={() => {
+			writing = false;
+		}}
+		onSent={reload}
+	/>
+{/if}
 
 <ModalDialog
 	open={!!viewing}
