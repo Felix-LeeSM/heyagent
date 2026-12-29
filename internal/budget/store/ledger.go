@@ -216,12 +216,14 @@ func (l Ledger) ReserveLocalWith(ctx context.Context, c Call, claim func(pgx.Tx)
 }
 
 func (l Ledger) ReleaseUnsent(ctx context.Context, id string) error {
-	return l.finish(ctx, id, true, nil, "", SettleMeta{})
+	_, err := l.finish(ctx, id, true, nil, "", SettleMeta{})
+	return err
 }
 func (l Ledger) Settle(ctx context.Context, id string, usage *budget.Usage, errorCode string) error {
-	return l.finish(ctx, id, false, usage, errorCode, SettleMeta{})
+	_, err := l.finish(ctx, id, false, usage, errorCode, SettleMeta{})
+	return err
 }
-func (l Ledger) SettleWithMeta(ctx context.Context, id string, usage *budget.Usage, errorCode string, meta SettleMeta) error {
+func (l Ledger) SettleWithMeta(ctx context.Context, id string, usage *budget.Usage, errorCode string, meta SettleMeta) (string, error) {
 	return l.finish(ctx, id, false, usage, errorCode, meta)
 }
 
@@ -265,14 +267,15 @@ func safeMetaJSON(meta SettleMeta, savedMicros int64) string {
 	return string(raw)
 }
 
-func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budget.Usage, errorCode string, meta SettleMeta) error {
+func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budget.Usage, errorCode string, meta SettleMeta) (string, error) {
+	var reason string
 	result := pgx.BeginFunc(ctx, l.Pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT singleton FROM app_settings FOR UPDATE"); err != nil {
 			return err
 		}
 		var reserved int64
 		var model, tier string
-		err := tx.QueryRow(ctx, "SELECT reserved_micros,model,tier FROM ai_budget_ledger WHERE call_id=$1 AND status='reserved' FOR UPDATE", id).Scan(&reserved, &model, &tier)
+		err := tx.QueryRow(ctx, "SELECT reserved_micros,model,tier,trigger_reason FROM ai_budget_ledger WHERE call_id=$1 AND status='reserved' FOR UPDATE", id).Scan(&reserved, &model, &tier, &reason)
 		if err != nil {
 			return err
 		}
@@ -330,7 +333,7 @@ func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budge
 	if result == nil && l.Reevaluate != nil {
 		_ = l.Resume(ctx, l.Reevaluate)
 	}
-	return result
+	return reason, result
 }
 
 // Reevaluate runs inside the app_settings FOR UPDATE lock without coupling budget/store to reply_jobs.

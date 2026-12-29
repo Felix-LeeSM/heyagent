@@ -56,16 +56,18 @@ func (c Client) settle(ctx context.Context, id string, call store.Call, res *sen
 	}
 	settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	err := c.ledger.SettleWithMeta(settle, id, res.usage, failureCode(call.World, ctx, res.timedOut, res.err), meta)
+	reason, err := c.ledger.SettleWithMeta(settle, id, res.usage, failureCode(call.World, ctx, res.timedOut, res.err), meta)
 	outcome := res.diagnostic
 	if err != nil {
 		outcome = "settlement_failed"
 	} else if outcome == "" {
 		outcome = "ok"
 	}
-	reason := call.Reason
-	if call.DryRun {
-		reason = "admin_dry_run"
+	if reason == "" {
+		reason = call.Reason
+		if call.DryRun {
+			reason = "admin_dry_run"
+		}
 	}
 	if c.events != nil {
 		_ = json.NewEncoder(c.events).Encode(callEvent{"gemini_call", id, call.Model, reason, res.finishReason, outcome, res.queries})

@@ -180,9 +180,6 @@ func (c Client) GenerateWith(ctx context.Context, r Request, claim func(pgx.Tx) 
 		if len(res.calls) == 0 {
 			return res.text, nil
 		}
-		if !includeTools || len(res.calls) > maxToolCallsPerRound {
-			return nil, ErrResponse
-		}
 		// Keep raw model content (including thoughtSignature) intact for Gemini multi-turn tool calls.
 		contents = append(contents, res.content)
 		responseParts := make([]any, 0, len(res.calls))
@@ -263,12 +260,16 @@ type sendResult struct {
 	err          error
 }
 
+func transportFailure(err error) sendResult {
+	var netErr net.Error
+	timedOut := errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout())
+	return sendResult{diagnostic: "transport", timedOut: timedOut, err: ErrTemporary}
+}
+
 func send(client *http.Client, req *http.Request, allowTools, search bool) (out sendResult) {
 	resp, err := client.Do(req)
 	if err != nil {
-		var netErr net.Error
-		timedOut := errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout())
-		return sendResult{diagnostic: "transport", timedOut: timedOut, err: ErrTemporary}
+		return transportFailure(err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode == 429 || resp.StatusCode >= 500 {
@@ -293,7 +294,10 @@ func send(client *http.Client, req *http.Request, allowTools, search bool) (out 
 		}
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
-	if err != nil || len(raw) > 1<<20 || json.Unmarshal(raw, &result) != nil {
+	if err != nil {
+		return transportFailure(err)
+	}
+	if len(raw) > 1<<20 || json.Unmarshal(raw, &result) != nil {
 		return sendResult{err: ErrResponse}
 	}
 	var finishReason string
@@ -361,7 +365,7 @@ func send(client *http.Client, req *http.Request, allowTools, search bool) (out 
 		}
 	}
 	if len(calls) > 0 {
-		if !allowTools {
+		if !allowTools || len(calls) > maxToolCallsPerRound {
 			return sendResult{usage: usage, err: ErrResponse}
 		}
 		return sendResult{content: result.Candidates[0].Content, calls: calls, usage: usage}

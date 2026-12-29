@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
 	"github.com/Felix-LeeSM/heyagent/internal/genai"
@@ -278,6 +279,8 @@ func TestToolCallingLoopPrefixAndCaps(t *testing.T) {
 
 	c := New(l, "synthetic")
 	c.endpoint = srv.URL + "/"
+	var logs strings.Builder
+	c.events = &logs
 	var claims atomic.Int32
 	var toolCalls atomic.Int32
 	req := Request{
@@ -317,6 +320,15 @@ func TestToolCallingLoopPrefixAndCaps(t *testing.T) {
 	var notPaused bool
 	if err := p.QueryRow(ctx, "SELECT NOT ai_calls_paused FROM app_settings").Scan(&notPaused); err != nil || !notPaused {
 		t.Fatalf("follow-up tool round unexpectedly paused AI calls: %v (%v)", notPaused, err)
+	}
+	rows, err := l.ListCalls(ctx, store.CallFilter{})
+	if err != nil || len(rows) != 3 {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if !strings.Contains(logs.String(), `"call_id":"`+row.ID+`","model":"`+row.Model+`","reason":"`+row.Reason+`"`) {
+			t.Error("audit reason mismatch")
+		}
 	}
 	worldReq := req
 	worldReq.Call.World = true
@@ -449,5 +461,50 @@ func TestCommentaryDiagnostics(t *testing.T) {
 		if !strings.Contains(logs.String(), part) || strings.Contains(logs.String(), "PRIVATE") {
 			t.Fatal("unsafe or missing call event")
 		}
+	}
+}
+
+func TestLateFailures(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	const model = "gemini-helium"
+	l := store.Ledger{Pool: p, Rates: budget.Rates{model: {Input: 10000, Output: 10000}}}
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1); INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a'); INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Configure(ctx, 90000, []string{model}, false); err != nil {
+		t.Fatal(err)
+	}
+	var step atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if step.Add(1) == 1 {
+			parts := strings.Repeat(`{"functionCall":{"name":"recall_our_letters"}},`, 5)
+			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[` + strings.TrimSuffix(parts, ",") + `]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"totalTokenCount":50,"serviceTier":"flex"}}`))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Error(err)
+			return
+		}
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	c := New(l, "synthetic")
+	c.endpoint = srv.URL + "/"
+	req := Request{Text: "synthetic", Call: store.Call{Reason: "user_letter_reply", Persona: "a", Thread: 1, User: 1, Ref: 1, Model: model, Attempt: 1}, MaxToolRounds: 1, Tools: []genai.Tool{{Name: "recall_our_letters"}}, HandleTool: func(context.Context, string, json.RawMessage) (map[string]any, error) {
+		t.Fatal("invalid batch executed")
+		return nil, nil
+	}}
+	if _, err := c.Generate(ctx, req); !errors.Is(err, ErrResponse) {
+		t.Fatal(err)
+	}
+	c.httpClient.Timeout = 500 * time.Millisecond
+	if _, err := c.Generate(ctx, req); !errors.Is(err, ErrTemporary) {
+		t.Error("body timeout", err)
+	}
+	var ok bool
+	if err := p.QueryRow(ctx, `SELECT count(*) FILTER(WHERE error_code='E_GENERATION' AND trigger_meta->>'diagnostic'='invalid_response' AND output_tokens=8)=1 AND count(*) FILTER(WHERE error_code='E_TIMEOUT' AND trigger_meta->>'diagnostic'='timeout')=1 FROM ai_budget_ledger`).Scan(&ok); err != nil || !ok {
+		t.Fatal("late failures missing", err)
 	}
 }
