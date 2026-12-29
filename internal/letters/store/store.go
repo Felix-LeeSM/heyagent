@@ -216,28 +216,40 @@ func (s Store) MarkThreadRead(ctx context.Context, userID int64, personaID, lett
 	})
 }
 
-const ownedNotesClause = ` FROM letter_notes n JOIN threads t ON t.id=n.thread_id JOIN letters l ON l.id=n.letter_id
-LEFT JOIN saved_notes s ON s.letter_note_id=n.id AND s.user_id=t.user_id
-WHERE t.user_id=$1 AND n.visible_at<=now() AND l.delivered_at<=now() `
+const ownedNotesClause = ` FROM letter_notes n LEFT JOIN threads t ON t.id=n.thread_id LEFT JOIN letters l ON l.id=n.letter_id
+LEFT JOIN saved_notes s ON s.letter_note_id=n.id AND s.user_id=$1
+WHERE ((t.user_id=$1 AND n.visible_at<=now() AND l.delivered_at<=now()) OR (n.kind='vocab' AND n.thread_id IS NULL AND n.owner_user_id=$1)) `
 
 func (s Store) SetNoteSaved(ctx context.Context, userID, noteID int64, saved bool) error {
-	query := "INSERT INTO saved_notes(user_id,thread_id,letter_note_id) SELECT t.user_id,t.id,n.id" + ownedNotesClause + " AND n.id=$2 ON CONFLICT DO NOTHING"
-	if !saved {
-		query = "DELETE FROM saved_notes WHERE user_id=$1 AND letter_note_id=$2"
+	if saved {
+		query := "INSERT INTO saved_notes(user_id,thread_id,letter_note_id) SELECT $1::bigint,n.thread_id,n.id" + ownedNotesClause + " AND n.id=$2 ON CONFLICT DO NOTHING"
+		tag, err := s.Pool.Exec(ctx, query, userID, noteID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		return nil
 	}
-	tag, err := s.Pool.Exec(ctx, query, userID, noteID)
-	if err != nil {
+	return pgx.BeginFunc(ctx, s.Pool, func(tx pgx.Tx) error {
+		tag, err := tx.Exec(ctx, "DELETE FROM saved_notes WHERE user_id=$1 AND letter_note_id=$2", userID, noteID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+		_, err = tx.Exec(ctx, "DELETE FROM letter_notes WHERE id=$1 AND kind='vocab'", noteID)
 		return err
-	}
-	if tag.RowsAffected() == 0 {
-		return ErrNotFound
-	}
-	return nil
+	})
 }
 
 func (s Store) ListNotes(ctx context.Context, userID, noteID int64) ([]map[string]any, error) {
-	rows, err := s.Pool.Query(ctx, `SELECT jsonb_build_object('id',n.id::text,'persona',t.persona_id,'kind',n.kind,'original',n.original_text,
-'context',coalesce((SELECT string_agg(s,' ') FROM jsonb_array_elements_text(CASE WHEN jsonb_typeof(l.paragraphs->(n.paragraph_index-1))='array' THEN l.paragraphs->(n.paragraph_index-1) ELSE '[]'::jsonb END) s),''),
+	rows, err := s.Pool.Query(ctx, `SELECT jsonb_build_object('id',n.id::text,'persona',coalesce(t.persona_id,''),'kind',n.kind,'original',n.original_text,
+'context',coalesce((SELECT string_agg(s,' ') FROM jsonb_array_elements_text(CASE WHEN l.paragraphs IS NOT NULL AND jsonb_typeof(l.paragraphs->(n.paragraph_index-1))='array' THEN l.paragraphs->(n.paragraph_index-1) ELSE '[]'::jsonb END) s),''),
+'example',coalesce(n.example_sentence,''),'language',coalesce(n.language,''),'letterId',coalesce(n.letter_id::text,''),
+'paragraph',coalesce(n.paragraph_index,0),'sentence',coalesce(n.sentence_index,0),
 'suggestion',n.suggestion,'alternative',n.alt_suggestion,'tone',n.tone_label,'explanation',n.explanation,'saved',s.user_id IS NOT NULL)`+ownedNotesClause+
 		" AND (($2::bigint=0 AND s.user_id IS NOT NULL) OR n.id=$2) ORDER BY n.visible_at DESC,n.id DESC", userID, noteID)
 	if err != nil {

@@ -2,7 +2,9 @@ package httpapi
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,8 +13,26 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/auth"
 	"github.com/Felix-LeeSM/heyagent/internal/auth/store"
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
+	"github.com/Felix-LeeSM/heyagent/internal/genai"
 	mail "github.com/Felix-LeeSM/heyagent/internal/letters/store"
+	"github.com/jackc/pgx/v5"
 )
+
+type fakeNoteClient struct {
+	calls int
+	model string
+	reply string
+	err   error
+}
+
+func (f *fakeNoteClient) GenerateWith(_ context.Context, r genai.Request, _ func(pgx.Tx) error) ([]byte, error) {
+	f.calls++
+	f.model = r.Call.Model
+	if f.err != nil {
+		return nil, f.err
+	}
+	return []byte(f.reply), nil
+}
 
 func TestSavedNotes(t *testing.T) {
 	p := dbtest.Open(t)
@@ -60,4 +80,76 @@ VALUES(1,1,'correction',1,1,'private','fix','note',now()),(1,1,'correction',1,1,
 	}
 	call(2, "DELETE", "/1", 404)
 	call(1, "DELETE", "/1", 204)
+	var correctionLeft int
+	if err := p.QueryRow(ctx, "SELECT count(*) FROM letter_notes WHERE id=1").Scan(&correctionLeft); err != nil || correctionLeft != 1 {
+		t.Fatalf("correction note should remain after unsave, got %d (%v)", correctionLeft, err)
+	}
+}
+
+func TestVocabNotesAPI(t *testing.T) {
+	p := dbtest.Open(t)
+	ctx := t.Context()
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1),(2);
+INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a');
+INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now());
+INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,delivered_at,reply_job_id) VALUES
+(1,1,1,'user','[["ran into a friend"]]','',now(),now(),null),
+(2,1,2,'persona','[["木漏れ日がきれい"]]','',now(),now(),1)`); err != nil {
+		t.Fatal(err)
+	}
+	tokens := []string{"", base64.RawURLEncoding.EncodeToString(make([]byte, 32)), base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{2}, 32))}
+	for _, id := range []int{1, 2} {
+		if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,$2,now(),now()+interval '1 hour')", auth.Digest(tokens[id]), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fake := &fakeNoteClient{reply: `{"meaning":"나뭇잎 사이로 비치는 햇살","example":"木漏れ日がきれいですね。(햇살이 예쁘네요.)","alternative":"日の光","tone":"서정적","explanation":"맑은 날 숲에서 자주 써요."}`}
+	a := API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}}
+	mux := http.NewServeMux()
+	a.RegisterNotes(mux, map[string]string{"a": "ja"})
+	a.RegisterNoteExplain(mux, map[string]string{"a": "ja"}, fake, "gemini-lite", true)
+	send := func(user int, method, path, body string, code int) map[string]any {
+		t.Helper()
+		req := httptest.NewRequestWithContext(ctx, method, "/api/notes"+path, strings.NewReader(body))
+		req.Header.Set("Origin", auth.Origin)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Cookie", sessionCookie+"="+tokens[user])
+		res := httptest.NewRecorder()
+		Protect(mux).ServeHTTP(res, req)
+		if res.Code != code {
+			t.Fatalf("%s %s: got %d, want %d (%s)", method, path, res.Code, code, res.Body.String())
+		}
+		var out map[string]any
+		if res.Body.Len() > 0 && strings.HasPrefix(res.Body.String(), "{") {
+			_ = json.Unmarshal(res.Body.Bytes(), &out)
+		}
+		return out
+	}
+	created := send(1, "POST", "", `{"letterId":"2","paragraph":1,"sentence":1,"text":"木漏れ日"}`, 200)
+	dup := send(1, "POST", "", `{"letterId":"2","paragraph":1,"sentence":1,"text":"木漏れ日"}`, 200)
+	if created["id"] != dup["id"] || created["kind"] != "vocab" || created["saved"] != true || created["language"] != "ja" {
+		t.Fatalf("unexpected linked note: %+v dup=%+v", created, dup)
+	}
+	send(1, "POST", "", `{"letterId":"1","paragraph":1,"sentence":1,"text":"ran into"}`, 200)
+	send(1, "POST", "", `{"letterId":"2","paragraph":1,"sentence":1,"text":"없는단어"}`, 400)
+	send(2, "POST", "", `{"letterId":"2","paragraph":1,"sentence":1,"text":"木漏れ日"}`, 404)
+	manual := send(1, "POST", "", `{"language":"en","text":"break a leg","example":"Break a leg tonight!"}`, 200)
+	if manual["persona"] != "" || manual["language"] != "en" || manual["example"] != "Break a leg tonight!" {
+		t.Fatalf("unexpected manual note: %+v", manual)
+	}
+	noteID := created["id"].(string)
+	send(2, "POST", "/"+noteID+"/explain", "", 404)
+	explained := send(1, "POST", "/"+noteID+"/explain", "", 200)
+	if explained["suggestion"] != "나뭇잎 사이로 비치는 햇살" || !strings.Contains(explained["example"].(string), "木漏れ日") || fake.model != "gemini-lite" || fake.calls != 1 {
+		t.Fatalf("unexpected explain result: %+v calls=%d model=%s", explained, fake.calls, fake.model)
+	}
+	send(1, "POST", "/"+noteID+"/explain", "", 200)
+	if fake.calls != 1 {
+		t.Fatalf("expected idempotent explain, got %d calls", fake.calls)
+	}
+	send(1, "DELETE", "/"+noteID, "", 204)
+	var vocabLeft int
+	if err := p.QueryRow(ctx, "SELECT count(*) FROM letter_notes WHERE id=$1", noteID).Scan(&vocabLeft); err != nil || vocabLeft != 0 {
+		t.Fatalf("expected vocab note deleted, got %d (%v)", vocabLeft, err)
+	}
 }

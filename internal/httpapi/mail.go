@@ -257,6 +257,7 @@ func (m Mail) inbox(w http.ResponseWriter, r *http.Request, a auth.Account) {
 			"personaId": row.PersonaID,
 			"name":      s.Profile.DisplayName.Text,
 			"city":      s.Profile.CurrentCity.Text,
+			"country":   s.Profile.Country.Text,
 			"language":  s.Profile.PrimaryLanguage,
 			"zone":      s.Profile.TimeZone,
 			"distance":  s.Profile.DistanceKm,
