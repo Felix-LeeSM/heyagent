@@ -89,25 +89,42 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 		if err != nil {
 			return err
 		}
-		if c.DryRun {
+		var maxCost int64
+		switch {
+		case c.DryRun:
 			if c.World || c.Photos != 0 || c.ExtraInput != 0 || c.Thread != 0 || c.User != 0 || c.Persona == "" {
 				return budget.ErrLimit
 			}
 			if !rates.AllowsDryRun(free, c.Model) {
 				return budget.ErrLimit
 			}
-		} else if !rates.AllowsWithExtraInput(free, c.Model, c.World, c.Photos, c.ExtraInput) {
-			return budget.ErrLimit
-		}
-		maxCost, err := rates[c.Model].MaximumWithExtraInput(c.World, c.Photos, c.ExtraInput)
-		if err != nil {
-			return err
-		}
-		if c.Reason == "work_search" || c.Reason == "work_commentary" {
-			price := rates[c.Model]
+			maxCost, err = rates[c.Model].MaximumWithExtraInput(c.World, c.Photos, c.ExtraInput)
+			if err != nil {
+				return err
+			}
+		case c.Reason == "note_explain":
+			price, ok := l.Rates[c.Model]
+			if !ok {
+				return budget.ErrLimit
+			}
 			maxCost, err = price.Cost(price.Limits(c.Reason, c.World, c.Photos, c.ExtraInput))
 			if err != nil || maxCost > free {
 				return budget.ErrLimit
+			}
+		default:
+			if !rates.AllowsWithExtraInput(free, c.Model, c.World, c.Photos, c.ExtraInput) {
+				return budget.ErrLimit
+			}
+			maxCost, err = rates[c.Model].MaximumWithExtraInput(c.World, c.Photos, c.ExtraInput)
+			if err != nil {
+				return err
+			}
+			if c.Reason == "work_search" || c.Reason == "work_commentary" {
+				price := rates[c.Model]
+				maxCost, err = price.Cost(price.Limits(c.Reason, c.World, c.Photos, c.ExtraInput))
+				if err != nil || maxCost > free {
+					return budget.ErrLimit
+				}
 			}
 		}
 		if claim != nil {
@@ -116,7 +133,7 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 			}
 		}
 		purpose := "reply"
-		var thread, user any = c.Thread, c.User
+		var thread, user, persona any = c.Thread, c.User, c.Persona
 		switch {
 		case c.DryRun:
 			purpose = "admin_dry_run"
@@ -132,6 +149,15 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 			thread, user = nil, nil
 		case c.Reason == "work_commentary":
 			c.Attempt = 1
+		case c.Reason == "note_explain":
+			purpose = "note_explain"
+			c.Attempt = 1
+			if c.Thread == 0 {
+				thread = nil
+			}
+			if c.Persona == "" {
+				persona = nil
+			}
 		case c.Reason == "work_search":
 			// Keep one search in flight. Missing usage blocks further requests until the UTC reset.
 			var count, pending int
@@ -154,7 +180,7 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 		return tx.QueryRow(ctx, `INSERT INTO ai_budget_ledger
  (purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros,trigger_meta)
  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'flex',$9,jsonb_build_object('photo_count',$10::int,'catchup',$11::boolean,'tool_round',$12::int)) RETURNING call_id::text`,
-			purpose, c.Reason, c.Persona, user, thread, c.Ref, c.Attempt, c.Model, maxCost, c.Photos, c.Catchup, c.ToolRound).Scan(&id)
+			purpose, c.Reason, persona, user, thread, c.Ref, c.Attempt, c.Model, maxCost, c.Photos, c.Catchup, c.ToolRound).Scan(&id)
 	})
 	if err != nil {
 		return "", err
@@ -180,7 +206,7 @@ func (l Ledger) ReserveLocalWith(ctx context.Context, c Call, claim func(pgx.Tx)
 			}
 		}
 		purpose := "reply"
-		var thread, user any = c.Thread, c.User
+		var thread, user, persona any = c.Thread, c.User, c.Persona
 		switch {
 		case c.DryRun:
 			purpose = "admin_dry_run"
@@ -194,6 +220,15 @@ func (l Ledger) ReserveLocalWith(ctx context.Context, c Call, claim func(pgx.Tx)
 			}
 			purpose = "world_tick"
 			thread, user = nil, nil
+		case c.Reason == "note_explain":
+			purpose = "note_explain"
+			c.Attempt = 1
+			if c.Thread == 0 {
+				thread = nil
+			}
+			if c.Persona == "" {
+				persona = nil
+			}
 		default:
 			var previous int
 			if err := tx.QueryRow(ctx, "SELECT coalesce(max(attempt_no),0) FROM ai_budget_ledger WHERE purpose='reply' AND ref_id=$1", c.Ref).Scan(&previous); err != nil {
@@ -207,7 +242,7 @@ func (l Ledger) ReserveLocalWith(ctx context.Context, c Call, claim func(pgx.Tx)
 		return tx.QueryRow(ctx, `INSERT INTO ai_budget_ledger
  (purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros,trigger_meta)
  VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'local',0,jsonb_build_object('photo_count',$9::int,'catchup',$10::boolean,'tool_round',$11::int)) RETURNING call_id::text`,
-			purpose, c.Reason, c.Persona, user, thread, c.Ref, c.Attempt, c.Model, c.Photos, c.Catchup, c.ToolRound).Scan(&id)
+			purpose, c.Reason, persona, user, thread, c.Ref, c.Attempt, c.Model, c.Photos, c.Catchup, c.ToolRound).Scan(&id)
 	})
 	if err != nil {
 		return "", err

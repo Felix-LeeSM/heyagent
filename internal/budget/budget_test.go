@@ -11,6 +11,13 @@ func TestLimits(t *testing.T) {
 	if n, err := rates["a"].Maximum(true, 0); err != nil || n != 490 {
 		t.Fatal(n, err)
 	}
+	// note_explain: input=2000, output=4096, thinking=100 => (6196*100000 + 999999)/1000000 = 620.
+	if got := rates["a"].Limits("note_explain", false, 2, 100); got != (Usage{Input: 2000, Output: 4096, Thinking: 100}) {
+		t.Fatalf("note_explain limits: got %+v", got)
+	}
+	if n, err := rates["a"].Cost(rates["a"].Limits("note_explain", false, 0, 0)); err != nil || n != 620 {
+		t.Fatalf("note_explain cost: got %d err=%v", n, err)
+	}
 	if _, err := rates["a"].Maximum(false, 5); err == nil {
 		t.Fatal("excess photos")
 	}

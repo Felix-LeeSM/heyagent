@@ -243,3 +243,43 @@ func TestWorksCatalogMigration(t *testing.T) {
 	reject(t, p, "23514", `INSERT INTO works_catalog(work_id,title,category,source) VALUES('y','Title','podcast','seed')`)
 	reject(t, p, "23514", `INSERT INTO works_catalog(work_id,title,category,source) VALUES('z','Title','film','unknown')`)
 }
+
+func TestVocabNotesMigration(t *testing.T) {
+	p := database(t)
+	if err := Migrate(t.Context(), p); err != nil {
+		t.Fatal(err)
+	}
+	execute(t, p, `INSERT INTO users(id) VALUES(1),(2);
+ INSERT INTO threads(id,user_id,persona_id) VALUES(10,1,'a'),(20,2,'a');
+ INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(5,10,now(),now());
+ INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,reply_job_id) VALUES
+ (1,10,1,'user','[["hello world"]]','hello world',now(),null),
+ (3,10,2,'persona','[["nice day"]]','nice day',now(),5),
+ (2,20,1,'user','[["other"]]','other',now(),null);
+ INSERT INTO letter_notes(id,thread_id,letter_id,owner_user_id,language,kind,paragraph_index,sentence_index,original_text,example_sentence,suggestion,explanation,visible_at) VALUES
+ (10,10,1,1,'en','vocab',1,1,'hello','Hello there.','','',now()),
+ (11,10,3,1,'en','vocab',1,1,'nice','','','',now()),
+ (12,null,null,1,'ja','vocab',null,null,'木漏れ日','木漏れ日がきれいですね。','나뭇잎 사이로 비치는 햇살','자연스러운 표현',now());
+ INSERT INTO saved_notes(user_id,thread_id,letter_note_id) VALUES(1,10,10),(1,null,12)`)
+	reject(t, p, "23503", `INSERT INTO letter_notes(thread_id,letter_id,kind,paragraph_index,sentence_index,original_text,suggestion,explanation,visible_at)
+ VALUES(10,3,'correction',1,1,'nice','x','y',now())`)
+	reject(t, p, "23503", `INSERT INTO letter_notes(thread_id,letter_id,kind,paragraph_index,sentence_index,original_text,suggestion,explanation,visible_at)
+ VALUES(10,1,'nuance',1,1,'hello','x','y',now())`)
+	reject(t, p, "23503", `INSERT INTO letter_notes(thread_id,letter_id,owner_user_id,kind,paragraph_index,sentence_index,original_text,suggestion,explanation,visible_at)
+ VALUES(10,2,1,'vocab',1,1,'other','','',now())`)
+	reject(t, p, "23514", `INSERT INTO letter_notes(thread_id,letter_id,owner_user_id,language,kind,paragraph_index,sentence_index,original_text,suggestion,explanation,visible_at)
+ VALUES(null,null,1,'ko','vocab',null,null,'안녕','','',now())`)
+	rejectDuplicate(t, p, "letter_notes_vocab_unique", `INSERT INTO letter_notes(thread_id,letter_id,owner_user_id,kind,paragraph_index,sentence_index,original_text,suggestion,explanation,visible_at)
+ VALUES(10,1,1,'vocab',1,1,'hello','','',now())`)
+	rejectDuplicate(t, p, "letter_notes_standalone_vocab_unique", `INSERT INTO letter_notes(thread_id,letter_id,owner_user_id,language,kind,paragraph_index,sentence_index,original_text,suggestion,explanation,visible_at)
+ VALUES(null,null,1,'ja','vocab',null,null,'木漏れ日','','',now())`)
+	execute(t, p, `INSERT INTO ai_budget_ledger(purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros)
+ VALUES ('note_explain','note_explain','a',1,10,10,1,'test','flex',15),
+ ('note_explain','note_explain',null,1,null,12,1,'test','flex',15)`)
+	reject(t, p, "23514", `INSERT INTO ai_budget_ledger(purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros)
+ VALUES ('note_explain','note_explain','a',1,null,12,1,'test','flex',15)`)
+	reject(t, p, "23503", `INSERT INTO ai_budget_ledger(purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros)
+ VALUES ('note_explain','note_explain','a',2,10,10,1,'test','flex',15)`)
+	reject(t, p, "23503", `INSERT INTO ai_budget_ledger(purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros)
+ VALUES ('reply','user_letter_reply','a',1,10,999,1,'test','flex',15)`)
+}
