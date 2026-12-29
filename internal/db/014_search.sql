@@ -12,3 +12,6 @@ ALTER TABLE ai_budget_ledger
 
 ALTER TABLE works_catalog DROP CONSTRAINT works_catalog_source_check,
     ADD CONSTRAINT works_catalog_source_check CHECK (source IN ('seed','tmdb','books','itunes','web','ai'));
+
+ALTER TABLE persona_events ADD COLUMN review text
+    CHECK (review IS NULL OR (kind='watched' AND char_length(review) BETWEEN 1 AND 120));

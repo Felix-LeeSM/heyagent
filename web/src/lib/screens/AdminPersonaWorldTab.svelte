@@ -521,8 +521,11 @@ async function saveEpisode(seq: number): Promise<void> {
 								</td>
 								<td class="px-2 py-2.5 [overflow-wrap:anywhere]">
 									<div class="font-bold text-ink-1">{ev.title || ev.workId}</div>
-									{#if ev.eventPeriod || ev.summary}
-										<p class="mt-0.5 line-clamp-2 text-micro leading-snug text-ink-3">
+									{#if ev.review}
+ <p class="mt-1 text-caption leading-relaxed text-ink-2">감상평 · {ev.review}</p>
+ {/if}
+ {#if ev.eventPeriod || ev.summary}
+										<p class="mt-0.5 text-micro leading-snug text-ink-3">
 											{#if ev.eventPeriod}{ev.eventPeriod}{ev.summary ? ' · ' : ''}{/if}{ev.summary ?? ''}
 										</p>
 									{/if}

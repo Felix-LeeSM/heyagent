@@ -5,7 +5,7 @@ import "testing"
 func TestCommentary(t *testing.T) {
 	const known = `{"confident":true,"title":"Paper Moon","creator":"Artist","year":1985,"synopsis":"Story","perspective":"Light"}`
 	entry, ok := commentary("Paper Moon", []byte(known))
-	if !ok || entry.Source != "ai" || entry.Summary != "Artist (1985) · Story · 감상 포인트: Light" {
+	if !ok || entry.Source != "ai" || entry.Summary != "Artist (1985) · Story · AI 평가 · Light" {
 		t.Fatal(entry)
 	}
 	for _, raw := range []string{`{}`, `{"confident":false,"title":"Paper Moon","creator":"A","year":1995,"synopsis":"s","perspective":"p"}`, `{"confident":true,"title":"Other","creator":"A","year":1995,"synopsis":"s","perspective":"p"}`, `{"confident":true,"title":"Paper Moon","synopsis":"s","perspective":"p"}`} {

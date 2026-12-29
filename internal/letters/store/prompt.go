@@ -158,6 +158,10 @@ func (j Job) build(ctx context.Context, tx pgx.Tx, s persona.Sheet, c public.Cat
 	if err != nil {
 		return b, err
 	}
+	// Keep accumulated public reviews within the reply context.
+	if len(d.Events) > 6 {
+		d.Events = d.Events[:6]
+	}
 	b.Scope.Thread = strconv.FormatInt(j.Thread, 10)
 	b.Scope.Language = s.Profile.PrimaryLanguage
 	b.Scope.Works = map[string]bool{}

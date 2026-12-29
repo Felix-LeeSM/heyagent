@@ -21,6 +21,7 @@ type SeasonDigest struct {
 }
 
 type Scene struct {
+	WorkReview    string        `json:"work_review,omitempty"`
 	Status        string        `json:"current_status"`
 	Goal          string        `json:"active_goal_note"`
 	Episode       string        `json:"episode_summary"`

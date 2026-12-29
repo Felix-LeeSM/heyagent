@@ -49,6 +49,7 @@ export type SeasonDigest = {
 };
 
 export type WorldEvent = {
+	review?: string;
 	date: string;
 	workId: string;
 	kind: string;
