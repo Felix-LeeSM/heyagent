@@ -66,12 +66,12 @@ func densityHint(kind string) string {
 
 type run struct {
 	world.Tick
-	tags                              []string
-	id, date, density, prompt, reason string
-	version                           int64
-	seasons                           []world.SeasonDigest
-	foldableSeqs                      []int64
-	milestoneCount                    int
+	tags                                     []string
+	id, date, density, prompt, reason, model string
+	version                                  int64
+	seasons                                  []world.SeasonDigest
+	foldableSeqs                             []int64
+	milestoneCount                           int
 }
 
 func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) (run, error) {
@@ -112,8 +112,13 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		s = effective
 		var scheduler world.Scheduler
 		var last *time.Time
-		if err := tx.QueryRow(ctx, "SELECT world_scheduler_state,last_user_active_at FROM app_settings").Scan(&scheduler.State, &last); err != nil {
+		var activeModel *string
+		if err := tx.QueryRow(ctx, "SELECT world_scheduler_state,last_user_active_at,allowed_models[1] FROM app_settings").Scan(&scheduler.State, &last, &activeModel); err != nil {
 			return err
+		}
+		r.model = w.Model
+		if activeModel != nil && *activeModel != "" {
+			r.model = *activeModel
 		}
 		if last != nil {
 			scheduler.Last = *last
@@ -331,7 +336,7 @@ func (w Worker) Tick(ctx context.Context, i int, mode string) error {
 	}
 	bounded, cancel := context.WithTimeout(ctx, 150*time.Second)
 	defer cancel()
-	data, err := w.Client.GenerateWith(bounded, genai.Request{Text: r.prompt, Call: store.Call{World: true, Catchup: r.Catchup, Persona: r.id, Model: w.Model, Reason: r.reason, Ref: r.Generation, Attempt: r.Attempts + 1}}, claim)
+	data, err := w.Client.GenerateWith(bounded, genai.Request{Text: r.prompt, Call: store.Call{World: true, Catchup: r.Catchup, Persona: r.id, Model: r.model, Reason: r.reason, Ref: r.Generation, Attempt: r.Attempts + 1}}, claim)
 	if !claimed {
 		return err
 	}

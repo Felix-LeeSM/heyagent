@@ -30,7 +30,7 @@ INSERT INTO persona_world_state(persona_id,local_date,daily_anchors,next_tick_at
 INSERT INTO works_catalog(work_id,title,category,summary,event_period,source) VALUES('film_past_lives','Past Lives','film','Two childhood friends reunite.','','tmdb');
 INSERT INTO persona_events(persona_id,occurred_at,kind,work_id,reaction_id,prompted_by_recommendation) VALUES('a',now(),'watched','work-1','SECRET_REACTION',true),('a',now(),'recommended','perfect_days','SECRET_REACTION',true),('a',now(),'recommended','film_past_lives','SECRET_REACTION',true);
 INSERT INTO ai_budget_ledger(purpose,trigger_reason,trigger_meta,persona_id,ref_id,attempt_no,model,tier,reserved_micros)
-VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','flex',12)`); err != nil {
+VALUES('world_tick','world_tick_manual','{"private":"SECRET","tool_round":1,"tool_calls":["recall_world_history"],"finish_reason":"STOP","saved_micros":120}','a',1,1,'test','flex',12)`); err != nil {
 		t.Fatal(err)
 	}
 	roster := make([]persona.Sheet, 1)
@@ -71,8 +71,12 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','f
 					t.Fatalf("%s leaked %s", path, forbidden)
 				}
 			}
-			if id == 2 && path == "llm-calls" && !strings.Contains(body, `"cached":`) {
-				t.Fatalf("llm-calls missing cached field in %s", body)
+			if id == 2 && path == "llm-calls" {
+				for _, want := range []string{`"cached":`, `"tier":"flex"`, `"toolRound":1`, `"toolCalls":["recall_world_history"]`, `"finishReason":"STOP"`, `"savedMicros":120`} {
+					if !strings.Contains(body, want) {
+						t.Fatalf("llm-calls missing %s in %s", want, body)
+					}
+				}
 			}
 			if id == 2 && (path == "llm-calls") != strings.Contains(body, "world_tick_manual") {
 				t.Fatal("reason filter")

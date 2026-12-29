@@ -69,9 +69,11 @@ func TestWire(t *testing.T) {
 		}
 	}
 	// (12*1e6 + 30*1e5 + 8*2e6 + 6*3e6)/1e6 = 12 + 3 + 16 + 18 = 49
-	var amount, cached int64
-	if err := p.QueryRow(ctx, "SELECT sum(settled_micros)::bigint, sum(cached_tokens)::bigint FROM ai_budget_ledger HAVING count(*)=1").Scan(&amount, &cached); err != nil || amount != 49 || cached != 30 || calls.Load() != 1 {
-		t.Fatalf("expected amount=49 cached=30 calls=1, got amount=%d cached=%d calls=%d err=%v", amount, cached, calls.Load(), err)
+	// saved_micros = ((1e6 - 1e5) * 30) / 1e6 = 27
+	var amount, cached, saved int64
+	var finishReason string
+	if err := p.QueryRow(ctx, "SELECT sum(settled_micros)::bigint, sum(cached_tokens)::bigint, sum((trigger_meta->>'saved_micros')::bigint)::bigint, min(trigger_meta->>'finish_reason') FROM ai_budget_ledger HAVING count(*)=1").Scan(&amount, &cached, &saved, &finishReason); err != nil || amount != 49 || cached != 30 || saved != 27 || finishReason != "STOP" || calls.Load() != 1 {
+		t.Fatalf("expected amount=49 cached=30 saved=27 finish=STOP calls=1, got amount=%d cached=%d saved=%d finish=%q calls=%d err=%v", amount, cached, saved, finishReason, calls.Load(), err)
 	}
 	badCached := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":10,"cachedContentTokenCount":11,"candidatesTokenCount":1,"thoughtsTokenCount":0,"totalTokenCount":11,"serviceTier":"flex"}}`))
@@ -307,6 +309,10 @@ func TestToolCallingLoopPrefixAndCaps(t *testing.T) {
 	var ledgerOK bool
 	if err := p.QueryRow(ctx, "SELECT count(*)=3 AND min(reserved_micros)=16288 AND max(reserved_micros)=20288 FROM ai_budget_ledger WHERE status='settled'").Scan(&ledgerOK); err != nil || !ledgerOK {
 		t.Fatalf("expected 3 settled ledger rows with expanded follow-up reservation: %v (%v)", ledgerOK, err)
+	}
+	var metaOK bool
+	if err := p.QueryRow(ctx, "SELECT count(*)=1 FROM ai_budget_ledger WHERE (trigger_meta->>'tool_round')::int=0 AND trigger_meta->'tool_calls' ? 'recall_our_letters' AND NOT (trigger_meta::text LIKE '%coffee%')").Scan(&metaOK); err != nil || !metaOK {
+		t.Fatalf("expected tool call name telemetry without args: %v (%v)", metaOK, err)
 	}
 	var notPaused bool
 	if err := p.QueryRow(ctx, "SELECT NOT ai_calls_paused FROM app_settings").Scan(&notPaused); err != nil || !notPaused {

@@ -152,6 +152,7 @@ func (c Client) GenerateWith(ctx context.Context, r Request, claim func(pgx.Tx) 
 		}
 		roundClaim := claim
 		roundCall := r.Call
+		roundCall.ToolRound = round
 		if round > 0 {
 			roundClaim = nil
 			roundCall.ExtraInput = extraToolRoundInput
@@ -162,8 +163,15 @@ func (c Client) GenerateWith(ctx context.Context, r Request, claim func(pgx.Tx) 
 		}
 		res := send(httpClient, req, includeTools)
 		errCode := failureCode(r.Call.World, ctx, res.timedOut, res.err)
+		var toolNames []string
+		for _, call := range res.calls {
+			toolNames = append(toolNames, call.Name)
+		}
 		settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		settleErr := c.ledger.Settle(settle, id, res.usage, errCode)
+		settleErr := c.ledger.SettleWithMeta(settle, id, res.usage, errCode, store.SettleMeta{
+			ToolCalls:    toolNames,
+			FinishReason: res.finishReason,
+		})
 		cancel()
 		if settleErr != nil {
 			return nil, ErrTemporary
@@ -229,12 +237,13 @@ func failureCode(isWorld bool, ctx context.Context, timedOut bool, err error) st
 }
 
 type sendResult struct {
-	text     []byte
-	content  json.RawMessage
-	calls    []toolCall
-	usage    *budget.Usage
-	timedOut bool
-	err      error
+	text         []byte
+	content      json.RawMessage
+	calls        []toolCall
+	usage        *budget.Usage
+	finishReason string
+	timedOut     bool
+	err          error
 }
 
 func send(client *http.Client, req *http.Request, allowTools bool) sendResult {
@@ -273,8 +282,12 @@ func send(client *http.Client, req *http.Request, allowTools bool) sendResult {
 		return sendResult{err: ErrResponse}
 	}
 	usage := &budget.Usage{Input: m.PromptTokenCount, Cached: m.CachedContentTokenCount, Output: m.CandidatesTokenCount, Thinking: m.ThoughtsTokenCount}
-	if len(result.Candidates) != 1 || result.Candidates[0].FinishReason != "STOP" {
-		return sendResult{usage: usage, err: ErrResponse}
+	var finishReason string
+	if len(result.Candidates) > 0 {
+		finishReason = result.Candidates[0].FinishReason
+	}
+	if len(result.Candidates) != 1 || finishReason != "STOP" {
+		return sendResult{usage: usage, finishReason: finishReason, err: ErrResponse}
 	}
 	var parsedContent struct {
 		Parts []struct {
@@ -284,7 +297,7 @@ func send(client *http.Client, req *http.Request, allowTools bool) sendResult {
 		}
 	}
 	if json.Unmarshal(result.Candidates[0].Content, &parsedContent) != nil {
-		return sendResult{usage: usage, err: ErrResponse}
+		return sendResult{usage: usage, finishReason: finishReason, err: ErrResponse}
 	}
 	var text []byte
 	var calls []toolCall
@@ -299,12 +312,12 @@ func send(client *http.Client, req *http.Request, allowTools bool) sendResult {
 	}
 	if len(calls) > 0 {
 		if !allowTools {
-			return sendResult{usage: usage, err: ErrResponse}
+			return sendResult{usage: usage, finishReason: finishReason, err: ErrResponse}
 		}
-		return sendResult{content: result.Candidates[0].Content, calls: calls, usage: usage}
+		return sendResult{content: result.Candidates[0].Content, calls: calls, usage: usage, finishReason: finishReason}
 	}
 	if !json.Valid(text) {
-		return sendResult{usage: usage, err: ErrResponse}
+		return sendResult{usage: usage, finishReason: finishReason, err: ErrResponse}
 	}
-	return sendResult{text: text, usage: usage}
+	return sendResult{text: text, usage: usage, finishReason: finishReason}
 }

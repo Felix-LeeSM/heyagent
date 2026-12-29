@@ -31,29 +31,34 @@ func (a API) RegisterAudit(mux *http.ServeMux, roster []persona.Sheet, workerEna
 }
 
 type adminCallView struct {
-	ID       string    `json:"id"`
-	Time     time.Time `json:"time"`
-	Purpose  string    `json:"purpose"`
-	Reason   string    `json:"reason"`
-	User     *string   `json:"user"`
-	Name     *string   `json:"name"`
-	Handle   *string   `json:"handle"`
-	Persona  *string   `json:"persona"`
-	Ref      int64     `json:"ref"`
-	Attempt  int       `json:"attempt"`
-	Model    string    `json:"model"`
-	Status   string    `json:"status"`
-	Reserved int64     `json:"reserved"`
-	Cost     *int64    `json:"cost"`
-	Input    *int64    `json:"input"`
-	Cached   *int64    `json:"cached"`
-	Output   *int64    `json:"output"`
-	Thinking *int64    `json:"thinking"`
-	Latency  *int64    `json:"latency"`
-	Error    *string   `json:"error"`
-	Letters  int       `json:"letters"`
-	Photos   *int      `json:"photos"`
-	Catchup  bool      `json:"catchup"`
+	ID           string    `json:"id"`
+	Time         time.Time `json:"time"`
+	Purpose      string    `json:"purpose"`
+	Reason       string    `json:"reason"`
+	User         *string   `json:"user"`
+	Name         *string   `json:"name"`
+	Handle       *string   `json:"handle"`
+	Persona      *string   `json:"persona"`
+	Ref          int64     `json:"ref"`
+	Attempt      int       `json:"attempt"`
+	Model        string    `json:"model"`
+	Tier         string    `json:"tier"`
+	Status       string    `json:"status"`
+	Reserved     int64     `json:"reserved"`
+	Cost         *int64    `json:"cost"`
+	Input        *int64    `json:"input"`
+	Cached       *int64    `json:"cached"`
+	Output       *int64    `json:"output"`
+	Thinking     *int64    `json:"thinking"`
+	Latency      *int64    `json:"latency"`
+	Error        *string   `json:"error"`
+	Letters      int       `json:"letters"`
+	Photos       *int      `json:"photos"`
+	Catchup      bool      `json:"catchup"`
+	ToolRound    int       `json:"toolRound"`
+	ToolCalls    []string  `json:"toolCalls"`
+	FinishReason *string   `json:"finishReason"`
+	SavedMicros  *int64    `json:"savedMicros"`
 }
 
 func (a API) calls(w http.ResponseWriter, r *http.Request, _ auth.Account) {
@@ -92,26 +97,34 @@ func (a API) calls(w http.ResponseWriter, r *http.Request, _ auth.Account) {
 	result := make([]adminCallView, 0, len(rows))
 	for _, row := range rows {
 		item := adminCallView{
-			ID:       row.ID,
-			Time:     row.Time,
-			Purpose:  row.Purpose,
-			Reason:   row.Reason,
-			User:     row.User,
-			Persona:  row.Persona,
-			Ref:      row.Ref,
-			Attempt:  row.Attempt,
-			Model:    row.Model,
-			Status:   row.Status,
-			Reserved: row.Reserved,
-			Cost:     row.Cost,
-			Input:    row.Input,
-			Cached:   row.Cached,
-			Output:   row.Output,
-			Thinking: row.Thinking,
-			Latency:  row.Latency,
-			Error:    row.Error,
-			Photos:   row.Photos,
-			Catchup:  row.Catchup,
+			ID:           row.ID,
+			Time:         row.Time,
+			Purpose:      row.Purpose,
+			Reason:       row.Reason,
+			User:         row.User,
+			Persona:      row.Persona,
+			Ref:          row.Ref,
+			Attempt:      row.Attempt,
+			Model:        row.Model,
+			Tier:         row.Tier,
+			Status:       row.Status,
+			Reserved:     row.Reserved,
+			Cost:         row.Cost,
+			Input:        row.Input,
+			Cached:       row.Cached,
+			Output:       row.Output,
+			Thinking:     row.Thinking,
+			Latency:      row.Latency,
+			Error:        row.Error,
+			Photos:       row.Photos,
+			Catchup:      row.Catchup,
+			ToolRound:    row.ToolRound,
+			ToolCalls:    row.ToolCalls,
+			FinishReason: row.FinishReason,
+			SavedMicros:  row.SavedMicros,
+		}
+		if item.ToolCalls == nil {
+			item.ToolCalls = []string{}
 		}
 		if row.User != nil {
 			if u, ok := userByID[*row.User]; ok {

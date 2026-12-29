@@ -2,7 +2,9 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/Felix-LeeSM/heyagent/internal/budget"
@@ -17,10 +19,38 @@ type Ledger struct {
 }
 
 type Call struct {
-	Reason, Persona, Model      string
-	Thread, User, Ref           int64
-	Photos, Attempt, ExtraInput int
-	World, Catchup, DryRun      bool
+	Reason, Persona, Model                 string
+	Thread, User, Ref                      int64
+	Photos, Attempt, ExtraInput, ToolRound int
+	World, Catchup, DryRun                 bool
+}
+
+// SettleMeta carries non-sensitive telemetry merged into ai_budget_ledger.trigger_meta.
+type SettleMeta struct {
+	ToolCalls    []string
+	FinishReason string
+}
+
+func (l Ledger) ActiveModel(ctx context.Context, fallback string) string {
+	if l.Pool == nil {
+		return fallback
+	}
+	return ActiveModelTx(ctx, l.Pool, fallback)
+}
+
+type modelRowQuerier interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func ActiveModelTx(ctx context.Context, q modelRowQuerier, fallback string) string {
+	if q == nil {
+		return fallback
+	}
+	var m *string
+	if err := q.QueryRow(ctx, "SELECT allowed_models[1] FROM app_settings WHERE singleton").Scan(&m); err != nil || m == nil || *m == "" {
+		return fallback
+	}
+	return *m
 }
 
 func (l Ledger) available(ctx context.Context, tx pgx.Tx) (budget.Rates, int64, error) {
@@ -102,8 +132,8 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 		}
 		return tx.QueryRow(ctx, `INSERT INTO ai_budget_ledger
  (purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros,trigger_meta)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'flex',$9,jsonb_build_object('photo_count',$10::int,'catchup',$11::boolean)) RETURNING call_id::text`,
-			purpose, c.Reason, c.Persona, user, thread, c.Ref, c.Attempt, c.Model, maxCost, c.Photos, c.Catchup).Scan(&id)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'flex',$9,jsonb_build_object('photo_count',$10::int,'catchup',$11::boolean,'tool_round',$12::int)) RETURNING call_id::text`,
+			purpose, c.Reason, c.Persona, user, thread, c.Ref, c.Attempt, c.Model, maxCost, c.Photos, c.Catchup, c.ToolRound).Scan(&id)
 	})
 	if err != nil {
 		return "", err
@@ -155,8 +185,8 @@ func (l Ledger) ReserveLocalWith(ctx context.Context, c Call, claim func(pgx.Tx)
 		}
 		return tx.QueryRow(ctx, `INSERT INTO ai_budget_ledger
  (purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros,trigger_meta)
- VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'local',0,jsonb_build_object('photo_count',$9::int,'catchup',$10::boolean)) RETURNING call_id::text`,
-			purpose, c.Reason, c.Persona, user, thread, c.Ref, c.Attempt, c.Model, c.Photos, c.Catchup).Scan(&id)
+ VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'local',0,jsonb_build_object('photo_count',$9::int,'catchup',$10::boolean,'tool_round',$11::int)) RETURNING call_id::text`,
+			purpose, c.Reason, c.Persona, user, thread, c.Ref, c.Attempt, c.Model, c.Photos, c.Catchup, c.ToolRound).Scan(&id)
 	})
 	if err != nil {
 		return "", err
@@ -165,13 +195,46 @@ func (l Ledger) ReserveLocalWith(ctx context.Context, c Call, claim func(pgx.Tx)
 }
 
 func (l Ledger) ReleaseUnsent(ctx context.Context, id string) error {
-	return l.finish(ctx, id, true, nil, "")
+	return l.finish(ctx, id, true, nil, "", SettleMeta{})
 }
 func (l Ledger) Settle(ctx context.Context, id string, usage *budget.Usage, errorCode string) error {
-	return l.finish(ctx, id, false, usage, errorCode)
+	return l.finish(ctx, id, false, usage, errorCode, SettleMeta{})
+}
+func (l Ledger) SettleWithMeta(ctx context.Context, id string, usage *budget.Usage, errorCode string, meta SettleMeta) error {
+	return l.finish(ctx, id, false, usage, errorCode, meta)
 }
 
-func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budget.Usage, errorCode string) error {
+func safeMetaJSON(meta SettleMeta, savedMicros int64) string {
+	extra := map[string]any{}
+	if len(meta.ToolCalls) > 0 {
+		names := make([]string, 0, len(meta.ToolCalls))
+		for _, name := range meta.ToolCalls {
+			cleaned := strings.TrimSpace(name)
+			if cleaned != "" && len(cleaned) <= 64 {
+				names = append(names, cleaned)
+			}
+		}
+		if len(names) > 0 {
+			extra["tool_calls"] = names
+		}
+	}
+	if reason := strings.TrimSpace(meta.FinishReason); reason != "" && len(reason) <= 40 {
+		extra["finish_reason"] = reason
+	}
+	if savedMicros > 0 {
+		extra["saved_micros"] = savedMicros
+	}
+	if len(extra) == 0 {
+		return "{}"
+	}
+	raw, err := json.Marshal(extra)
+	if err != nil {
+		return "{}"
+	}
+	return string(raw)
+}
+
+func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budget.Usage, errorCode string, meta SettleMeta) error {
 	result := pgx.BeginFunc(ctx, l.Pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT singleton FROM app_settings FOR UPDATE"); err != nil {
 			return err
@@ -186,6 +249,7 @@ func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budge
 		var cost any = reserved
 		var input, cached, output, thinking any
 		var code any
+		var savedMicros int64
 		if tier == "local" {
 			if usage != nil {
 				input, cached, output, thinking = usage.Input, usage.Cached, usage.Output, usage.Thinking
@@ -214,6 +278,7 @@ func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budge
 				if e == nil {
 					cost = actual
 					input, cached, output, thinking = usage.Input, usage.Cached, usage.Output, usage.Thinking
+					savedMicros = l.Rates[model].CachedSavings(*usage)
 					if actual > reserved {
 						if _, err = tx.Exec(ctx, "UPDATE app_settings SET ai_calls_paused=true"); err != nil {
 							return err
@@ -227,7 +292,8 @@ func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budge
 			}
 		}
 		_, err = tx.Exec(ctx, `UPDATE ai_budget_ledger SET status=$2,settled_micros=$3,input_tokens=$4,cached_tokens=$5,output_tokens=$6,thinking_tokens=$7,error_code=$8,
- finished_at=clock_timestamp(),latency_ms=GREATEST(0,extract(epoch FROM clock_timestamp()-started_at)*1000)::bigint WHERE call_id=$1`, id, state, cost, input, cached, output, thinking, code)
+ trigger_meta=trigger_meta || $9::jsonb,
+ finished_at=clock_timestamp(),latency_ms=GREATEST(0,extract(epoch FROM clock_timestamp()-started_at)*1000)::bigint WHERE call_id=$1`, id, state, cost, input, cached, output, thinking, code, safeMetaJSON(meta, savedMicros))
 		return err
 	})
 	if result == nil && l.Reevaluate != nil {
