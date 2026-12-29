@@ -45,8 +45,8 @@ DB의 `world_scheduler_state` 값(`active`)만 단독으로 표시하면 서버 
 
 - 상단 운영 내비게이션(`OperatorHeader.svelte`)은 **`운영 대시보드`** (`/admin`)와 **`펜팔 관리`** (`/admin/world`) 2탭으로 단순화한다(`/admin/persona`에서도 `펜팔 관리` 탭이 활성 표시).
 - **글로벌 헤더·밀도 요약**: 실효 가동 상태 배너, 상태별 인원 수(정상·재시도·오류·정지), `D-14` 휴면 게이지, 다음 일상 갱신 카운트다운, 전체 에피소드 분위기 칩(`평온` / `진전` / `해프닝`).
-- **검색 · 필터 · 일괄 틱 액션 바**: 이름·도시·직업 실시간 검색, 언어(`전체` / `일본어` / `영어`)·상태 필터, 다중 선택 체크박스, `선택 N명 일괄 틱` · `활성 전체 틱` 액션 바(정지·재시도·오류 상태는 일괄 틱에서 자동 제외).
-- **펜팔 × 7일 일상 일정표**: 중복 카드 그리드와 바닥 상세 패널을 제거하고 테이블 하나로 통합한다. 캐릭터 이름을 누르면 통합 상세(`/admin/persona?id=<persona_id>`)로 이동하고, 우측 `빠른 작업` 열에서 인라인 `틱` / `재시도`(백오프 해제) / `정지`·`재개`를 바로 실행할 수 있다.
+- **검색 · 필터 · 일괄 하루 갱신 바**: 이름·도시·직업 실시간 검색, 언어(`전체` / `일본어` / `영어`)·상태 필터, 다중 선택 체크박스, `선택 N명 하루 갱신` · `활성 전체 하루 갱신` 액션 바(정지·재시도·오류 상태는 일괄 실행에서 자동 제외, 제한 동시성 및 중단 지원).
+- **펜팔 × 7일 일상 일정표**: 중복 카드 그리드, 바닥 상세 패널, 좁은 행별 `빠른 작업` 열을 제거하고 테이블 하나로 통합한다. 캐릭터 이름을 누르면 통합 상세(`/admin/persona?id=<persona_id>`)로 이동해 개별 `지금 하루 갱신` / `백오프 해제·재시도` / `정지`·`재개`를 실행한다.
 
 ## 펜팔 통합 상세 (`/admin/persona`) <a id="persona-detail"></a>
 
@@ -55,7 +55,7 @@ DB의 `world_scheduler_state` 값(`active`)만 단독으로 표시하면 서버 
   - 단기 기억(`오늘의 장면`: `current_status`, `active_goal_note`, `식사`·`출근길`·`일상 단서`) 인라인 편집(`PATCH /api/admin/world/{id}/scene`).
   - 장기 기억(`계절별 연대기`: `season_digests` 최대 4개) 조회·추가·수정·삭제(`PUT /api/admin/world/{id}/seasons`).
   - 단기·중기 회상(`지나온 시간`: `persona_episodes`의 `중요 사건`·`#키워드` 표시) 인라인 수정·삭제(`PATCH`/`DELETE /api/admin/world/{id}/episodes/{seq}`).
-  - 추천받은 작품·행사(`persona_events`)와 공용 기억 프라이버시 경계 안내.
+  - 추천받은 작품·행사(`persona_events`) 5열 운영 테이블(`분류` / `작품` / `상태` / `출처` / `날짜`, 매체 필터 칩 + 상태 드롭다운, 동일 작품 중복 시 `감상 완료` 우선)과 공용 기억 프라이버시 경계 안내.
 - **`페르소나 설정` 탭**:
   - 상단 액션 바(`기본 YAML`/`YAML 오버라이드됨` 배지, `YAML 복사`, `기본값으로 되돌리기`, `편집`/`저장`/`취소`)로 `PUT`/`DELETE /api/admin/personas/{id}/override`를 호출한다.
   - **친밀도 1 · 2 · 3단계 레일**: `1단계 · 첫인사`(기본 상태), `2단계 · 친숙`(4회 왕복 · 7일 경과), `3단계 · 깊은 신뢰`(10회 왕복 · 21일 경과) 3열 카드로 해금 규칙을 시각화하고 2·3단계 속내(`trusted`)를 직접 추가·수정·단계 이동·삭제한다.
@@ -65,6 +65,6 @@ DB의 `world_scheduler_state` 값(`active`)만 단독으로 표시하면 서버 
 
 ## API·프라이버시 격리 경계 <a id="api-privacy"></a>
 
-- `GET /api/admin/world-status`는 `workerEnabled`, 캐릭터 공개 메타(`name`, `city`, `country`, `language`, `job`, `zone`), `daily_anchors`(`meal`, `commute`, `detail`), 공용 `persona_episodes`, 공개 `persona_events`(`date`, `workId`, `kind`)를 반환한다.
+- `GET /api/admin/world-status`는 `workerEnabled`, 캐릭터 공개 메타(`name`, `city`, `country`, `language`, `job`, `zone`), `daily_anchors`(`meal`, `commute`, `detail`), 공용 `persona_episodes`(최신 20건), 공개 `persona_events`(최신 20건, `date`, `workId`, `kind`, `title`, `category`, `source`)를 반환한다.
 - 개인 편지 본문, 사용자 첨부 사진, 표현 노트, `relationship_memory` 원문, 프로필 `bio`, `persona_events.prompted_by_recommendation`, `reaction_id`, 추천인 신원은 API와 화면에서 제외한다.
 - `+7일/+30일/+1년` 시뮬레이션 점프, 개인 편지 테스트 작성 폼, 시안 전용 미사용 지표(`표준 폴백 9%`, `이미지 생성` 런타임 호출, `14일 재연락 Cron`)는 정식 운영 화면에서 제외한다.

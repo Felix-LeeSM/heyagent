@@ -11,6 +11,7 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/persona"
 	"github.com/Felix-LeeSM/heyagent/internal/world"
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
+	"github.com/Felix-LeeSM/heyagent/personas"
 )
 
 func (a API) RegisterAudit(mux *http.ServeMux, roster []persona.Sheet, workerEnabled bool, availableModels ...string) {
@@ -165,6 +166,7 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 		byID[s.PersonaID] = s
 		languages[s.PersonaID] = s.Profile.PrimaryLanguage
 	}
+	catalog := personas.WorkCatalog()
 	people := make([]adminPersonaView, 0, len(states))
 	for _, st := range states {
 		if st.SeasonDigests == nil {
@@ -180,6 +182,17 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 		}
 		if st.Events == nil {
 			st.Events = []public.AdminEvent{}
+		}
+		for i := range st.Events {
+			ev := &st.Events[i]
+			ev.Source = "catalog"
+			if w, ok := catalog[ev.WorkID]; ok {
+				ev.Title = w.Title
+				ev.Category = w.Category
+			} else {
+				ev.Title = ev.WorkID
+				ev.Category = "other"
+			}
 		}
 		v := adminPersonaView{AdminPersona: st}
 		if s, found := byID[st.ID]; found {

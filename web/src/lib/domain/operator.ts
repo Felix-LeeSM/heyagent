@@ -51,7 +51,53 @@ export type WorldEvent = {
 	date: string;
 	workId: string;
 	kind: string;
+	title?: string;
+	category?: string;
+	source?: string;
 };
+
+export const WORK_CATEGORY_OPTIONS = [
+	{ id: 'film', label: '영화' },
+	{ id: 'book', label: '책 · 소설' },
+	{ id: 'music', label: '음악 · 앨범' },
+	{ id: 'event', label: '전시 · 행사' }
+] as const;
+
+export function workCategoryLabel(category?: string): string {
+	const found = WORK_CATEGORY_OPTIONS.find((item) => item.id === category);
+	return found ? found.label : '기타';
+}
+
+export function workStatusOf(kind: string): 'scheduled' | 'watched' {
+	return kind === 'watched' || kind === 'visited' ? 'watched' : 'scheduled';
+}
+
+export function dedupeWorldEvents(events: WorldEvent[]): WorldEvent[] {
+	const byWork = new Map<string, WorldEvent>();
+	for (const ev of events) {
+		const prev = byWork.get(ev.workId);
+		if (!prev) {
+			byWork.set(ev.workId, ev);
+			continue;
+		}
+		if (workStatusOf(prev.kind) !== 'watched' && workStatusOf(ev.kind) === 'watched') {
+			byWork.set(ev.workId, ev);
+		}
+	}
+	return [...byWork.values()];
+}
+
+export function filterWorldEvents(
+	events: WorldEvent[],
+	category: string,
+	status: string
+): WorldEvent[] {
+	return events.filter((ev) => {
+		const cat = ev.category || 'other';
+		const st = workStatusOf(ev.kind);
+		return (category === 'all' || cat === category) && (status === 'all' || st === status);
+	});
+}
 
 export type WorldPerson = {
 	id: string;

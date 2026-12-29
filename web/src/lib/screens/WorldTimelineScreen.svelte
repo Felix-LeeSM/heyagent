@@ -1,13 +1,5 @@
 <script lang="ts">
-import {
-	AlertTriangle,
-	CalendarDays,
-	Clock3,
-	RotateCcw,
-	Search,
-	ShieldCheck,
-	Zap
-} from '@lucide/svelte';
+import { AlertTriangle, CalendarDays, Clock3, Search, ShieldCheck, Zap } from '@lucide/svelte';
 import { onMount } from 'svelte';
 import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
@@ -281,7 +273,7 @@ onMount(() => {
 						{:else}
 							<strong class="text-ink-1 tnum">선택 {selectedIds.length}명</strong>
 							<span>·</span>
-							<span>정지·재시도·오류 상태는 일괄 틱에서 자동 제외돼요.</span>
+							<span>개별 실행·재시도·정지는 캐릭터를 눌러 상세 화면에서 할 수 있어요.</span>
 						{/if}
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
@@ -290,25 +282,25 @@ onMount(() => {
 							size="sm"
 							disabled={ctrl.actionBusy || !canRunAi || selectedEligibleIds.length === 0}
 							class="min-h-9 cursor-pointer rounded-tile bg-card"
-							onclick={() => void runBulk(selectedEligibleIds, `선택 ${selectedEligibleIds.length}명 일괄 틱`)}
+							onclick={() => void runBulk(selectedEligibleIds, `선택 ${selectedEligibleIds.length}명 하루 갱신`)}
 						>
 							<Zap size={13} aria-hidden="true" />
-							<span>선택 {selectedEligibleIds.length}명 일괄 틱</span>
+							<span>선택 {selectedEligibleIds.length}명 하루 갱신</span>
 						</Button>
 						<Button
 							size="sm"
 							disabled={ctrl.actionBusy || !canRunAi || activeFilteredIds.length === 0}
 							class="min-h-9 cursor-pointer rounded-tile"
-							onclick={() => void runBulk(activeFilteredIds, `활성 전체 ${activeFilteredIds.length}명 틱`)}
+							onclick={() => void runBulk(activeFilteredIds, `활성 전체 ${activeFilteredIds.length}명 하루 갱신`)}
 						>
 							<Zap size={13} aria-hidden="true" />
-							<span>활성 전체 틱 ({activeFilteredIds.length})</span>
+							<span>활성 전체 하루 갱신 ({activeFilteredIds.length})</span>
 						</Button>
 					</div>
 				</div>
 
 				<div class="overflow-x-auto">
-					<table class="w-full min-w-[52rem] border-collapse text-left text-caption">
+					<table class="w-full min-w-[46rem] border-collapse text-left text-caption">
 						<thead>
 							<tr class="border-b border-hairline text-micro font-bold text-ink-3">
 								<th class="w-9 py-2 pr-1">
@@ -320,7 +312,6 @@ onMount(() => {
 								{#each ctrl.dayColumns as day (day)}
 									<th class="px-1.5 py-2 text-center tnum">{day.slice(5)}</th>
 								{/each}
-								<th class="py-2 pl-3 text-right">빠른 작업</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -328,7 +319,6 @@ onMount(() => {
 								{@const personStage = stageOf(person, ctrl.now)}
 								{@const lang = personaLanguage(person, report.languages)}
 								{@const cyclePct = cyclePercent(person, ctrl.now)}
-								{@const needsRetry = personStage === '재시도' || personStage === '오류'}
 								<tr class="border-b border-hairline last:border-b-0 hover:bg-tile/50">
 									<td class="py-2.5 pr-1 align-middle">
 										<Checkbox
@@ -395,49 +385,10 @@ onMount(() => {
 											{/each}
 										</td>
 									{/each}
-									<td class="py-2.5 pl-3 text-right whitespace-nowrap">
-										<div class="inline-flex items-center justify-end gap-1.5">
-											{#if needsRetry}
-												<Button
-													variant="outline"
-													size="sm"
-													disabled={ctrl.actionBusy || !canRunAi}
-													aria-label="{personaLabel(person)} 백오프 해제 재시도"
-													class="min-h-8 cursor-pointer rounded-tile border-confirm-ink/40 bg-confirm-bg px-2 text-micro text-confirm-ink"
-													onclick={() => void ctrl.triggerManualTick(person.id, { clearBackoff: true })}
-												>
-													<RotateCcw size={12} aria-hidden="true" />
-													<span>재시도</span>
-												</Button>
-											{:else}
-												<Button
-													variant="outline"
-													size="sm"
-													disabled={ctrl.actionBusy || !canRunAi || person.status === 'paused'}
-													aria-label="{personaLabel(person)} 지금 하루 갱신"
-													class="min-h-8 cursor-pointer rounded-tile px-2 text-micro"
-													onclick={() => void ctrl.triggerManualTick(person.id)}
-												>
-													<Zap size={12} aria-hidden="true" />
-													<span>틱</span>
-												</Button>
-											{/if}
-											<Button
-												variant="ghost"
-												size="sm"
-												disabled={ctrl.actionBusy}
-												aria-label="{personaLabel(person)} {person.status === 'paused' ? '재개' : '정지'}"
-												class="min-h-8 cursor-pointer rounded-tile px-2 text-micro text-ink-2 hover:bg-tile"
-												onclick={() => void ctrl.togglePersonaPause(person.id, person.status === 'paused')}
-											>
-												{person.status === 'paused' ? '재개' : '정지'}
-											</Button>
-										</div>
-									</td>
 								</tr>
 							{:else}
 								<tr>
-									<td colspan={12} class="py-8 text-center text-caption text-ink-3">
+									<td colspan={11} class="py-8 text-center text-caption text-ink-3">
 										조건에 맞는 캐릭터가 없어요.
 									</td>
 								</tr>
