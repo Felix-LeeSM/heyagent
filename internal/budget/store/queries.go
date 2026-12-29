@@ -39,6 +39,7 @@ type AdminCall struct {
 	Catchup      bool      `json:"catchup"`
 	ToolRound    int       `json:"toolRound"`
 	ToolCalls    []string  `json:"toolCalls"`
+	Diagnostic   *string   `json:"diagnostic"`
 	FinishReason *string   `json:"finishReason"`
 	SavedMicros  *int64    `json:"savedMicros"`
 }
@@ -75,7 +76,7 @@ CASE WHEN jsonb_typeof(trigger_meta->'photo_count')='number' THEN (trigger_meta-
 coalesce(trigger_meta->'catchup'='true'::jsonb,false),
 coalesce(CASE WHEN jsonb_typeof(trigger_meta->'tool_round')='number' THEN (trigger_meta->>'tool_round')::int END,0),
 ARRAY(SELECT jsonb_array_elements_text(CASE WHEN jsonb_typeof(trigger_meta->'tool_calls')='array' THEN trigger_meta->'tool_calls' ELSE '[]'::jsonb END)),
-nullif(trigger_meta->>'finish_reason',''),
+nullif(trigger_meta->>'diagnostic',''),nullif(trigger_meta->>'finish_reason',''),
 CASE WHEN jsonb_typeof(trigger_meta->'saved_micros')='number' THEN (trigger_meta->>'saved_micros')::bigint END
 FROM ai_budget_ledger
 WHERE ($1='' OR involved_user_id::text=$1) AND ($2='' OR persona_id=$2)

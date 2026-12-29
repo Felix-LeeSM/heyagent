@@ -28,6 +28,7 @@ type Call struct {
 
 // SettleMeta carries non-sensitive telemetry merged into ai_budget_ledger.trigger_meta.
 type SettleMeta struct {
+	Diagnostic    string
 	SearchQueries *int
 	ToolCalls     []string
 	FinishReason  string
@@ -101,6 +102,13 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 		maxCost, err := rates[c.Model].MaximumWithExtraInput(c.World, c.Photos, c.ExtraInput)
 		if err != nil {
 			return err
+		}
+		if c.Reason == "work_search" || c.Reason == "work_commentary" {
+			price := rates[c.Model]
+			maxCost, err = price.Cost(price.Limits(c.Reason, c.World, c.Photos, c.ExtraInput))
+			if err != nil || maxCost > free {
+				return budget.ErrLimit
+			}
 		}
 		if claim != nil {
 			if err = claim(tx); err != nil {
@@ -223,6 +231,9 @@ const maxLoggedToolCalls = 8
 
 func safeMetaJSON(meta SettleMeta, savedMicros int64) string {
 	extra := map[string]any{}
+	if meta.Diagnostic != "" {
+		extra["diagnostic"] = meta.Diagnostic
+	}
 	if len(meta.ToolCalls) > 0 {
 		names := make([]string, 0, min(len(meta.ToolCalls), maxLoggedToolCalls))
 		for _, name := range meta.ToolCalls {

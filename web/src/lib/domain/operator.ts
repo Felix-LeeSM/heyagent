@@ -29,6 +29,7 @@ export type AdminCall = {
 	photos: number | null;
 	toolRound?: number;
 	toolCalls?: string[];
+	diagnostic?: string | null;
 	finishReason?: string | null;
 	savedMicros?: number | null;
 };
