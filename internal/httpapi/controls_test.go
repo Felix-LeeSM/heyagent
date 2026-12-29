@@ -115,6 +115,69 @@ INSERT INTO letters(thread_id,seq,sender,paragraphs,original_text,deliver_at,del
 	}
 }
 
+func TestMultiModelSwitchAndDryRun(t *testing.T) {
+	p := dbtest.Open(t)
+	ctx := t.Context()
+	if _, err := p.Exec(ctx, `INSERT INTO users(id,is_admin) VALUES(2,true)`); err != nil {
+		t.Fatal(err)
+	}
+	tok := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))
+	if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,2,now(),now()+interval '1 hour')", auth.Digest(tok)); err != nil {
+		t.Fatal(err)
+	}
+	rates := budget.Rates{
+		"gemini-helium": {Input: 750000, CachedInput: 75000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "low"},
+		"gemini-4-neon": {Input: 1500000, CachedInput: 150000, Output: 7500000, Thinking: 7500000, Cap: 2048, Level: "low"},
+	}
+	var gotModel string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotModel = r.URL.Path
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{\"reply\":\"hi\"}"}]}}],"usageMetadata":{"promptTokenCount":100,"cachedContentTokenCount":50,"candidatesTokenCount":10,"thoughtsTokenCount":0,"totalTokenCount":110,"serviceTier":"flex"}}`))
+	}))
+	t.Cleanup(srv.Close)
+	u, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	orig := http.DefaultTransport
+	http.DefaultTransport = localTransport{target: u, base: orig}
+	t.Cleanup(func() { http.DefaultTransport = orig })
+
+	ledger := billing.Ledger{Pool: p, Rates: rates}
+	c := Controls{
+		API:    API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}, Budget: ledger},
+		Ledger: ledger,
+	}
+	c.Worker.World.Roster = []persona.Sheet{{PersonaID: "a", Profile: persona.Profile{PrimaryLanguage: "en", TimeZone: "UTC"}}}
+	c.Worker.World.Model = "gemini-helium"
+	c.Worker.World.Client = gemini.New(ledger, "synthetic")
+	mux := http.NewServeMux()
+	c.Register(mux)
+
+	req := httptest.NewRequestWithContext(ctx, "PATCH", "/api/admin/settings", strings.NewReader(`{"paused":false,"models":["gemini-4-neon"],"limit":1000000}`))
+	req.Header.Set("Origin", auth.Origin)
+	req.Header.Set("Cookie", sessionCookie+"="+tok)
+	res := httptest.NewRecorder()
+	Protect(mux).ServeHTTP(res, req)
+	if res.Code != http.StatusNoContent {
+		t.Fatalf("settings switch to gemini-4-neon failed: %d %s", res.Code, res.Body.String())
+	}
+	if got := ledger.ActiveModel(ctx, "gemini-helium"); got != "gemini-4-neon" {
+		t.Fatalf("ActiveModel=%q, want gemini-4-neon", got)
+	}
+	if _, err := p.Exec(ctx, `INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',current_date,now())`); err != nil {
+		t.Fatal(err)
+	}
+	dry := httptest.NewRequestWithContext(ctx, "POST", "/api/admin/personas/a/dry-run", strings.NewReader(`{"stage":1,"letter":"hello"}`))
+	dry.Header.Set("Origin", auth.Origin)
+	dry.Header.Set("Cookie", sessionCookie+"="+tok)
+	dryRes := httptest.NewRecorder()
+	Protect(mux).ServeHTTP(dryRes, dry)
+	if dryRes.Code != http.StatusOK || !strings.Contains(dryRes.Body.String(), `"model":"gemini-4-neon"`) || !strings.Contains(gotModel, "gemini-4-neon") {
+		t.Fatalf("dry-run did not use switched model: code=%d path=%q body=%s", dryRes.Code, gotModel, dryRes.Body.String())
+	}
+}
+
 type localTransport struct {
 	target *url.URL
 	base   http.RoundTripper

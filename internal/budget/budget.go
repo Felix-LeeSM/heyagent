@@ -20,12 +20,21 @@ type Settings struct {
 	Paused bool
 }
 
-func ValidateSettings(limit *int64, models []string, paused *bool, activeModel string) (Settings, error) {
+func ValidateSettings(limit *int64, models []string, paused *bool, allowedModels ...string) (Settings, error) {
 	if limit == nil || paused == nil || models == nil || *limit < 0 || len(models) > 1 {
 		return Settings{}, ErrInvalidSettings
 	}
-	if len(models) == 1 && (models[0] == "" || models[0] != activeModel) {
-		return Settings{}, ErrInvalidSettings
+	if len(models) == 1 {
+		matched := false
+		for _, allowed := range allowedModels {
+			if allowed != "" && models[0] == allowed {
+				matched = true
+				break
+			}
+		}
+		if !matched {
+			return Settings{}, ErrInvalidSettings
+		}
 	}
 	if !*paused && len(models) == 0 {
 		return Settings{}, ErrInvalidSettings
@@ -70,6 +79,15 @@ func (p Price) Cost(u Usage) (int64, error) {
 	}
 	uncached := u.Input - u.Cached
 	return (p.Input*uncached + cachedRate*u.Cached + p.Output*u.Output + p.Thinking*u.Thinking + 999999) / 1000000, nil
+}
+
+// CachedSavings returns microdollars saved by applying CachedInput instead of full Input on cached tokens.
+func (p Price) CachedSavings(u Usage) int64 {
+	if p.CachedInput <= 0 || p.CachedInput >= p.Input || u.Cached <= 0 || u.Cached > u.Input ||
+		p.Input > 10000000000 || u.Cached > 100000000 {
+		return 0
+	}
+	return ((p.Input - p.CachedInput) * u.Cached) / 1000000
 }
 
 func (p Price) Maximum(world bool, photos int) (int64, error) {

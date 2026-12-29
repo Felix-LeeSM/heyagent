@@ -15,27 +15,32 @@ type CallFilter struct {
 }
 
 type AdminCall struct {
-	ID       string    `json:"id"`
-	Time     time.Time `json:"time"`
-	Purpose  string    `json:"purpose"`
-	Reason   string    `json:"reason"`
-	User     *string   `json:"user"`
-	Persona  *string   `json:"persona"`
-	ThreadID *int64    `json:"-"`
-	Ref      int64     `json:"ref"`
-	Attempt  int       `json:"attempt"`
-	Model    string    `json:"model"`
-	Status   string    `json:"status"`
-	Reserved int64     `json:"reserved"`
-	Cost     *int64    `json:"cost"`
-	Input    *int64    `json:"input"`
-	Cached   *int64    `json:"cached"`
-	Output   *int64    `json:"output"`
-	Thinking *int64    `json:"thinking"`
-	Latency  *int64    `json:"latency"`
-	Error    *string   `json:"error"`
-	Photos   *int      `json:"photos"`
-	Catchup  bool      `json:"catchup"`
+	ID           string    `json:"id"`
+	Time         time.Time `json:"time"`
+	Purpose      string    `json:"purpose"`
+	Reason       string    `json:"reason"`
+	User         *string   `json:"user"`
+	Persona      *string   `json:"persona"`
+	ThreadID     *int64    `json:"-"`
+	Ref          int64     `json:"ref"`
+	Attempt      int       `json:"attempt"`
+	Model        string    `json:"model"`
+	Tier         string    `json:"tier"`
+	Status       string    `json:"status"`
+	Reserved     int64     `json:"reserved"`
+	Cost         *int64    `json:"cost"`
+	Input        *int64    `json:"input"`
+	Cached       *int64    `json:"cached"`
+	Output       *int64    `json:"output"`
+	Thinking     *int64    `json:"thinking"`
+	Latency      *int64    `json:"latency"`
+	Error        *string   `json:"error"`
+	Photos       *int      `json:"photos"`
+	Catchup      bool      `json:"catchup"`
+	ToolRound    int       `json:"toolRound"`
+	ToolCalls    []string  `json:"toolCalls"`
+	FinishReason *string   `json:"finishReason"`
+	SavedMicros  *int64    `json:"savedMicros"`
 }
 
 type AdminSettings struct {
@@ -56,9 +61,13 @@ FROM app_settings WHERE singleton`).Scan(&s.Limit, &s.Paused, &s.Models, &s.Sche
 
 func (l Ledger) ListCalls(ctx context.Context, f CallFilter) ([]AdminCall, error) {
 	rows, err := l.Pool.Query(ctx, `SELECT call_id::text,started_at,purpose,trigger_reason,involved_user_id::text,persona_id,thread_id,ref_id,
-attempt_no,model,status,reserved_micros,settled_micros,input_tokens,cached_tokens,output_tokens,thinking_tokens,latency_ms,error_code,
+attempt_no,model,tier,status,reserved_micros,settled_micros,input_tokens,cached_tokens,output_tokens,thinking_tokens,latency_ms,error_code,
 CASE WHEN jsonb_typeof(trigger_meta->'photo_count')='number' THEN (trigger_meta->>'photo_count')::int END,
-coalesce(trigger_meta->'catchup'='true'::jsonb,false)
+coalesce(trigger_meta->'catchup'='true'::jsonb,false),
+coalesce(CASE WHEN jsonb_typeof(trigger_meta->'tool_round')='number' THEN (trigger_meta->>'tool_round')::int END,0),
+ARRAY(SELECT jsonb_array_elements_text(CASE WHEN jsonb_typeof(trigger_meta->'tool_calls')='array' THEN trigger_meta->'tool_calls' ELSE '[]'::jsonb END)),
+nullif(trigger_meta->>'finish_reason',''),
+CASE WHEN jsonb_typeof(trigger_meta->'saved_micros')='number' THEN (trigger_meta->>'saved_micros')::bigint END
 FROM ai_budget_ledger
 WHERE ($1='' OR involved_user_id::text=$1) AND ($2='' OR persona_id=$2)
 AND ($3='' OR trigger_reason=$3) AND ($4='' OR status=$4)

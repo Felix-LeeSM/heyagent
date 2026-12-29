@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onMount } from 'svelte';
 import { Badge } from '#lib/components/ui/badge/index.ts';
+import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
 import LoadingState from '#lib/components/ui/LoadingState.svelte';
 import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
@@ -14,7 +15,9 @@ import {
 	jobStatusLabel,
 	runtimeToneToBadge,
 	schedulerLabel,
-	summarizeCalls
+	summarizeCacheSavings,
+	summarizeCalls,
+	toolCallLabel
 } from '#lib/domain/operator.ts';
 import OperatorControlsPanel from '#lib/screens/OperatorControlsPanel.svelte';
 import OperatorHeader from '#lib/screens/OperatorHeader.svelte';
@@ -32,6 +35,12 @@ const ctrl = createOperatorState({
 });
 
 const maxDaily = $derived(Math.max(1, ...ctrl.dailyCounts.map((d) => d.count)));
+const cacheSummary = $derived(summarizeCacheSavings(ctrl.filteredCalls));
+let expandedCallIds = $state<Record<string, boolean>>({});
+
+function toggleCallDetail(id: string): void {
+	expandedCallIds = { ...expandedCallIds, [id]: !expandedCallIds[id] };
+}
 
 const bannerToneClasses = {
 	ok: 'border-ok-ink/25 bg-ok-bg text-ok-ink',
@@ -209,8 +218,20 @@ onMount(() => {
 
 					<Card variant="bordered" class="gap-3 rounded-panel p-4 sm:p-5">
 						<div class="flex flex-wrap items-center justify-between gap-2">
-							<h2 class="text-base font-bold text-ink-1">AI 사용 기록 · {ctrl.filteredCalls.length}건</h2>
-							<span class="text-micro text-ink-3">본문·사진·기억 원문 미포함</span>
+							<div class="flex min-w-0 flex-wrap items-center gap-2">
+								<h2 class="text-base font-bold text-ink-1">AI 사용 기록 · {ctrl.filteredCalls.length}건</h2>
+								{#if cacheSummary.cachedTokens > 0}
+									<Badge tone="info" class="max-w-full whitespace-normal text-micro leading-snug tnum">
+										캐시 적중 {cacheSummary.cachedTokens.toLocaleString()} ({cacheSummary.hitPct}%)
+									</Badge>
+									{#if cacheSummary.savedMicros > 0}
+										<Badge tone="ok" class="max-w-full whitespace-normal text-micro leading-snug tnum">
+											절감 {formatUsd(cacheSummary.savedMicros, 4)}
+										</Badge>
+									{/if}
+								{/if}
+							</div>
+							<span class="text-micro text-ink-3">본문·사진·기억 원문·툴 인자 미포함</span>
 						</div>
 
 						<div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -242,14 +263,44 @@ onMount(() => {
 
 						<div class="grid gap-2">
 							{#each ctrl.filteredCalls as c (c.id)}
-								<div class="grid gap-1 rounded-tile bg-tile px-3 py-2.5 text-caption">
+								{@const expanded = Boolean(expandedCallIds[c.id])}
+								{@const inputTokens = c.input ?? 0}
+								{@const cachedTokens = c.cached ?? 0}
+								{@const uncachedTokens = Math.max(0, inputTokens - cachedTokens)}
+								{@const toolCalls = c.toolCalls ?? []}
+								{@const toolRound = c.toolRound ?? 0}
+								{@const totalTokens = inputTokens + (c.output ?? 0) + (c.thinking ?? 0)}
+								<div class="grid gap-1.5 rounded-tile bg-tile px-3 py-2.5 text-caption">
 									<div class="flex flex-wrap items-center justify-between gap-2">
 										<div class="flex min-w-0 flex-wrap items-center gap-1.5">
 											<strong class="text-ink-1">{callReasonLabel(c.reason)}</strong>
 											<Badge tone="outline" class="text-micro">{c.persona}</Badge>
 											<Badge tone="outline" class="text-micro">{callStatusLabel(c.status)}</Badge>
+											{#if cachedTokens > 0 && inputTokens > 0}
+												<Badge tone="ok" class="text-micro tnum">
+													캐시 {Math.round((cachedTokens / inputTokens) * 100)}%
+												</Badge>
+											{/if}
+											{#if toolCalls.length > 0}
+												<Badge tone="info" class="text-micro tnum">툴 {toolCalls.length}건</Badge>
+											{/if}
+											{#if toolRound > 0}
+												<Badge tone="neutral" class="text-micro tnum">라운드 +{toolRound}</Badge>
+											{/if}
 										</div>
-										<span class="font-bold text-ink-1 tnum">{formatUsd(c.cost ?? 0)}</span>
+										<div class="flex shrink-0 items-center gap-2">
+											<span class="font-bold text-ink-1 tnum">{c.cost != null ? formatUsd(c.cost, 4) : '—'}</span>
+											<Button
+												variant="outline"
+												size="sm"
+												aria-expanded={expanded}
+												aria-controls="call-detail-{c.id}"
+												class="min-h-8 cursor-pointer rounded-tile bg-card px-2 text-micro"
+												onclick={() => toggleCallDetail(c.id)}
+											>
+												{expanded ? '접기' : '상세'}
+											</Button>
+										</div>
 									</div>
 									<p class="text-micro text-ink-2 [overflow-wrap:anywhere] tnum">
 										{formatDateTime(c.time)} · {c.user ? [c.name, c.handle ? `@${c.handle}` : '', `#${c.user}`].filter(Boolean).join(' ') : '공용 · 특정 사용자 없음'}
@@ -257,8 +308,44 @@ onMount(() => {
 									</p>
 									<p class="text-micro text-ink-3 tnum">
 										{c.catchup ? '공백 요약 · ' : ''}편지 {c.letters}통 · 사진 {c.photos ?? 0}장
-										· 입력 {c.input ?? 0} · {cacheHitLabel(c.input, c.cached)} · 출력 {c.output ?? 0} · 추론 {c.thinking ?? 0} · {c.latency ?? 0}ms
+										· 입력 {inputTokens} · {cacheHitLabel(c.input, c.cached)} · 출력 {c.output ?? 0} · 추론 {c.thinking ?? 0} · {c.latency ?? 0}ms
 									</p>
+									{#if expanded}
+										<div id="call-detail-{c.id}" class="mt-1 grid grid-cols-1 gap-2 rounded-tile border border-hairline bg-card p-3 text-micro sm:grid-cols-2">
+											<dl class="grid gap-1 text-ink-2 tnum">
+												<dt class="font-bold text-ink-1">입력 · 캐시</dt>
+												<dd>총 입력 {inputTokens.toLocaleString()} · 신규 {uncachedTokens.toLocaleString()}</dd>
+												<dd>캐시 적중 {cachedTokens.toLocaleString()} ({inputTokens > 0 ? Math.round((cachedTokens / inputTokens) * 100) : 0}%)</dd>
+												<dd>캐시 절감액 {c.savedMicros && c.savedMicros > 0 ? formatUsd(c.savedMicros, 4) : '$0.0000'}</dd>
+											</dl>
+											<dl class="grid gap-1 text-ink-2 tnum">
+												<dt class="font-bold text-ink-1">출력 · 추론</dt>
+												<dd>출력 {(c.output ?? 0).toLocaleString()} · 추론 {(c.thinking ?? 0).toLocaleString()}</dd>
+												<dd>총 토큰 {totalTokens.toLocaleString()}</dd>
+												<dd>티어 {c.tier || 'flex'} · 종료 {c.finishReason || '—'}</dd>
+											</dl>
+											<dl class="grid gap-1 text-ink-2 [overflow-wrap:anywhere]">
+												<dt class="font-bold text-ink-1">툴 콜링</dt>
+												<dd>{toolRound > 0 ? `툴 후속 ${toolRound}라운드` : '초기 호출'}</dd>
+												<dd>
+													{#if toolCalls.length > 0}
+														{toolCalls.map((t) => {
+															const label = toolCallLabel(t);
+															return label === t ? t : `${label} (${t})`;
+														}).join(', ')}
+													{:else}
+														호출된 툴 없음
+													{/if}
+												</dd>
+											</dl>
+											<dl class="grid gap-1 text-ink-2 tnum">
+												<dt class="font-bold text-ink-1">비용 · 메타</dt>
+												<dd>예약 {formatUsd(c.reserved, 4)} · 정산 {c.cost != null ? formatUsd(c.cost, 4) : '—'}</dd>
+												<dd>지연 {c.latency ?? 0}ms · 작업 {c.ref} · 시도 {c.attempt}</dd>
+												<dd>오류 {c.error || '없음'}</dd>
+											</dl>
+										</div>
+									{/if}
 								</div>
 							{:else}
 								<p class="rounded-tile bg-tile px-3 py-6 text-center text-caption text-ink-3">
