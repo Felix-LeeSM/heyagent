@@ -19,6 +19,7 @@ import {
 import ComposeLetterSheet from '#lib/screens/ComposeLetterSheet.svelte';
 import DesktopLetterComposer from '#lib/screens/DesktopLetterComposer.svelte';
 import NoteDetailSheet from '#lib/screens/NoteDetailSheet.svelte';
+import { createComposeState } from '#lib/state/compose.svelte.ts';
 import { createNotesState } from '#lib/state/notes.svelte.ts';
 import { createThreadState } from '#lib/state/thread.svelte.ts';
 import { motionDuration } from '#lib/ui/motion.ts';
@@ -37,6 +38,7 @@ interface Props {
 	close: () => void;
 	onOpenProfile?: () => void;
 	onDraftChange?: () => void;
+	onSent?: () => void;
 }
 
 let {
@@ -50,12 +52,28 @@ let {
 	language = '',
 	close,
 	onOpenProfile,
-	onDraftChange
+	onDraftChange,
+	onSent
 }: Props = $props();
 
 const ctrl = createThreadState();
 const noteState = createNotesState({
 	notify: (message) => toast.show(message)
+});
+const compose = createComposeState({
+	loadDraft: ctrl.loadDraft,
+	saveDraft: ctrl.saveDraft,
+	resizeImage: ctrl.resizeImage,
+	sendLetter: ctrl.sendLetter,
+	notify: (message) => toast.show(message),
+	onDraftChange: () => onDraftChange?.(),
+	onAfterSend: () => {
+		writing = false;
+	},
+	onSent: async () => {
+		await reload();
+		onSent?.();
+	}
 });
 
 const desktop = new MediaQuery('(min-width: 1024px)', false);
@@ -74,6 +92,7 @@ let timeHideTimer: ReturnType<typeof setTimeout> | null = null;
 let scrollEl = $state<HTMLDivElement>();
 
 $effect(() => {
+	compose.syncTarget(accountId, id);
 	ctrl.syncDraft(accountId, id);
 });
 
@@ -85,9 +104,14 @@ $effect(() => {
 		selectedNoteId = undefined;
 		noteSheetOpen = false;
 		writing = false;
+		infoOpen = false;
 		tappedTimeId = null;
 		hoveredTimeId = null;
 		focusedTimeId = null;
+		if (timeHideTimer) {
+			clearTimeout(timeHideTimer);
+			timeHideTimer = null;
+		}
 		void reload();
 	}
 });
@@ -154,6 +178,7 @@ async function reload(): Promise<void> {
 }
 
 onDestroy(() => {
+	compose.dispose();
 	ctrl.cancelPending();
 	if (timeHideTimer) {
 		clearTimeout(timeHideTimer);
@@ -428,20 +453,7 @@ onDestroy(() => {
 	</div>
 
 	{#if desktop.current}
-		<DesktopLetterComposer
-			{id}
-			{name}
-			{accountId}
-			{language}
-			loadDraft={ctrl.loadDraft}
-			saveDraft={ctrl.saveDraft}
-			resizeImage={ctrl.resizeImage}
-			sendLetter={ctrl.sendLetter}
-			onDraftChange={() => {
-				onDraftChange?.();
-			}}
-			onSent={reload}
-		/>
+		<DesktopLetterComposer {id} {name} {accountId} {language} {compose} />
 	{:else}
 		<div
 			role="group"
@@ -477,17 +489,10 @@ onDestroy(() => {
 		{accountId}
 		subtitle={metaLine}
 		{language}
-		loadDraft={ctrl.loadDraft}
-		saveDraft={ctrl.saveDraft}
-		resizeImage={ctrl.resizeImage}
-		sendLetter={ctrl.sendLetter}
-		onDraftChange={() => {
-			onDraftChange?.();
-		}}
+		{compose}
 		onClose={() => {
 			writing = false;
 		}}
-		onSent={reload}
 	/>
 {/if}
 
