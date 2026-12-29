@@ -208,3 +208,22 @@ func TestBudgetAndCredentials(t *testing.T) {
 		t.Fatal("unsafe initial settings", err)
 	}
 }
+
+func TestPersonaOverridesMigration(t *testing.T) {
+	p := database(t)
+	if err := Migrate(t.Context(), p); err != nil {
+		t.Fatal(err)
+	}
+	execute(t, p, `INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('haruka',current_date,now());
+ INSERT INTO persona_overrides(persona_id,patch) VALUES('haruka','{"quote":"override"}'::jsonb)`)
+	var quote string
+	if err := p.QueryRow(t.Context(), `SELECT patch->>'quote' FROM persona_overrides WHERE persona_id='haruka'`).Scan(&quote); err != nil || quote != "override" {
+		t.Fatalf("unexpected override row: quote=%q err=%v", quote, err)
+	}
+	execute(t, p, `INSERT INTO ai_budget_ledger(purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros)
+ VALUES ('admin_dry_run','admin_dry_run','haruka',null,null,0,1,'test','flex',10)`)
+	reject(t, p, "23514", `INSERT INTO ai_budget_ledger(purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros)
+ VALUES ('invalid_purpose','admin_dry_run','haruka',null,null,0,1,'test','flex',10)`)
+	reject(t, p, "23514", `INSERT INTO ai_budget_ledger(purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros)
+ VALUES ('admin_dry_run','invalid_reason','haruka',null,null,0,1,'test','flex',10)`)
+}

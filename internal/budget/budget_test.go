@@ -28,6 +28,9 @@ func TestLimits(t *testing.T) {
 	if rates.Allows(2723, "a", true, 0) || !rates.Allows(2724, "a", true, 0) {
 		t.Fatal("world reserve")
 	}
+	if rates.AllowsDryRun(3648, "a") || !rates.AllowsDryRun(3649, "a") {
+		t.Fatal("dry-run reserve")
+	}
 	helium := Price{Input: 750000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "low"}
 	if n, err := helium.Maximum(false, 2); err != nil || n != 27432 {
 		t.Fatal("helium reply max", n, err)

@@ -56,7 +56,11 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 		if err != nil {
 			return err
 		}
-		if !rates.AllowsWithExtraInput(free, c.Model, c.World, c.Photos, c.ExtraInput) {
+		if c.DryRun {
+			if !rates.AllowsDryRun(free, c.Model) {
+				return budget.ErrLimit
+			}
+		} else if !rates.AllowsWithExtraInput(free, c.Model, c.World, c.Photos, c.ExtraInput) {
 			return budget.ErrLimit
 		}
 		maxCost, err := rates[c.Model].MaximumWithExtraInput(c.World, c.Photos, c.ExtraInput)

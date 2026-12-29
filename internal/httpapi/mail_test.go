@@ -21,6 +21,7 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/persona"
 	"github.com/Felix-LeeSM/heyagent/internal/photos/objectstore"
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
+	"github.com/Felix-LeeSM/heyagent/personas"
 )
 
 func TestOwnerMail(t *testing.T) {
@@ -242,5 +243,63 @@ func TestLetterPhotoUpload(t *testing.T) {
 	var ok bool
 	if err = p.QueryRow(ctx, "SELECT count(*)=2 AND count(DISTINCT l.id)=1 AND bool_and(t.user_id=1 AND l.original_text='') FROM letter_photos f JOIN letters l ON f.letter_id=l.id JOIN threads t ON l.thread_id=t.id").Scan(&ok); err != nil || !ok {
 		t.Fatal(err)
+	}
+}
+
+func TestPeopleReflectsPersonaOverride(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	sheets, err := personas.All()
+	if err != nil || len(sheets) == 0 {
+		t.Fatalf("load personas: %v", err)
+	}
+	base := sheets[0]
+	token := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{9}, 32))
+	if _, err := p.Exec(ctx, `INSERT INTO users(id,is_admin) VALUES(1,false)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,1,now(),now()+interval '1 hour')", auth.Digest(token)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, `INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES($1,current_date,now())`, base.PersonaID); err != nil {
+		t.Fatal(err)
+	}
+	worldStore := public.Store{Pool: p}
+	mux := http.NewServeMux()
+	m := Mail{
+		API:    API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: worldStore},
+		Clock:  func() time.Time { return time.Date(2026, 1, 1, 1, 0, 0, 0, time.UTC) },
+		Roster: []persona.Sheet{base},
+	}
+	m.Register(mux)
+
+	getPeople := func() string {
+		t.Helper()
+		req := httptest.NewRequestWithContext(ctx, "GET", "/api/people", nil)
+		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: token, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
+		res := httptest.NewRecorder()
+		Protect(mux).ServeHTTP(res, req)
+		if res.Code != 200 {
+			t.Fatalf("GET /api/people status=%d body=%s", res.Code, res.Body.String())
+		}
+		return res.Body.String()
+	}
+
+	overrideQuote := "오버라이드된 한 줄 소개"
+	overrideAbout := "오버라이드된 자기소개입니다."
+	if _, err := worldStore.UpsertOverride(ctx, base, persona.OverridePatch{Quote: &overrideQuote, About: &overrideAbout}); err != nil {
+		t.Fatalf("UpsertOverride: %v", err)
+	}
+	body := getPeople()
+	if !strings.Contains(body, overrideQuote) || !strings.Contains(body, overrideAbout) {
+		t.Fatalf("expected override in GET /api/people, got %s", body)
+	}
+
+	if err := worldStore.DeleteOverride(ctx, base.PersonaID); err != nil {
+		t.Fatalf("DeleteOverride: %v", err)
+	}
+	restored := getPeople()
+	if strings.Contains(restored, overrideQuote) || !strings.Contains(restored, base.Profile.ShortQuote.Text) {
+		t.Fatalf("expected base quote after DeleteOverride, got %s", restored)
 	}
 }
