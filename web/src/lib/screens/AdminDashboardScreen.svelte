@@ -1,5 +1,5 @@
 <script lang="ts">
-import { onMount } from 'svelte';
+import { onMount, tick } from 'svelte';
 import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
@@ -17,6 +17,7 @@ import {
 	schedulerLabel,
 	summarizeCacheSavings,
 	summarizeCalls,
+	summarizeOperations,
 	toolCallLabel
 } from '#lib/domain/operator.ts';
 import OperatorControlsPanel from '#lib/screens/OperatorControlsPanel.svelte';
@@ -40,6 +41,15 @@ let expandedCallIds = $state<Record<string, boolean>>({});
 
 function toggleCallDetail(id: string): void {
 	expandedCallIds = { ...expandedCallIds, [id]: !expandedCallIds[id] };
+}
+
+async function openFailure(id: string): Promise<void> {
+	Object.assign(ctrl.filters, { user: '', persona: '', reason: '', status: '' });
+	expandedCallIds = { ...expandedCallIds, [id]: true };
+	await tick();
+	const detail = document.getElementById(`call-detail-${id}`);
+	detail?.focus();
+	detail?.scrollIntoView({ block: 'center' });
 }
 
 const bannerToneClasses = {
@@ -76,6 +86,7 @@ onMount(() => {
 
 		{#if ctrl.report && ctrl.runtime}
 			{@const data = ctrl.report}
+			{@const ops = summarizeOperations(ctrl.monthCalls, data.time)}
 			{@const runtime = ctrl.runtime}
 			{@const tone = runtimeToneToBadge(runtime.tone)}
 			<section class="grid gap-4 rounded-panel border p-4 sm:p-5 {bannerToneClasses[tone as keyof typeof bannerToneClasses] ?? bannerToneClasses.info}">
@@ -156,6 +167,44 @@ onMount(() => {
 							<p class="text-lg font-bold text-ink-1 tnum">{data.queue.length}건</p>
 						</Card>
 					</section>
+
+					<Card variant="bordered" class="min-w-0 gap-3 rounded-panel p-4 sm:p-5">
+						<h2 class="text-base font-bold text-ink-1">AI 운영 현황</h2>
+						<p class="text-micro text-ink-3">UTC 기준 · 완료된 호출만 집계합니다. 비용과 토큰은 기록된 값만 합산합니다.</p>
+						<div class="grid gap-2 text-caption tnum sm:grid-cols-2">
+							<p>오늘 {ops.today.count}건 · 성공률 {ops.today.success}</p>
+							<p>이번 달 {ops.month.count}건 · 성공률 {ops.month.success}</p>
+						</div>
+						<h3 class="text-caption font-bold">이번 달 모델별 사용량</h3>
+						<div class="grid gap-2 sm:grid-cols-2">
+							{#each ops.models as item (item.model)}
+								<div class="grid min-w-0 gap-1 rounded-tile bg-tile p-3 text-caption tnum">
+									<strong>{item.model}</strong>
+									<p>{item.count}건 · 실패율 {item.failure} · {formatUsd(item.cost,4)} · 평균 {item.latency===null?'—':item.latency+'ms'}</p>
+									<p class="text-micro text-ink-3">입력 {item.input.toLocaleString('ko-KR')} (캐시 {item.cached.toLocaleString('ko-KR')} 포함) · 출력 {item.output.toLocaleString('ko-KR')} · 사고 {item.thinking.toLocaleString('ko-KR')} 토큰</p>
+								</div>
+							{:else}
+								<p class="text-caption">완료된 호출이 없습니다.</p>
+							{/each}
+						</div>
+						<p class="text-caption">이번 달 Google 검색 실패 {ops.searchFailures}건{#if data.searchLimit && !data.searchPending} · 잔여 검색 {Math.max(0,data.searchLimit-(data.searchQueries??0))}회{/if}</p>
+						<h3 class="text-caption font-bold">이번 달 오류</h3>
+						<div class="flex flex-wrap gap-2 text-caption">
+							{#each ops.errors as [reason,count] (reason)}
+								<span class="rounded-tile bg-error-bg px-2 py-1 text-error-ink">{reason} {count}건</span>
+							{:else}
+								<span>오류가 없습니다.</span>
+							{/each}
+						</div>
+						{#if ops.recent.length}
+							<p class="text-micro text-ink-3">최근 오류 최대 5건 · 선택하면 필터를 초기화하고 호출 기록을 엽니다.</p>
+							{#each ops.recent as row (row.call.id)}
+								<Button variant="unstyled" class="min-w-0 rounded-tile bg-tile p-3 text-left text-caption whitespace-normal hover:underline" onclick={()=>openFailure(row.call.id)}>
+									{formatDateTime(row.call.time)} · {row.call.model} · {callReasonLabel(row.call.reason)} · {row.reason}
+								</Button>
+							{/each}
+						{/if}
+					</Card>
 
 					<Card variant="bordered" class="gap-3 rounded-panel p-4 sm:p-5">
 						<div class="flex items-center justify-between gap-2">
@@ -322,7 +371,7 @@ onMount(() => {
 										· 입력 {inputTokens} · {cacheHitLabel(c.input, c.cached)} · 출력 {c.output ?? 0} · 추론 {c.thinking ?? 0} · {c.latency ?? 0}ms
 									</p>
 									{#if expanded}
-										<div id="call-detail-{c.id}" class="mt-1 grid grid-cols-1 gap-2 rounded-tile border border-hairline bg-card p-3 text-micro sm:grid-cols-2">
+										<div id="call-detail-{c.id}" tabindex="-1" class="mt-1 grid grid-cols-1 gap-2 rounded-tile border border-hairline bg-card p-3 text-micro sm:grid-cols-2">
 											<dl class="grid gap-1 text-ink-2 tnum">
 												<dt class="font-bold text-ink-1">입력 · 캐시</dt>
 												<dd>총 입력 {inputTokens.toLocaleString()} · 신규 {uncachedTokens.toLocaleString()}</dd>

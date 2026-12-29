@@ -23,6 +23,7 @@ import {
 	schedulerLabel,
 	summarizeCacheSavings,
 	summarizeCalls,
+	summarizeOperations,
 	TRAIT_EDITOR_OPTIONS,
 	tickFailureReasonLabel,
 	toolCallLabel,
@@ -305,4 +306,51 @@ describe('domain/operator', () => {
 		);
 		expect(buildPersonaYamlSnippet(sample)).toContain('language_variety: ja_kansai');
 	});
+});
+
+it('counts stopped generations as failures and excludes unfinalized reservations from rates', () => {
+	const call = baseCalls[0];
+	const report = summarizeOperations(
+		[
+			{ ...call, cached: 500 },
+			{
+				...call,
+				id: 'stopped',
+				reason: 'work_search',
+				diagnostic: 'generation_stopped',
+				finishReason: 'MAX_TOKENS',
+				latency: null
+			},
+			{
+				...call,
+				id: 'http',
+				time: '2026-12-01T23:30:00Z',
+				model: 'another',
+				status: 'failed',
+				diagnostic: 'http_429'
+			},
+			{ ...call, status: 'reserved' },
+			{ ...call, status: 'released' }
+		],
+		call.time
+	);
+	expect(report.today).toEqual({ count: 2, success: '50%' });
+	expect(report.month).toEqual({ count: 3, success: '33.3%' });
+	expect(report.models[0]).toMatchObject({
+		count: 2,
+		failure: '50%',
+		cost: 500_000,
+		latency: 1200,
+		input: 2000,
+		cached: 500,
+		output: 400,
+		thinking: 100
+	});
+	expect(report.searchFailures).toBe(1);
+	expect(report.errors).toEqual([
+		['MAX_TOKENS', 1],
+		['http_429', 1]
+	]);
+	expect(report.recent.map((row) => row.call.id)).toEqual(['stopped', 'http']);
+	expect(summarizeOperations([], call.time).today.success).toBe('—');
 });
