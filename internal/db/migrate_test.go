@@ -231,3 +231,15 @@ func TestPersonaOverridesMigration(t *testing.T) {
 	execute(t, p, `INSERT INTO ai_budget_ledger(purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros,input_tokens,cached_tokens)
  VALUES ('admin_dry_run','admin_dry_run','haruka',null,null,0,1,'test','flex',10,100,80)`)
 }
+
+func TestWorksCatalogMigration(t *testing.T) {
+	p := database(t)
+	if err := Migrate(t.Context(), p); err != nil {
+		t.Fatal(err)
+	}
+	execute(t, p, `INSERT INTO works_catalog(work_id,title,category,summary,event_period,source)
+ VALUES('film_past_lives','Past Lives','film','Two friends reunite.','','tmdb')`)
+	reject(t, p, "23514", `INSERT INTO works_catalog(work_id,title,category,source) VALUES('x','   ','film','seed')`)
+	reject(t, p, "23514", `INSERT INTO works_catalog(work_id,title,category,source) VALUES('y','Title','podcast','seed')`)
+	reject(t, p, "23514", `INSERT INTO works_catalog(work_id,title,category,source) VALUES('z','Title','film','unknown')`)
+}

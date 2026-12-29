@@ -33,12 +33,14 @@ type AdminEpisode struct {
 }
 
 type AdminEvent struct {
-	Date     string `json:"date"`
-	WorkID   string `json:"workId"`
-	Kind     string `json:"kind"`
-	Title    string `json:"title,omitempty"`
-	Category string `json:"category,omitempty"`
-	Source   string `json:"source,omitempty"`
+	Date        string `json:"date"`
+	WorkID      string `json:"workId"`
+	Kind        string `json:"kind"`
+	Title       string `json:"title,omitempty"`
+	Category    string `json:"category,omitempty"`
+	Summary     string `json:"summary,omitempty"`
+	EventPeriod string `json:"eventPeriod,omitempty"`
+	Source      string `json:"source,omitempty"`
 }
 
 type AdminPersona struct {

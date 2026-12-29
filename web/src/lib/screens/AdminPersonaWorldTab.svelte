@@ -30,6 +30,7 @@ import {
 	type WorldEpisode,
 	type WorldPerson,
 	workCategoryLabel,
+	workSourceLabel,
 	workStatusOf
 } from '#lib/domain/operator.ts';
 
@@ -518,8 +519,13 @@ async function saveEpisode(seq: number): Promise<void> {
 								<td class="py-2.5 pr-3 text-micro font-semibold text-accent whitespace-nowrap">
 									{workCategoryLabel(ev.category)}
 								</td>
-								<td class="px-2 py-2.5 font-bold text-ink-1 [overflow-wrap:anywhere]">
-									{ev.title || ev.workId}
+								<td class="px-2 py-2.5 [overflow-wrap:anywhere]">
+									<div class="font-bold text-ink-1">{ev.title || ev.workId}</div>
+									{#if ev.eventPeriod || ev.summary}
+										<p class="mt-0.5 line-clamp-2 text-micro leading-snug text-ink-3">
+											{#if ev.eventPeriod}{ev.eventPeriod}{ev.summary ? ' · ' : ''}{/if}{ev.summary ?? ''}
+										</p>
+									{/if}
 								</td>
 								<td class="px-2 py-2.5 whitespace-nowrap">
 									<Badge tone={done ? 'ok' : 'info'} class="px-1.5 text-micro">
@@ -527,11 +533,7 @@ async function saveEpisode(seq: number): Promise<void> {
 									</Badge>
 								</td>
 								<td class="px-2 py-2.5 text-micro text-ink-3 whitespace-nowrap">
-									{ev.source === 'web'
-										? '웹 검색'
-										: ev.source === 'catalog'
-											? '카탈로그'
-											: '미등록'}
+									{workSourceLabel(ev.source)}
 								</td>
 								<td class="py-2.5 pl-3 text-right text-micro text-ink-3 whitespace-nowrap tnum">
 									{ev.date}

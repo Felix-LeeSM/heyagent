@@ -17,6 +17,7 @@ import (
 	mail "github.com/Felix-LeeSM/heyagent/internal/letters/store"
 	"github.com/Felix-LeeSM/heyagent/internal/photos"
 	"github.com/Felix-LeeSM/heyagent/internal/photos/objectstore"
+	workcatalog "github.com/Felix-LeeSM/heyagent/internal/world/catalog"
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
 	"github.com/Felix-LeeSM/heyagent/personas"
 )
@@ -31,6 +32,16 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	if err = public.SeedWorld(ctx, accounts.Pool, time.Now(), sheets); err != nil {
 		return err
 	}
+	catalogStore := &public.CatalogStore{
+		Pool: accounts.Pool,
+		Lookup: workcatalog.Client{
+			TMDBKey:  os.Getenv("HEYAGENT_TMDB_API_KEY"),
+			BraveKey: os.Getenv("HEYAGENT_BRAVE_API_KEY"),
+		},
+	}
+	if err = catalogStore.SyncSeed(ctx, personas.WorkCatalog()); err != nil {
+		return err
+	}
 	api := httpapi.API{
 		Accounts: accounts,
 		Mail:     mail.Store{Pool: accounts.Pool},
@@ -39,7 +50,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	}
 	inbox := httpapi.Mail{API: api, Roster: sheets, Clock: time.Now}
 	workerRoster := slices.Clone(sheets)
-	worker := mail.Worker{World: public.Worker{Roster: workerRoster, Pool: accounts.Pool, Clock: time.Now}, Catalog: personas.Works()}
+	worker := mail.Worker{World: public.Worker{Roster: workerRoster, Pool: accounts.Pool, Clock: time.Now}, Catalog: personas.Works(), CatalogStore: catalogStore}
 	avatars := map[string]string{}
 	assets := map[string]map[string]mail.Asset{}
 	if ns := os.Getenv("HEYAGENT_OCI_NAMESPACE"); ns != "" {

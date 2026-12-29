@@ -26,6 +26,7 @@ import {
 	tickFailureReasonLabel,
 	varietyLabel,
 	workCategoryLabel,
+	workSourceLabel,
 	workStatusOf
 } from './operator.ts';
 
@@ -144,6 +145,13 @@ describe('domain/operator', () => {
 		expect(workCategoryLabel('music')).toBe('음악 · 앨범');
 		expect(workCategoryLabel('event')).toBe('전시 · 행사');
 		expect(workCategoryLabel('unknown')).toBe('기타');
+		expect(workSourceLabel('tmdb')).toBe('웹 검색');
+		expect(workSourceLabel('books')).toBe('웹 검색');
+		expect(workSourceLabel('itunes')).toBe('웹 검색');
+		expect(workSourceLabel('web')).toBe('웹 검색');
+		expect(workSourceLabel('catalog')).toBe('카탈로그');
+		expect(workSourceLabel('seed')).toBe('카탈로그');
+		expect(workSourceLabel('unknown')).toBe('미등록');
 		expect(workStatusOf('watched')).toBe('watched');
 		expect(workStatusOf('recommended')).toBe('scheduled');
 		const deduped = dedupeWorldEvents([

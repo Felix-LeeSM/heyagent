@@ -26,3 +26,22 @@ func TestPartial(t *testing.T) {
 		}
 	}
 }
+
+func TestWorkCandidates(t *testing.T) {
+	t.Parallel()
+	scope := Scope{Thread: "t", Language: "en"}
+	raw := `{"reply_paragraphs":[["Try this film."]],"recommended_work_candidates":[{"title":"Past Lives","category":"FILM"},{"title":"past lives","category":"film"},{"title":"Bad","category":"podcast"},{"title":"Kyoto Book Fair","category":"event","city":"Kyoto"},{"title":"Third","category":"book"}]}`
+	r, err := scope.Parse([]byte(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(r.Candidates) != 2 {
+		t.Fatalf("got %d candidates, want 2: %+v", len(r.Candidates), r.Candidates)
+	}
+	if r.Candidates[0].Title != "Past Lives" || r.Candidates[0].Category != "film" {
+		t.Fatalf("unexpected first candidate: %+v", r.Candidates[0])
+	}
+	if r.Candidates[1].Title != "Kyoto Book Fair" || r.Candidates[1].Category != "event" || r.Candidates[1].City != "Kyoto" {
+		t.Fatalf("unexpected second candidate: %+v", r.Candidates[1])
+	}
+}
