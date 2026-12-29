@@ -1366,6 +1366,8 @@ def check_desktop_user_layout(browser, base: str) -> None:
         ],
     }
 
+    posted_letters: list[str] = []
+
     def handle(route):
         url = route.request.url
         path = url.split("/api/")[-1].split("?")[0]
@@ -1376,7 +1378,22 @@ def check_desktop_user_layout(browser, base: str) -> None:
         elif path == "people":
             route.fulfill(json=[person])
         elif path == "threads/haruka":
-            route.fulfill(json=thread_data)
+            if route.request.method == "POST":
+                posted_letters.append(path)
+                thread_data["letters"].append(
+                    {
+                        "id": str(len(thread_data["letters"]) + 1),
+                        "sent": "2026-12-01T10:00:00Z",
+                        "from": "user",
+                        "body": [["인라인 테스트 답장"]],
+                        "notes": [],
+                        "photos": [],
+                        "read": False,
+                    }
+                )
+                route.fulfill(json={})
+            else:
+                route.fulfill(json=thread_data)
         elif path == "notes":
             route.fulfill(json=[])
         elif path == "notifications":
@@ -1406,19 +1423,75 @@ def check_desktop_user_layout(browser, base: str) -> None:
     page.get_by_text("편지함을 선택해 읽어 보세요", exact=True).wait_for()
     assert_no_horizontal_overflow(page, "desktop /inbox")
 
-    # 2-pane master-detail on /threads/haruka
+    # 2-pane master-detail with inline composer on /threads/haruka
     page.goto(f"{base.rstrip('/')}/threads/haruka", wait_until="networkidle")
     assert page.get_by_role("complementary", name="우편함 목록").is_visible()
     assert page.get_by_role("navigation", name="사이드 메뉴").get_by_role("link", name=re.compile(r"^우편함")).get_attribute("aria-current") == "page"
-    page.get_by_role("button", name="편지 쓰기", exact=True).wait_for()
+    assert page.locator("[data-slot='sheet']").count() == 0
+    assert page.get_by_role("dialog").count() == 0
+    composer = page.get_by_label("편지 내용")
+    composer.wait_for(state="visible")
+    send_btn = page.get_by_role("button", name="편지 보내기", exact=True)
+    assert send_btn.is_disabled()
     assert_no_horizontal_overflow(page, "desktop /threads/haruka")
-    page.get_by_role("button", name="편지 쓰기", exact=True).click()
-    sheet_box = page.locator("[data-slot='sheet']").bounding_box()
-    assert sheet_box is not None and sheet_box["width"] <= 600, (
-        f"desktop bottom sheet should constrain width: {sheet_box}"
+
+    # Typing saves draft and enables send; expand toggles textarea height without inverted aria-pressed
+    compact_box = composer.bounding_box()
+    assert compact_box is not None
+    composer.fill("인라인 테스트 답장")
+    page.get_by_text("임시 저장됨", exact=True).wait_for()
+    assert send_btn.is_enabled()
+    expand_btn = page.get_by_role("button", name="크게 쓰기", exact=True)
+    assert expand_btn.get_attribute("aria-pressed") is None
+    expand_btn.click()
+    collapse_btn = page.get_by_role("button", name="기본 크기", exact=True)
+    collapse_btn.wait_for()
+    assert collapse_btn.get_attribute("aria-pressed") is None
+    expanded_box = composer.bounding_box()
+    assert expanded_box is not None and expanded_box["height"] > compact_box["height"] + 60, (
+        f"expanded textarea should grow visibly: {compact_box} -> {expanded_box}"
     )
-    page.keyboard.press("Escape")
-    page.locator("[data-slot='sheet']").wait_for(state="detached")
+    assert_no_horizontal_overflow(page, "desktop /threads/haruka expanded")
+    collapse_btn.click()
+    page.get_by_role("button", name="크게 쓰기", exact=True).wait_for()
+
+    # Attach and remove a photo inline
+    import base64
+
+    jpg = page.evaluate(
+        """()=>{let c=document.createElement('canvas'); c.width=400; c.height=300; return c.toDataURL('image/jpeg').split(',')[1]}"""
+    )
+    page.locator("input[type=file]").set_input_files(
+        [{"name": "desktop.jpg", "mimeType": "image/jpeg", "buffer": base64.b64decode(jpg)}]
+    )
+    page.get_by_label("1번째 사진 삭제").wait_for()
+    assert page.get_by_text("사진 첨부 (1/2)", exact=True).is_visible()
+    page.get_by_label("1번째 사진 삭제").click()
+    page.get_by_text("사진 첨부 (0/2)", exact=True).wait_for()
+
+    # IME composing Ctrl/Meta+Enter does not submit; non-composing shortcut submits once
+    dispatch_cmd_enter = """(el, isComposing) => {
+        const ev = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            ctrlKey: true,
+            isComposing,
+            bubbles: true,
+            cancelable: true,
+        });
+        if (isComposing) {
+            Object.defineProperty(ev, 'keyCode', { value: 229 });
+        }
+        el.dispatchEvent(ev);
+    }"""
+    composer.evaluate(dispatch_cmd_enter, True)
+    page.wait_for_timeout(150)
+    assert len(posted_letters) == 0, "IME composing Ctrl+Enter must not submit"
+    composer.evaluate(dispatch_cmd_enter, False)
+    page.get_by_text("인라인 테스트 답장", exact=True).wait_for()
+    assert len(posted_letters) == 1
+    assert composer.input_value() == ""
+    assert page.locator("[data-slot='sheet']").count() == 0
+    assert page.get_by_role("dialog").count() == 0
 
     # Unknown thread id keeps the desktop 2-pane (app) shell and renders not-found state
     page.goto(f"{base.rstrip('/')}/threads/unknown-id", wait_until="networkidle")
