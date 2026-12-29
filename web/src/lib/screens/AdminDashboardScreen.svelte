@@ -218,15 +218,17 @@ onMount(() => {
 
 					<Card variant="bordered" class="gap-3 rounded-panel p-4 sm:p-5">
 						<div class="flex flex-wrap items-center justify-between gap-2">
-							<div class="flex flex-wrap items-center gap-2">
+							<div class="flex min-w-0 flex-wrap items-center gap-2">
 								<h2 class="text-base font-bold text-ink-1">AI 사용 기록 · {ctrl.filteredCalls.length}건</h2>
 								{#if cacheSummary.cachedTokens > 0}
-									<Badge tone="info" class="text-micro tnum">
+									<Badge tone="info" class="max-w-full whitespace-normal text-micro leading-snug tnum">
 										캐시 적중 {cacheSummary.cachedTokens.toLocaleString()} ({cacheSummary.hitPct}%)
-										{#if cacheSummary.savedMicros > 0}
-											· 절감 {formatUsd(cacheSummary.savedMicros, 4)}
-										{/if}
 									</Badge>
+									{#if cacheSummary.savedMicros > 0}
+										<Badge tone="ok" class="max-w-full whitespace-normal text-micro leading-snug tnum">
+											절감 {formatUsd(cacheSummary.savedMicros, 4)}
+										</Badge>
+									{/if}
 								{/if}
 							</div>
 							<span class="text-micro text-ink-3">본문·사진·기억 원문·툴 인자 미포함</span>
@@ -287,11 +289,12 @@ onMount(() => {
 											{/if}
 										</div>
 										<div class="flex shrink-0 items-center gap-2">
-											<span class="font-bold text-ink-1 tnum">{formatUsd(c.cost ?? 0, 4)}</span>
+											<span class="font-bold text-ink-1 tnum">{c.cost != null ? formatUsd(c.cost, 4) : '—'}</span>
 											<Button
 												variant="outline"
 												size="sm"
 												aria-expanded={expanded}
+												aria-controls="call-detail-{c.id}"
 												class="min-h-8 cursor-pointer rounded-tile bg-card px-2 text-micro"
 												onclick={() => toggleCallDetail(c.id)}
 											>
@@ -308,7 +311,7 @@ onMount(() => {
 										· 입력 {inputTokens} · {cacheHitLabel(c.input, c.cached)} · 출력 {c.output ?? 0} · 추론 {c.thinking ?? 0} · {c.latency ?? 0}ms
 									</p>
 									{#if expanded}
-										<div class="mt-1 grid grid-cols-1 gap-2 rounded-tile border border-hairline bg-card p-3 text-micro sm:grid-cols-2">
+										<div id="call-detail-{c.id}" class="mt-1 grid grid-cols-1 gap-2 rounded-tile border border-hairline bg-card p-3 text-micro sm:grid-cols-2">
 											<dl class="grid gap-1 text-ink-2 tnum">
 												<dt class="font-bold text-ink-1">입력 · 캐시</dt>
 												<dd>총 입력 {inputTokens.toLocaleString()} · 신규 {uncachedTokens.toLocaleString()}</dd>
@@ -326,7 +329,10 @@ onMount(() => {
 												<dd>{toolRound > 0 ? `툴 후속 ${toolRound}라운드` : '초기 호출'}</dd>
 												<dd>
 													{#if toolCalls.length > 0}
-														{toolCalls.map((t) => `${toolCallLabel(t)} (${t})`).join(', ')}
+														{toolCalls.map((t) => {
+															const label = toolCallLabel(t);
+															return label === t ? t : `${label} (${t})`;
+														}).join(', ')}
 													{:else}
 														호출된 툴 없음
 													{/if}

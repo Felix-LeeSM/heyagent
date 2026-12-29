@@ -817,19 +817,56 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
         errors: list[str] = []
         page.on("pageerror", lambda err: errors.append(str(err)))
         rep = make_report(paused=paused, worker_enabled=worker_enabled)
+        sample_calls = [
+            {
+                "id": "call-1",
+                "time": "2026-12-29T10:00:00Z",
+                "catchup": False,
+                "letters": 1,
+                "purpose": "reply",
+                "reason": "user_letter_reply",
+                "status": "settled",
+                "persona": "p1",
+                "user": "1",
+                "name": "테스터",
+                "handle": "tester",
+                "model": "gemini-helium",
+                "tier": "flex",
+                "ref": 10,
+                "error": None,
+                "input": 4000,
+                "cached": 3000,
+                "output": 400,
+                "thinking": 100,
+                "cost": 2500,
+                "reserved": 27000,
+                "latency": 1200,
+                "attempt": 1,
+                "photos": 0,
+                "toolRound": 1,
+                "toolCalls": ["recall_our_letters"],
+                "finishReason": "STOP",
+                "savedMicros": 2025,
+            }
+        ]
         page.route(
             "**/api/**",
             lambda route: route.fulfill(
                 json={
                     "session": {"id": 1, "admin": True},
                     "admin/world-status": rep,
-                    "admin/llm-calls": [],
+                    "admin/llm-calls": sample_calls,
                 }.get(route.request.url.split("/api/")[-1], [])
             ),
         )
         page.goto(base.rstrip("/") + "/admin", wait_until="networkidle")
         page.get_by_text(headline, exact=True).wait_for()
         page.get_by_text(badge, exact=True).first.wait_for()
+        page.get_by_text("캐시 적중 3,000 (75%)", exact=True).wait_for()
+        page.get_by_text("툴 1건", exact=True).wait_for()
+        detail_btn = page.get_by_role("button", name="상세").first
+        detail_btn.click()
+        page.get_by_text("이전 편지 회상 (recall_our_letters)", exact=False).wait_for()
         main_box = page.locator("main").bounding_box()
         assert main_box and main_box["width"] >= 900, f"/admin too narrow: {main_box}"
         assert page.locator("progress").count() <= 2

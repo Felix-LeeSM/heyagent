@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
 
@@ -204,14 +205,21 @@ func (l Ledger) SettleWithMeta(ctx context.Context, id string, usage *budget.Usa
 	return l.finish(ctx, id, false, usage, errorCode, meta)
 }
 
+var validToolCallName = regexp.MustCompile(`^[a-z0-9_]{1,64}$`)
+
+const maxLoggedToolCalls = 8
+
 func safeMetaJSON(meta SettleMeta, savedMicros int64) string {
 	extra := map[string]any{}
 	if len(meta.ToolCalls) > 0 {
-		names := make([]string, 0, len(meta.ToolCalls))
+		names := make([]string, 0, min(len(meta.ToolCalls), maxLoggedToolCalls))
 		for _, name := range meta.ToolCalls {
 			cleaned := strings.TrimSpace(name)
-			if cleaned != "" && len(cleaned) <= 64 {
+			if validToolCallName.MatchString(cleaned) {
 				names = append(names, cleaned)
+			}
+			if len(names) == maxLoggedToolCalls {
+				break
 			}
 		}
 		if len(names) > 0 {

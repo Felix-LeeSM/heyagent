@@ -83,7 +83,8 @@ func (p Price) Cost(u Usage) (int64, error) {
 
 // CachedSavings returns microdollars saved by applying CachedInput instead of full Input on cached tokens.
 func (p Price) CachedSavings(u Usage) int64 {
-	if p.CachedInput <= 0 || p.CachedInput >= p.Input || u.Cached <= 0 || u.Cached > u.Input {
+	if p.CachedInput <= 0 || p.CachedInput >= p.Input || u.Cached <= 0 || u.Cached > u.Input ||
+		p.Input > 10000000000 || u.Cached > 100000000 {
 		return 0
 	}
 	return ((p.Input - p.CachedInput) * u.Cached) / 1000000

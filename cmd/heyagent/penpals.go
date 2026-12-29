@@ -115,6 +115,9 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		}
 		extra := make([]string, 0, len(flexRates))
 		for name, p := range flexRates {
+			if name == "" {
+				return errSettings
+			}
 			if _, err = p.Maximum(false, 4); err != nil {
 				return errSettings
 			}
