@@ -177,7 +177,17 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 			lookupCtx, stopLookup := context.WithTimeout(ctx, lookupLimit)
 			resolver := *w.CatalogStore
 			if w.Commentary != nil {
-				resolver.Lookup = catalog.Client{Model: w.Commentary, Call: billing.Call{Reason: "work_commentary", Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: w.World.Model, Attempt: 1}, Claim: func(tx pgx.Tx) error { return j.lock(lookupCtx, tx) }}
+				var missing []catalog.Work
+				for _, cand := range reply.Candidates {
+					if cand.Category == "event" {
+						continue
+					}
+					if _, hit, e := resolver.ResolveCandidate(lookupCtx, cand.Title, cand.Category, ""); e == nil && !hit {
+						missing = append(missing, catalog.Work{Title: cand.Title, Category: cand.Category})
+					}
+				}
+				client := catalog.Client{Model: w.Commentary, Call: billing.Call{Reason: "work_commentary", Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: w.World.Model, Attempt: 1}, Claim: func(tx pgx.Tx) error { return j.lock(lookupCtx, tx) }}
+				resolver.Lookup = client.Describe(lookupCtx, missing)
 			}
 			for _, cand := range reply.Candidates {
 				if len(reply.Works) >= 2 {

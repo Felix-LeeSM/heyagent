@@ -119,13 +119,13 @@ onMount(() => {
 								{data.paused ? 'AI 일시중지' : data.workerEnabled ? 'AI 자동 실행 중' : '자동 처리 꺼짐'}
 							</span>
 						</div>
-                        {#if data.searchLimit}
-                            <p class="text-caption text-ink-2 tnum">
-                                Google 검색 · 이번 달 {data.searchQueries ?? 0} / {data.searchLimit}회
-                                {#if data.searchPending} · 집계 대기 중 (새 검색 중지){:else if (data.searchQueries ?? 0) >= data.searchLimit} · 한도 도달{/if}
-                            </p>
-                        {/if}
-                    </Card>
+					{#if data.searchLimit}
+						<p class="text-caption text-ink-2 tnum">
+							Google 검색 · 이번 달 {data.searchQueries ?? 0} / {data.searchLimit}회
+							{#if data.searchPending} · 집계 대기 중 (새 검색 중지){:else if (data.searchQueries ?? 0) >= data.searchLimit} · 한도 도달{/if}
+						</p>
+					{/if}
+					</Card>
 
 					<section class="grid grid-cols-2 gap-3 sm:grid-cols-4">
 						<Card variant="bordered" class="gap-1 rounded-panel p-3.5">

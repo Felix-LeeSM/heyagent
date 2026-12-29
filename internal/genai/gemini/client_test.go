@@ -332,7 +332,10 @@ func TestSearchLimit(t *testing.T) {
 	}
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		calls.Add(1)
+		if calls.Add(1) == 2 {
+			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"MAX_TOKENS","groundingMetadata":{"webSearchQueries":["a","b"]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"totalTokenCount":50,"serviceTier":"flex"}}`))
+			return
+		}
 		var body struct {
 			ServiceTier      string
 			Tools            []struct{ GoogleSearch json.RawMessage }
@@ -355,10 +358,17 @@ func TestSearchLimit(t *testing.T) {
 	if err != nil || s.SearchQueries != 2 || s.SearchPending != 0 {
 		t.Fatal(err, s)
 	}
-	if _, err = p.Exec(ctx, "UPDATE ai_budget_ledger SET search_queries=3000"); err != nil {
+	if _, err = c.Search(ctx, call, "synthetic", nil); !errors.Is(err, ErrResponse) {
 		t.Fatal(err)
 	}
-	if _, err = c.Search(ctx, call, "synthetic", nil); !errors.Is(err, budget.ErrLimit) || calls.Load() != 1 {
+	s, err = l.GetSettings(ctx)
+	if err != nil || s.SearchQueries != 4 || s.SearchPending != 0 {
+		t.Fatal("lost known search count", s, err)
+	}
+	if _, err = p.Exec(ctx, "UPDATE ai_budget_ledger SET search_queries=1500"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Search(ctx, call, "synthetic", nil); !errors.Is(err, budget.ErrLimit) || calls.Load() != 2 {
 		t.Fatal("cap bypassed", err)
 	}
 
@@ -368,7 +378,7 @@ func TestSearchLimit(t *testing.T) {
 	if _, err = l.Reserve(ctx, call); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = c.Search(ctx, call, "synthetic", nil); !errors.Is(err, budget.ErrLimit) || calls.Load() != 1 {
+	if _, err = c.Search(ctx, call, "synthetic", nil); !errors.Is(err, budget.ErrLimit) || calls.Load() != 2 {
 		t.Fatal("unsettled request did not block", err)
 	}
 }

@@ -279,7 +279,7 @@ type sendResult struct {
 	err         error
 }
 
-func send(client *http.Client, req *http.Request, allowTools, search bool) sendResult {
+func send(client *http.Client, req *http.Request, allowTools, search bool) (out sendResult) {
 	resp, err := client.Do(req)
 	if err != nil {
 		var netErr net.Error
@@ -310,6 +310,11 @@ func send(client *http.Client, req *http.Request, allowTools, search bool) sendR
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
 	if err != nil || len(raw) > 1<<20 || json.Unmarshal(raw, &result) != nil {
 		return sendResult{err: ErrResponse}
+	}
+	// A truncated or invalid answer can still report billable searches.
+	if search && len(result.Candidates) == 1 && result.Candidates[0].GroundingMetadata.WebSearchQueries != nil {
+		count := len(result.Candidates[0].GroundingMetadata.WebSearchQueries)
+		defer func() { out.queries = &count }()
 	}
 	m := result.UsageMetadata
 	if search {
@@ -357,15 +362,10 @@ func send(client *http.Client, req *http.Request, allowTools, search bool) sendR
 	}
 	if search {
 		m := result.Candidates[0].GroundingMetadata
-		n := len(m.WebSearchQueries)
-		if n == 0 || len(text) == 0 || m.SearchEntryPoint.RenderedContent == "" {
-			out := sendResult{usage: usage, err: ErrResponse}
-			if n > 0 || m.WebSearchQueries != nil {
-				out.queries = &n
-			}
-			return out
+		if len(m.WebSearchQueries) == 0 || len(text) == 0 || m.SearchEntryPoint.RenderedContent == "" {
+			return sendResult{usage: usage, err: ErrResponse}
 		}
-		return sendResult{usage: usage, text: text, queries: &n, suggestions: m.SearchEntryPoint.RenderedContent}
+		return sendResult{usage: usage, text: text, suggestions: m.SearchEntryPoint.RenderedContent}
 	}
 	if !json.Valid(text) {
 		return sendResult{usage: usage, err: ErrResponse}

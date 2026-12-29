@@ -14,3 +14,11 @@ func TestCommentary(t *testing.T) {
 		}
 	}
 }
+
+func TestMatchBatch(t *testing.T) {
+	items := []Work{{"Cloud", "book"}, {"Cloud", "film"}}
+	got := match(items, []byte(`[{"confident":true,"category":"film","title":"Cloud","creator":"Artist","year":1985,"synopsis":"Story","perspective":"Light"},{"confident":true,"category":"music","title":"Cloud","creator":"Artist","year":1985,"synopsis":"Story","perspective":"Light"}]`))
+	if len(got) != 1 || got[items[1]].Title != "Cloud" {
+		t.Fatal(got)
+	}
+}
