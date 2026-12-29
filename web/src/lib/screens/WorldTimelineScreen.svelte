@@ -273,7 +273,7 @@ onMount(() => {
 						{:else}
 							<strong class="text-ink-1 tnum">선택 {selectedIds.length}명</strong>
 							<span>·</span>
-							<span>개별 실행·재시도·정지는 캐릭터를 눌러 상세 화면에서 할 수 있어요.</span>
+							<span>정지·재시도·오류 상태는 자동 제외되며, 개별 실행·재시도·정지는 상세 화면에서 할 수 있어요.</span>
 						{/if}
 					</div>
 					<div class="flex flex-wrap items-center gap-2">

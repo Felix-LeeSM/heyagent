@@ -474,9 +474,10 @@ async function saveEpisode(seq: number): Promise<void> {
 							<Button
 								variant="outline"
 								size="sm"
-								class="min-h-8 cursor-pointer rounded-full px-2.5 text-micro {workCategoryFilter === chip.id
-									? 'border-accent bg-accent-soft text-accent'
-									: 'bg-tile text-ink-2'}"
+								aria-pressed={workCategoryFilter === chip.id}
+								class="min-h-9 cursor-pointer rounded-full px-2.5 text-micro {workCategoryFilter === chip.id
+									? 'border-accent bg-accent-soft text-accent hover:bg-accent-soft'
+									: 'bg-card text-ink-2 hover:bg-tile'}"
 								onclick={() => {
 									workCategoryFilter = chip.id;
 								}}
@@ -488,7 +489,7 @@ async function saveEpisode(seq: number): Promise<void> {
 					<div class="w-28">
 						<NativeSelect
 							aria-label="감상 상태 필터"
-							class="min-h-8 bg-tile text-micro font-semibold"
+							class="min-h-9 bg-tile text-micro font-semibold"
 							bind:value={workStatusFilter}
 						>
 							<option value="all">상태 전체</option>
@@ -526,7 +527,11 @@ async function saveEpisode(seq: number): Promise<void> {
 									</Badge>
 								</td>
 								<td class="px-2 py-2.5 text-micro text-ink-3 whitespace-nowrap">
-									{ev.source === 'web' ? '웹 검색' : '카탈로그'}
+									{ev.source === 'web'
+										? '웹 검색'
+										: ev.source === 'catalog'
+											? '카탈로그'
+											: '미등록'}
 								</td>
 								<td class="py-2.5 pl-3 text-right text-micro text-ink-3 whitespace-nowrap tnum">
 									{ev.date}
