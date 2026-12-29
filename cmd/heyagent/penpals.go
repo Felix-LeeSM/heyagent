@@ -17,7 +17,6 @@ import (
 	mail "github.com/Felix-LeeSM/heyagent/internal/letters/store"
 	"github.com/Felix-LeeSM/heyagent/internal/photos"
 	"github.com/Felix-LeeSM/heyagent/internal/photos/objectstore"
-	workcatalog "github.com/Felix-LeeSM/heyagent/internal/world/catalog"
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
 	"github.com/Felix-LeeSM/heyagent/personas"
 )
@@ -32,13 +31,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	if err = public.SeedWorld(ctx, accounts.Pool, time.Now(), sheets); err != nil {
 		return err
 	}
-	catalogStore := &public.CatalogStore{
-		Pool: accounts.Pool,
-		Lookup: workcatalog.Client{
-			TMDBKey:  os.Getenv("HEYAGENT_TMDB_API_KEY"),
-			BraveKey: os.Getenv("HEYAGENT_BRAVE_API_KEY"),
-		},
-	}
+	catalogStore := &public.CatalogStore{Pool: accounts.Pool}
 	if err = catalogStore.SyncSeed(ctx, personas.WorkCatalog()); err != nil {
 		return err
 	}
@@ -150,7 +143,10 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	}
 	worker.World.Model = model
 	ledger := billing.Ledger{Pool: accounts.Pool, Rates: rates, Reevaluate: worker.ReevaluateBudgetHolds}
-	worker.World.Client = gemini.New(ledger, key)
+	provider := gemini.New(ledger, key)
+	worker.World.Client = provider
+	worker.Commentary = provider
+	api.RegisterSearch(mux, provider, model)
 	httpapi.Controls{API: api, Ledger: ledger, Worker: worker}.Register(mux)
 	go ledger.Maintain(ctx)
 	go worker.World.Run(ctx)

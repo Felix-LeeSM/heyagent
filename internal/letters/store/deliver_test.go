@@ -23,7 +23,7 @@ func TestDelivery(t *testing.T) {
 INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a');
 INSERT INTO relationship_state(thread_id,first_letter_at) VALUES(1,now());
 INSERT INTO reply_jobs(thread_id,status,scheduled_write_at,actual_written_at,deliver_at,draft_payload) VALUES(1,'scheduled',now(),now(),now()+interval '1 hour',
-'{"Body":[["Hello."]],"Photo":"one","Correction":{"target_letter_id":"1","paragraph_index":1,"sentence_index":1,"suggestion":"hello","explanation":"hello"},"Memory":{"Facts":[{"key":"cat","value":"a","source_letter_id":"1"}],"Stage":1}}');
+'{"Candidates":[{"category":"music","title":"Cloud","city":"private"},{"category":"book","title":"a@example.org"}],"Body":[["Hello."]],"Photo":"one","Correction":{"target_letter_id":"1","paragraph_index":1,"sentence_index":1,"suggestion":"hello","explanation":"hello"},"Memory":{"Facts":[{"key":"cat","value":"a","source_letter_id":"1"}],"Stage":1}}');
 INSERT INTO letters(thread_id,seq,sender,paragraphs,original_text,deliver_at) SELECT 1,i,'user','[["Hi."]]','Hi.',now() FROM generate_series(1,3)i;
 INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) VALUES(1,1,1);`)
 	var at time.Time
@@ -89,6 +89,7 @@ INSERT INTO reply_jobs(thread_id,status,scheduled_write_at,actual_written_at,del
 	if count != 1 {
 		t.Fatal(count)
 	}
+	assert(`SELECT search_candidates='[{"title":"Cloud","category":"music"}]'::jsonb FROM letters WHERE reply_job_id=1`)
 	assert("SELECT count(*)=1 FROM notifications WHERE user_id=1")
 	assert("SELECT count(*)=2 AND bool_and(f.object_key=CASE WHEN l.thread_id=1 THEN 'full' ELSE 'other' END) FROM letter_photos f JOIN letters l ON l.id=f.letter_id")
 	assert("SELECT count(*)=1 AND max(original_text)='Hi.' FROM letter_notes")

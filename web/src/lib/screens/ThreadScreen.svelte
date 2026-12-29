@@ -350,7 +350,14 @@ onDestroy(() => {
 						{/each}
 					</div>
 
-					{#if letter.photos.length === 1}
+					{#if ctrl.search?.id === letter.id}
+ <aside aria-label="Google 검색 결과" class="mt-3 min-w-0 rounded-panel bg-tile p-3">
+ <p class="mb-2 text-caption font-bold text-ink-2">Google 검색 결과</p>
+ <p class="whitespace-pre-wrap text-sm leading-6 text-ink-1 [overflow-wrap:anywhere]">{ctrl.search.text}</p>
+ <iframe title="Google 검색 제안" class="mt-2 h-32 w-full border-0" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" srcdoc={`<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><meta name="referrer" content="no-referrer"><base target="_blank">${ctrl.search.suggestions}`}></iframe>
+ </aside>
+ {/if}
+ {#if letter.photos.length === 1}
 						{@const photo = letter.photos[0]}
 						<figure class="my-1 overflow-hidden rounded-panel border border-hairline bg-tile/40">
 							<Button

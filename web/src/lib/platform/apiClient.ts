@@ -54,6 +54,11 @@ export function createApiClient(request: HttpTransport = httpRequest) {
 			listInbox: () => request<InboxThread[]>('inbox'),
 			getThread: (personaId: string) =>
 				request<ThreadDetail>(`threads/${encodeURIComponent(personaId)}`),
+			searchWorks: (personaId: string, letterId: string) =>
+				request<{ text: string; suggestions: string } | undefined>(
+					`threads/${encodeURIComponent(personaId)}/search/${encodeURIComponent(letterId)}`,
+					'POST'
+				),
 			markThreadRead: (personaId: string, letterId: string) =>
 				request<void>(
 					`threads/${encodeURIComponent(personaId)}/read/${encodeURIComponent(letterId)}`,

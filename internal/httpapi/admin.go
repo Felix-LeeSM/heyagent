@@ -230,6 +230,7 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 		queue = []mail.AdminJob{}
 	}
 	respond(w, map[string]any{
+		"searchQueries": settings.SearchQueries, "searchPending": settings.SearchPending, "searchLimit": billing.MonthlySearchLimit,
 		"limit":           settings.Limit,
 		"paused":          settings.Paused,
 		"models":          settings.Models,

@@ -90,6 +90,17 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 			}
 			purpose = "world_tick"
 			thread, user = nil, nil
+		case c.Reason == "work_commentary":
+			c.Attempt = 1
+		case c.Reason == "work_search":
+			// Keep one search in flight. Missing usage blocks further requests until the UTC reset.
+			var count, pending int
+			if err = tx.QueryRow(ctx, searchTotals).Scan(&count, &pending); err != nil {
+				return err
+			}
+			if pending != 0 || count >= MonthlySearchLimit {
+				return budget.ErrLimit
+			}
 		default:
 			var previous int
 			if err = tx.QueryRow(ctx, "SELECT coalesce(max(attempt_no),0) FROM ai_budget_ledger WHERE purpose='reply' AND ref_id=$1", c.Ref).Scan(&previous); err != nil {
@@ -165,13 +176,17 @@ func (l Ledger) ReserveLocalWith(ctx context.Context, c Call, claim func(pgx.Tx)
 }
 
 func (l Ledger) ReleaseUnsent(ctx context.Context, id string) error {
-	return l.finish(ctx, id, true, nil, "")
+	return l.finish(ctx, id, true, nil, "", nil)
 }
 func (l Ledger) Settle(ctx context.Context, id string, usage *budget.Usage, errorCode string) error {
-	return l.finish(ctx, id, false, usage, errorCode)
+	return l.finish(ctx, id, false, usage, errorCode, nil)
 }
 
-func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budget.Usage, errorCode string) error {
+func (l Ledger) SettleSearch(ctx context.Context, id string, usage *budget.Usage, code string, queries *int) error {
+	return l.finish(ctx, id, false, usage, code, queries)
+}
+
+func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budget.Usage, errorCode string, queries *int) error {
 	result := pgx.BeginFunc(ctx, l.Pool, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT singleton FROM app_settings FOR UPDATE"); err != nil {
 			return err
@@ -226,8 +241,8 @@ func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budge
 				code = errorCode
 			}
 		}
-		_, err = tx.Exec(ctx, `UPDATE ai_budget_ledger SET status=$2,settled_micros=$3,input_tokens=$4,cached_tokens=$5,output_tokens=$6,thinking_tokens=$7,error_code=$8,
- finished_at=clock_timestamp(),latency_ms=GREATEST(0,extract(epoch FROM clock_timestamp()-started_at)*1000)::bigint WHERE call_id=$1`, id, state, cost, input, cached, output, thinking, code)
+		_, err = tx.Exec(ctx, `UPDATE ai_budget_ledger SET status=$2,settled_micros=$3,input_tokens=$4,cached_tokens=$5,output_tokens=$6,thinking_tokens=$7,error_code=$8,search_queries=$9,
+ finished_at=clock_timestamp(),latency_ms=GREATEST(0,extract(epoch FROM clock_timestamp()-started_at)*1000)::bigint WHERE call_id=$1`, id, state, cost, input, cached, output, thinking, code, queries)
 		return err
 	})
 	if result == nil && l.Reevaluate != nil {

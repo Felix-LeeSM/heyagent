@@ -69,8 +69,8 @@ ORDER BY j.deliver_at,j.id LIMIT 1 FOR UPDATE OF t,j SKIP LOCKED`).Scan(&j.ID, &
 			replyKeywords = []string{}
 		}
 		var letter int64
-		err = tx.QueryRow(ctx, `INSERT INTO letters(thread_id,seq,sender,paragraphs,original_text,sent_at,scheduled_write_at,actual_written_at,deliver_at,delivered_at,reply_job_id,topic_summary,keywords)
-SELECT $1,coalesce(max(seq),0)+1,'persona',$2,$3,$4,$5,$4,$6,now(),$7,$8,$9 FROM letters WHERE thread_id=$1 RETURNING id`, j.Thread, r.Body, strings.Join(text, "\n\n"), j.Written, planned, due, j.ID, replyTopic, replyKeywords).Scan(&letter)
+		err = tx.QueryRow(ctx, `INSERT INTO letters(thread_id,seq,sender,paragraphs,original_text,sent_at,scheduled_write_at,actual_written_at,deliver_at,delivered_at,reply_job_id,topic_summary,keywords,search_candidates)
+SELECT $1,coalesce(max(seq),0)+1,'persona',$2,$3,$4,$5,$4,$6,now(),$7,$8,$9,$10 FROM letters WHERE thread_id=$1 RETURNING id`, j.Thread, r.Body, strings.Join(text, "\n\n"), j.Written, planned, due, j.ID, replyTopic, replyKeywords, publicCandidates(r.Candidates)).Scan(&letter)
 		if err != nil {
 			return err
 		}

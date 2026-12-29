@@ -216,6 +216,8 @@ def check_composer(browser, base, width, scale):
 
     def api(route):
         path = route.request.url.split("/api/")[-1]
+        if path == "threads/haruka/search/3":
+            return route.fulfill(json={"text": "Film" * 60, "suggestions": "<div>Google Search</div>"})
         if path.startswith("threads/haruka/read/"):
             reads.append(path)
         if path == "threads/haruka":
@@ -331,6 +333,11 @@ def check_composer(browser, base, width, scale):
     )
     page.wait_for_timeout(300)
     assert not reads, "late read"
+    delivered.append({"id": "3", "from": "persona", "read": None, "body": [["Test"]], "notes": [], "photos": [], "sent": "2026-01-01T11:00:00Z"})
+    page.goto(f"{base}/threads/haruka", wait_until="networkidle")
+    page.get_by_text("Film" * 60).wait_for()
+    page.frame_locator('iframe[title="Google 검색 제안"]').get_by_text("Google Search").wait_for()
+    check()
     assert not errors, errors
     page.close()
 
@@ -431,6 +438,7 @@ def check_admin(browser, base, width, scale):
     name = "x" * 200
     report = {
         "time": "2026-01-01T08:00:00Z", "limit": 0, "paused": True, "models": [],
+        "searchQueries": 125, "searchLimit": 3000,
         "workerEnabled": False,
         "scheduler": "active", "people": [], "queue": [], "languages": {},
         "users": [{"id": "1", "name": name, "handle": "a"}],
@@ -443,6 +451,7 @@ def check_admin(browser, base, width, scale):
     page.goto(f"{base.rstrip('/')}/admin", wait_until="networkidle")
     page.evaluate("s=>document.documentElement.style.fontSize=s+'%'", scale)
     page.locator("p").filter(has_text=name).first.wait_for()
+    page.get_by_text("Google 검색 · 이번 달 125 / 3000회").wait_for()
     assert_no_horizontal_overflow(page, "admin")
     page.close()
 

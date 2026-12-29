@@ -34,6 +34,17 @@ export function createThreadState(deps: Partial<ThreadDeps> = {}) {
 	let activeDraftKey = '';
 	let clockIso = $state(resolved.nowIso());
 	let version = 0;
+	let search = $state<{ id: string; text: string; suggestions: string }>();
+	async function searchWorks(persona: string, id: string, request: number) {
+		try {
+			const result = await resolved.client.mail.searchWorks(persona, id);
+			if (request === version && result) {
+				search = { id, ...result };
+			}
+		} catch {
+			// Search is optional and must never block reading.
+		}
+	}
 
 	const isWaiting = $derived(thread?.state === 'scheduled' || thread?.state === 'sending');
 
@@ -90,6 +101,11 @@ export function createThreadState(deps: Partial<ThreadDeps> = {}) {
 			clockIso = resolved.nowIso();
 			result.letters ??= [];
 			thread = result;
+			search = undefined;
+			const candidate = result.letters.findLast((l) => l.from === 'persona' && !l.read);
+			if (candidate) {
+				void searchWorks(personaId, candidate.id, request);
+			}
 			error = '';
 			const last = result.letters.at(-1);
 			if (last && result.letters.some((letter) => letter.from === 'persona' && !letter.read)) {
@@ -130,10 +146,14 @@ export function createThreadState(deps: Partial<ThreadDeps> = {}) {
 	function reset(): void {
 		version++;
 		thread = undefined;
+		search = undefined;
 		error = '';
 	}
 
 	return {
+		get search() {
+			return search;
+		},
 		get thread() {
 			return thread;
 		},
