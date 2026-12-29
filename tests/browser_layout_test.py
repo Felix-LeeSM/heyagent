@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import functools
 import http.server
+import json
 import os
 import re
 import sys
@@ -1011,6 +1012,217 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
             page.close()
 
 
+def check_admin_persona_edit_flows(browser, base: str) -> None:
+    def make_person(pid: str, name: str, headline: str) -> dict:
+        return {
+            "id": pid,
+            "name": name,
+            "city": "도쿄" if pid == "p1" else "런던",
+            "job": "사진가",
+            "language": "ja" if pid == "p1" else "en",
+            "catchup": False,
+            "status": "ok",
+            "headline": headline,
+            "goal": "목표",
+            "next": "2026-12-04T06:00:00Z",
+            "retry": None,
+            "lease": None,
+            "anchors": {"meal": "카레", "commute": "자전거", "detail": "노을"},
+            "pending": 0,
+            "completed": 1,
+            "seasonDigests": [],
+            "episodes": [],
+            "events": [],
+        }
+
+    def make_detail(pid: str, name: str, quote: str, overridden: bool) -> dict:
+        lang = "ja" if pid == "p1" else "en"
+        return {
+            "id": pid,
+            "version": 1,
+            "asOf": "2026-12-01",
+            "overridden": overridden,
+            "profile": {
+                "name": name,
+                "handle": f"@{pid}",
+                "age": 26,
+                "birthDate": "1999-01-12",
+                "gender": "female",
+                "hometown": "도쿄",
+                "city": "도쿄",
+                "country": "일본",
+                "hometownNote": "골목",
+                "aboutNative": "テスト紹介",
+                "about": "소개",
+                "quote": quote,
+                "zone": "Asia/Tokyo",
+                "distanceKm": 1150,
+                "replyTempo": "half_day_to_day",
+                "scheduleProfile": "weekday_office",
+                "paceLabel": "반나절~하루",
+                "photoCadence": "occasional",
+                "language": lang,
+                "languageVariety": "ja_standard" if lang == "ja" else "en_uk",
+                "voiceRegister": "casual_plain",
+                "traits": ["담백함"],
+                "interests": ["사진"],
+                "dislikes": ["과장"],
+                "avatarPhotoId": f"{pid}-avatar",
+                "visualBrief": "자연광",
+            },
+            "initialWorldState": {
+                "currentStatus": "산책 중",
+                "activeGoalNote": "필름 한 롤",
+                "anchors": {"meal": "카레", "commute": "자전거", "detail": "노을"},
+            },
+            "base": {
+                "upbringingAndHabit": "메모",
+                "educationAndWork": "사진가",
+                "weekdayAndWeekendRoutine": "출근",
+                "moneyContradiction": {"usual": "절약", "exception": "필름"},
+                "people": [
+                    {"id": "r1", "relationship": "동료 유이", "history": "함께 일함"},
+                    {"id": "r2", "relationship": "친구 미나", "history": "오랜 친구"},
+                    {"id": "r3", "relationship": "가족", "history": "본가"},
+                ],
+                "voice": {
+                    "register": "담백한 반말",
+                    "lengthRhythm": "짧은 문단",
+                    "humorEmoji": "이모지 적음",
+                    "avoids": ["과장"],
+                    "sampleLetters": {
+                        "ordinaryDay": "안부",
+                        "afterLongSilence": "오랜만",
+                        "disagreementOrBoundary": "정중 거절",
+                    },
+                },
+            },
+            "trusted": [{"key": "regret", "minToneStage": 2, "detail": "속내"}],
+            "boundaries": ["실명 비공개"],
+            "photoCatalog": [{"id": "ph1", "tags": ["walk"], "caption": "산책"}],
+        }
+
+    people = [
+        make_person("p1", "はるか", "p1 오늘 산책"),
+        make_person("p2", "Claire", "p2 런던 비"),
+    ]
+    details = {
+        "p1": make_detail("p1", "はるか", "원본 한 줄 소개", False),
+        "p2": make_detail("p2", "Claire", "London note", False),
+    }
+    requests: list[tuple[str, str]] = []
+
+    def make_report() -> dict:
+        return {
+            "languages": {"p1": "ja", "p2": "en"},
+            "workerEnabled": True,
+            "time": "2026-12-02T12:00:00Z",
+            "limit": 1_000_000,
+            "paused": False,
+            "models": ["gemini-helium"],
+            "scheduler": "active",
+            "lastActive": "2026-12-02T11:00:00Z",
+            "people": people,
+            "users": [],
+            "queue": [],
+        }
+
+    def handle(route):
+        url = route.request.url
+        path = url.split("/api/")[-1].split("?")[0]
+        method = route.request.method
+        if path.startswith("avatars/"):
+            route.fulfill(status=404)
+            return
+        if path == "admin/world/p1/scene" and method == "PATCH":
+            payload = json.loads(route.request.post_data or "{}")
+            requests.append((method, path))
+            people[0]["headline"] = payload.get("headline", people[0]["headline"])
+            route.fulfill(status=204)
+            return
+        if path == "admin/personas/p1/override" and method == "PUT":
+            payload = json.loads(route.request.post_data or "{}")
+            requests.append((method, path))
+            details["p1"] = make_detail(
+                "p1", "はるか", payload.get("quote", "원본 한 줄 소개"), True
+            )
+            route.fulfill(json=details["p1"])
+            return
+        if path == "admin/personas/p1/override" and method == "DELETE":
+            requests.append((method, path))
+            details["p1"] = make_detail("p1", "はるか", "원본 한 줄 소개", False)
+            route.fulfill(status=204)
+            return
+        route.fulfill(
+            json={
+                "session": {"id": 1, "admin": True},
+                "admin/world-status": make_report(),
+                "admin/llm-calls": [],
+                "admin/personas/p1": details["p1"],
+                "admin/personas/p2": details["p2"],
+            }.get(path, [])
+        )
+
+    page = browser.new_page(viewport={"width": 1280, "height": 800})
+    page.set_default_timeout(5000)
+    errors: list[str] = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+    page.route("**/api/**", handle)
+
+    page.goto(base.rstrip("/") + "/admin/persona?id=p1", wait_until="networkidle")
+    page.get_by_text("p1 오늘 산책", exact=True).wait_for()
+
+    # Open scene edit, mutate draft, switch to next persona -> edit form must reset.
+    page.get_by_role("button", name="편집", exact=True).first.click()
+    page.get_by_label("현재 근황", exact=True).fill("임시 수정")
+    page.get_by_role("link", name="다음 펜팔").click()
+    page.wait_for_url(f"{base.rstrip('/')}/admin/persona?id=p2")
+    page.get_by_text("p2 런던 비", exact=True).wait_for()
+    assert page.get_by_label("현재 근황", exact=True).count() == 0, "scene edit draft leaked across personas"
+
+    # Go back to p1, edit and save scene -> PATCH /admin/world/p1/scene.
+    page.get_by_role("link", name="이전 펜팔").click()
+    page.wait_for_url(f"{base.rstrip('/')}/admin/persona?id=p1")
+    page.get_by_text("p1 오늘 산책", exact=True).wait_for()
+    page.get_by_role("button", name="편집", exact=True).first.click()
+    page.get_by_label("현재 근황", exact=True).fill("저장된 근황")
+    page.get_by_role("button", name="저장", exact=True).click()
+    page.get_by_text("저장된 근황", exact=True).wait_for()
+    assert ("PATCH", "admin/world/p1/scene") in requests, f"missing scene PATCH: {requests}"
+
+    # Switch to 페르소나 설정 tab, edit quote and save -> PUT /override.
+    page.get_by_role("tab", name="페르소나 설정").click()
+    page.get_by_role("button", name="편집", exact=True).first.click()
+    page.get_by_label("한 줄 소개", exact=True).fill("새 한 줄 소개")
+    page.get_by_role("button", name="저장", exact=True).click()
+    page.get_by_text("YAML 오버라이드됨", exact=True).first.wait_for()
+    assert ("PUT", "admin/personas/p1/override") in requests, f"missing override PUT: {requests}"
+
+    # Reset button opens confirmation modal; Cancel must not send DELETE.
+    page.get_by_role("button", name="기본값으로 되돌리기", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.wait_for(state="visible")
+    dialog.get_by_role("button", name="취소", exact=True).click()
+    dialog.wait_for(state="hidden")
+    assert ("DELETE", "admin/personas/p1/override") not in requests, "DELETE fired on cancel"
+
+    # Confirming reset sends DELETE /override and clears override badge.
+    page.get_by_role("button", name="기본값으로 되돌리기", exact=True).click()
+    dialog = page.get_by_role("dialog")
+    dialog.wait_for(state="visible")
+    dialog.get_by_role("button", name="되돌리기", exact=True).click()
+    dialog.wait_for(state="hidden")
+    page.get_by_text("기본 YAML", exact=True).first.wait_for()
+    assert ("DELETE", "admin/personas/p1/override") in requests, f"missing override DELETE: {requests}"
+
+    assert_no_horizontal_overflow(page, "admin persona edit 1280")
+    page.set_viewport_size({"width": 360, "height": 720})
+    page.wait_for_timeout(150)
+    assert_no_horizontal_overflow(page, "admin persona edit 360")
+    assert not errors, errors
+    page.close()
+
+
 def check_router_navigation(browser, base: str) -> None:
     context = browser.new_context(viewport={"width": 390, "height": 844})
     page = context.new_page()
@@ -1581,6 +1793,7 @@ def main() -> int:
             check_css_and_motion(browser, base_url)
             check_avatar_fallback_and_notes(browser, base_url)
             check_admin_and_world_desktop(browser, base_url)
+            check_admin_persona_edit_flows(browser, base_url)
             check_desktop_user_layout(browser, base_url)
             for width, scale in ((360, 100), (320, 150)):
                 check_admin(browser, base_url, width, scale)

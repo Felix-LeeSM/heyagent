@@ -24,6 +24,7 @@ export function createPersonaDetailState(deps: Partial<PersonaDetailDeps> = {}) 
 
 	let report = $state<AdminReport | null>(null);
 	let calls = $state<AdminCall[]>([]);
+	let callsLoaded = $state(false);
 	let people = $state<WorldPerson[]>([]);
 	let selectedId = $state('');
 	let detail = $state<AdminPersonaDetail | null>(null);
@@ -47,15 +48,19 @@ export function createPersonaDetailState(deps: Partial<PersonaDetailDeps> = {}) 
 		busy = true;
 		error = '';
 		try {
-			const [nextReport, nextCalls] = await Promise.all([
+			const [nextReport, callsResult] = await Promise.all([
 				client.admin.getWorldStatus(),
-				client.admin.listLlmCalls().catch(() => [] as AdminCall[])
+				client.admin
+					.listLlmCalls()
+					.then((list) => ({ ok: true as const, list: list ?? [] }))
+					.catch(() => ({ ok: false as const, list: [] as AdminCall[] }))
 			]);
 			if (seq !== requestSeq) {
 				return;
 			}
 			report = nextReport;
-			calls = nextCalls ?? [];
+			calls = callsResult.list;
+			callsLoaded = callsResult.ok;
 			people = nextReport.people;
 			const target = preferredId || nextReport.people[0]?.id || '';
 			if (target) {
@@ -75,12 +80,18 @@ export function createPersonaDetailState(deps: Partial<PersonaDetailDeps> = {}) 
 
 	async function refreshRoster(): Promise<void> {
 		try {
-			const [nextReport, nextCalls] = await Promise.all([
+			const [nextReport, callsResult] = await Promise.all([
 				client.admin.getWorldStatus(),
-				client.admin.listLlmCalls().catch(() => calls)
+				client.admin
+					.listLlmCalls()
+					.then((list) => ({ ok: true as const, list: list ?? [] }))
+					.catch(() => ({ ok: false as const, list: calls }))
 			]);
 			report = nextReport;
-			calls = nextCalls ?? calls;
+			if (callsResult.ok) {
+				calls = callsResult.list;
+				callsLoaded = true;
+			}
 			people = nextReport.people;
 		} catch {
 			// Keep current state when background refresh fails.
@@ -313,6 +324,9 @@ export function createPersonaDetailState(deps: Partial<PersonaDetailDeps> = {}) 
 		},
 		get gauge() {
 			return gauge;
+		},
+		get callsLoaded() {
+			return callsLoaded;
 		},
 		get people() {
 			return people;

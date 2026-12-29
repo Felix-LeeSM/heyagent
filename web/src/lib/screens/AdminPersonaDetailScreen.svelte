@@ -43,6 +43,7 @@ const needsRetry = $derived(personStage === '재시도' || personStage === '오�
 const canRunAi = $derived(
 	Boolean(
 		ctrl.report &&
+			ctrl.callsLoaded &&
 			!ctrl.report.paused &&
 			ctrl.report.workerEnabled &&
 			ctrl.report.limit > 0 &&
@@ -94,6 +95,12 @@ onMount(() => {
 		{#if ctrl.error}
 			<p role="alert" class="rounded-panel border border-error-ink/25 bg-error-bg px-4 py-3 text-sm font-semibold text-error-ink">
 				{ctrl.error}
+			</p>
+		{/if}
+
+		{#if ctrl.report && !ctrl.callsLoaded}
+			<p role="status" class="rounded-panel border border-confirm-ink/25 bg-confirm-bg px-4 py-3 text-caption font-semibold text-confirm-ink">
+				예산 사용량을 불러오지 못해 AI 실행 버튼이 잠겨 있어요. 새로고침해 주세요.
 			</p>
 		{/if}
 

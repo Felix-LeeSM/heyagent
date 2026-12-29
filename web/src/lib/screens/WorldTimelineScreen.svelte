@@ -137,8 +137,10 @@ function toggleSelectAll(): void {
 }
 
 async function runBulk(ids: string[], label: string): Promise<void> {
-	await ctrl.triggerBulkTick(ids, label);
-	selectedIds = [];
+	const completed = await ctrl.triggerBulkTick(ids, label);
+	if (completed) {
+		selectedIds = [];
+	}
 }
 
 onMount(() => {
@@ -263,9 +265,24 @@ onMount(() => {
 
 				<div class="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-hairline bg-tile px-3.5 py-2.5">
 					<div class="flex flex-wrap items-center gap-2 text-caption text-ink-2">
-						<strong class="text-ink-1 tnum">선택 {selectedIds.length}명</strong>
-						<span>·</span>
-						<span>정지·재시도·오류 상태는 일괄 틱에서 자동 제외돼요.</span>
+						{#if ctrl.bulkProgress}
+							<strong class="text-ink-1 tnum">
+								{ctrl.bulkProgress.completed} / {ctrl.bulkProgress.total} 처리 중
+							</strong>
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={ctrl.bulkCancelling}
+								class="cursor-pointer rounded-tile bg-card px-2.5 text-micro"
+								onclick={() => ctrl.cancelBulkTick()}
+							>
+								{ctrl.bulkCancelling ? '중단 중…' : '중단'}
+							</Button>
+						{:else}
+							<strong class="text-ink-1 tnum">선택 {selectedIds.length}명</strong>
+							<span>·</span>
+							<span>정지·재시도·오류 상태는 일괄 틱에서 자동 제외돼요.</span>
+						{/if}
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
 						<Button

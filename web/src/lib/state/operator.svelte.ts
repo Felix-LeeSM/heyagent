@@ -26,6 +26,37 @@ export type OperatorDeps = {
 };
 
 const CONTROL_ERROR = '처리하지 못했어요. 현재 설정과 작업 상태를 확인해 주세요.';
+const BULK_CONCURRENCY = 4;
+
+type BulkProgress = {
+	completed: number;
+	total: number;
+	label: string;
+};
+
+type BulkOutcome = { ok: boolean; reason?: string };
+
+function summarizeBulkResult(
+	label: string,
+	results: BulkOutcome[],
+	cancelled: boolean
+): { error: string; notice: string } {
+	const succeeded = results.filter((r) => r.ok).length;
+	const failures = results.filter((r) => !r.ok);
+	const suffix = cancelled ? ' (중단됨)' : '';
+	if (failures.length > 0) {
+		const lastReason = failures.findLast((r) => r.reason)?.reason;
+		const reasonNote = lastReason ? ` (${tickFailureReasonLabel(lastReason)})` : '';
+		return {
+			error: `${label}: ${succeeded}명 성공, ${failures.length}명 실패${reasonNote}${suffix}`,
+			notice: ''
+		};
+	}
+	return {
+		error: '',
+		notice: `${label}: ${succeeded}명 하루 갱신 완료${suffix}`
+	};
+}
 
 export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 	const resolved: OperatorDeps = {
@@ -37,6 +68,8 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 	let elapsed = $state(0);
 	let busy = $state(false);
 	let actionBusy = $state(false);
+	let bulkProgress = $state<BulkProgress | null>(null);
+	let bulkCancelled = $state(false);
 	let error = $state('');
 	let filters = $state<AuditFilters>({ user: '', persona: '', reason: '', status: '' });
 	let worldLanguage = $state('');
@@ -243,28 +276,51 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 		}
 	}
 
-	async function triggerBulkTick(personaIds: string[], label: string): Promise<void> {
+	function cancelBulkTick(): void {
+		if (bulkProgress) {
+			bulkCancelled = true;
+		}
+	}
+
+	async function runBulkPool(personaIds: string[], label: string): Promise<BulkOutcome[]> {
+		const results: BulkOutcome[] = [];
+		let cursor = 0;
+		const total = personaIds.length;
+		const workers = Array.from({ length: Math.min(BULK_CONCURRENCY, total) }, async () => {
+			while (cursor < total && !bulkCancelled) {
+				const id = personaIds[cursor];
+				cursor += 1;
+				const outcome = await runSingleBulkTick(id);
+				results.push(outcome);
+				bulkProgress = { completed: results.length, total, label };
+			}
+		});
+		await Promise.all(workers);
+		return results;
+	}
+
+	async function triggerBulkTick(personaIds: string[], label: string): Promise<boolean> {
 		if (actionBusy || personaIds.length === 0) {
-			return;
+			return false;
 		}
 		actionBusy = true;
+		bulkCancelled = false;
+		bulkProgress = { completed: 0, total: personaIds.length, label };
 		error = '';
 		try {
-			const results: { ok: boolean; reason?: string }[] = [];
-			for (const id of personaIds) {
-				results.push(await runSingleBulkTick(id));
-			}
-			const succeeded = results.filter((r) => r.ok).length;
-			const failures = results.filter((r) => !r.ok);
-			if (failures.length > 0) {
-				const lastReason = failures.findLast((r) => r.reason)?.reason;
-				const reasonNote = lastReason ? ` (${tickFailureReasonLabel(lastReason)})` : '';
-				error = `${label}: ${succeeded}명 성공, ${failures.length}명 실패${reasonNote}`;
+			const results = await runBulkPool(personaIds, label);
+			const cancelled = bulkCancelled;
+			const summary = summarizeBulkResult(label, results, cancelled);
+			if (summary.error) {
+				error = summary.error;
 			} else {
-				resolved.notify(`${label}: ${succeeded}명 하루 갱신 완료`);
+				resolved.notify(summary.notice);
 			}
 			await reload('월드 관측 데이터를 불러오지 못했어요.');
+			return !cancelled;
 		} finally {
+			bulkProgress = null;
+			bulkCancelled = false;
 			actionBusy = false;
 		}
 	}
@@ -287,6 +343,12 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 		},
 		get actionBusy() {
 			return actionBusy;
+		},
+		get bulkProgress() {
+			return bulkProgress;
+		},
+		get bulkCancelling() {
+			return bulkCancelled;
 		},
 		get error() {
 			return error;
@@ -365,6 +427,7 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 		abandonJob,
 		togglePersonaPause,
 		triggerManualTick,
-		triggerBulkTick
+		triggerBulkTick,
+		cancelBulkTick
 	};
 }
