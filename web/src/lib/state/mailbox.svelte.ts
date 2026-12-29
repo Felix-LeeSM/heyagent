@@ -148,8 +148,9 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 			error = '우편함을 불러오지 못했어요. 잠시 후 다시 열어 주세요.';
 		} finally {
 			loading = false;
-			if (rerunRequested && account) {
-				rerunRequested = false;
+			const shouldRerun = rerunRequested && Boolean(account);
+			rerunRequested = false;
+			if (shouldRerun) {
 				void load();
 			}
 		}

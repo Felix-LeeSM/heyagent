@@ -162,6 +162,15 @@ describe('state/mailbox', () => {
 		let peopleCalls = 0;
 		let inboxCalls = 0;
 		let releasePeople!: () => void;
+		let onPeopleStarted!: () => void;
+		let peopleStarted = new Promise<void>((resolve) => {
+			onPeopleStarted = resolve;
+		});
+		const nextPeopleGate = () => {
+			peopleStarted = new Promise<void>((resolve) => {
+				onPeopleStarted = resolve;
+			});
+		};
 		const client = createApiClient(<T>(path: string): Promise<T> => {
 			if (path === 'session') {
 				return Promise.resolve({ id: 1, admin: false } as T);
@@ -171,6 +180,7 @@ describe('state/mailbox', () => {
 			}
 			if (path === 'people') {
 				peopleCalls++;
+				onPeopleStarted();
 				return new Promise<T>((resolve) => {
 					releasePeople = () => resolve([] as T);
 				});
@@ -195,15 +205,14 @@ describe('state/mailbox', () => {
 		});
 
 		const initPromise = state.init();
-		// init()이 getSession() 후 load()에 진입할 때까지 한 번 양보
-		await Promise.resolve();
+		await peopleStarted;
 		expect(state.loading).toBe(true);
 		await state.refresh();
 		await state.refresh();
+		nextPeopleGate();
 		releasePeople();
 		await initPromise;
-		// 재실행된 두 번째 load()의 people 요청 해제
-		await Promise.resolve();
+		await peopleStarted;
 		expect(peopleCalls).toBe(2);
 		expect(inboxCalls).toBe(2);
 		releasePeople();
@@ -212,7 +221,9 @@ describe('state/mailbox', () => {
 		expect(state.loading).toBe(false);
 
 		// 진행 중 refresh() 후 logout()이 일어나면 후속 재조회는 실행되지 않아야 한다.
+		nextPeopleGate();
 		const loadPromise = state.load();
+		await peopleStarted;
 		await state.refresh();
 		expect(await state.logout()).toBe(true);
 		releasePeople();
