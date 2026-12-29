@@ -196,26 +196,65 @@ func TestAdminMemoryOverrideAndDryRun(t *testing.T) {
 	}
 
 	req(1, "PATCH", "world/"+base.PersonaID+"/scene", `{"headline":"h","anchors":{}}`, 401)
+	req(1, "PUT", "personas/"+base.PersonaID+"/override", `{"quote":"blocked"}`, 401)
+	req(1, "POST", "personas/"+base.PersonaID+"/dry-run", `{"stage":1,"letter":"hi"}`, 401)
 	req(2, "PATCH", "world/"+base.PersonaID+"/scene", `{"headline":"수정된 근황","goal":"수정 목표","anchors":{"meal":"빵","commute":"도보","detail":"노트"}}`, 204)
 	req(2, "PUT", "world/"+base.PersonaID+"/seasons", `{"digests":[{"season":"2026년 가을","summary":"요약"}]}`, 204)
 	req(2, "PATCH", "world/"+base.PersonaID+"/episodes/1", `{"text":"수정된 에피소드","milestone":"새 사건","keywords":["차"]}`, 204)
+
+	var persistedScene string
+	var persistedSeasons int
+	var persistedEpisode string
+	if err := p.QueryRow(ctx, `SELECT current_status, jsonb_array_length(season_digests) FROM persona_world_state WHERE persona_id=$1`, base.PersonaID).Scan(&persistedScene, &persistedSeasons); err != nil || persistedScene != "수정된 근황" || persistedSeasons != 1 {
+		t.Fatalf("persisted state mismatch: scene=%q seasons=%d err=%v", persistedScene, persistedSeasons, err)
+	}
+	if err := p.QueryRow(ctx, `SELECT summary FROM persona_episodes WHERE persona_id=$1 AND seq=1`, base.PersonaID).Scan(&persistedEpisode); err != nil || persistedEpisode != "수정된 에피소드" {
+		t.Fatalf("persisted episode mismatch: %q err=%v", persistedEpisode, err)
+	}
 	req(2, "DELETE", "world/"+base.PersonaID+"/episodes/1", "", 204)
 
 	body := req(2, "PUT", "personas/"+base.PersonaID+"/override", `{"quote":"새 한 줄 소개"}`, 200)
-	if !strings.Contains(body, `"overridden":true`) || !strings.Contains(body, `"quote":"새 한 줄 소개"`) || !strings.Contains(body, `"prompts"`) {
-		t.Fatalf("unexpected override response: %s", body)
+	var detail struct {
+		Overridden bool `json:"overridden"`
+		Profile    struct {
+			Quote string `json:"quote"`
+		} `json:"profile"`
+		Prompts struct {
+			World  string `json:"world"`
+			Stage1 string `json:"stage1"`
+			Stage2 string `json:"stage2"`
+			Stage3 string `json:"stage3"`
+		} `json:"prompts"`
 	}
-	req(2, "POST", "personas/"+base.PersonaID+"/dry-run", `{"stage":2,"letter":"안녕하세요!"}`, 200)
-	var dryCount int
+	if err := json.Unmarshal([]byte(body), &detail); err != nil || !detail.Overridden || detail.Profile.Quote != "새 한 줄 소개" || detail.Prompts.Stage1 == "" {
+		t.Fatalf("unexpected override response: %s err=%v", body, err)
+	}
+	dryBody := req(2, "POST", "personas/"+base.PersonaID+"/dry-run", `{"stage":2,"letter":"안녕하세요!","override":{"quote":"임시 한 줄"}}`, 200)
+	var dryRes struct {
+		Reply  string `json:"reply"`
+		Model  string `json:"model"`
+		Prompt string `json:"prompt"`
+	}
+	if err := json.Unmarshal([]byte(dryBody), &dryRes); err != nil || dryRes.Reply == "" || dryRes.Model != "gemini-test" || !strings.Contains(dryRes.Prompt, "임시 한 줄") {
+		t.Fatalf("unexpected dry-run response: %s err=%v", dryBody, err)
+	}
+	var dryCount, letterCount int
 	if err := p.QueryRow(ctx, `SELECT count(*) FROM ai_budget_ledger WHERE purpose='admin_dry_run' AND status='settled'`).Scan(&dryCount); err != nil || dryCount != 1 {
 		t.Fatalf("expected 1 settled admin_dry_run ledger row, got %d err=%v", dryCount, err)
 	}
+	if err := p.QueryRow(ctx, `SELECT count(*) FROM letters`).Scan(&letterCount); err != nil || letterCount != 0 {
+		t.Fatalf("expected dry-run not to insert letters, got %d err=%v", letterCount, err)
+	}
+	req(2, "POST", "personas/"+base.PersonaID+"/dry-run", `{"stage":2,"letter":"`+strings.Repeat("가", 2000)+`","override":{"quote":"`+strings.Repeat("나", 1000)+`"}}`, 400)
 	req(2, "DELETE", "personas/"+base.PersonaID+"/override", "", 204)
 
 	// Confirm structured conflict reason JSON when paused.
 	req(2, "PATCH", "world/"+base.PersonaID+"/pause", `{"paused":true}`, 204)
 	tickBody := req(2, "POST", "world/"+base.PersonaID+"/tick", `{"clearBackoff":true}`, 409)
-	if !strings.Contains(tickBody, `"reason":"paused"`) {
-		t.Fatalf("expected paused reason, got %s", tickBody)
+	var conflict struct {
+		Reason string `json:"reason"`
+	}
+	if err := json.Unmarshal([]byte(tickBody), &conflict); err != nil || conflict.Reason != "paused" {
+		t.Fatalf("expected paused reason, got %s err=%v", tickBody, err)
 	}
 }

@@ -14,15 +14,24 @@ import (
 
 var ErrInvalid = errors.New("invalid world update")
 
+func hasNul(vals ...string) bool {
+	for _, v := range vals {
+		if strings.ContainsRune(v, '\x00') {
+			return true
+		}
+	}
+	return false
+}
+
 func (s Store) UpdateScene(ctx context.Context, personaID, headline string, goal *string, anchors AdminAnchors) error {
 	h := strings.TrimSpace(headline)
-	if h == "" || utf8.RuneCountInString(h) > 25 {
+	if h == "" || utf8.RuneCountInString(h) > 25 || hasNul(h) {
 		return ErrInvalid
 	}
 	var goalVal *string
 	if goal != nil {
 		trimmed := strings.TrimSpace(*goal)
-		if utf8.RuneCountInString(trimmed) > 80 {
+		if utf8.RuneCountInString(trimmed) > 80 || hasNul(trimmed) {
 			return ErrInvalid
 		}
 		if trimmed != "" {
@@ -32,7 +41,7 @@ func (s Store) UpdateScene(ctx context.Context, personaID, headline string, goal
 	meal := strings.TrimSpace(anchors.Meal)
 	commute := strings.TrimSpace(anchors.Commute)
 	detail := strings.TrimSpace(anchors.Detail)
-	if utf8.RuneCountInString(meal) > 40 || utf8.RuneCountInString(commute) > 40 || utf8.RuneCountInString(detail) > 40 {
+	if utf8.RuneCountInString(meal) > 40 || utf8.RuneCountInString(commute) > 40 || utf8.RuneCountInString(detail) > 40 || hasNul(meal, commute, detail) {
 		return ErrInvalid
 	}
 	payload, err := json.Marshal(map[string]string{
@@ -63,7 +72,7 @@ func (s Store) UpdateSeasonDigests(ctx context.Context, personaID string, digest
 	for _, d := range digests {
 		season := strings.TrimSpace(d.Season)
 		summary := strings.TrimSpace(d.Summary)
-		if season == "" || summary == "" || utf8.RuneCountInString(season) > 40 || utf8.RuneCountInString(summary) > 240 {
+		if season == "" || summary == "" || utf8.RuneCountInString(season) > 40 || utf8.RuneCountInString(summary) > 240 || hasNul(season, summary) {
 			return ErrInvalid
 		}
 		clean = append(clean, world.SeasonDigest{Season: season, Summary: summary})
@@ -86,17 +95,22 @@ WHERE persona_id=$1`, personaID, string(payload))
 
 func (s Store) UpdateEpisode(ctx context.Context, personaID string, seq int64, summary string, milestone *string, keywords []string) error {
 	text := strings.TrimSpace(summary)
-	if seq <= 0 || text == "" || utf8.RuneCountInString(text) > 300 {
+	if seq <= 0 || text == "" || utf8.RuneCountInString(text) > 300 || hasNul(text) {
 		return ErrInvalid
 	}
 	var mVal *string
 	if milestone != nil {
 		trimmed := strings.TrimSpace(*milestone)
-		if utf8.RuneCountInString(trimmed) > 100 {
+		if utf8.RuneCountInString(trimmed) > 100 || hasNul(trimmed) {
 			return ErrInvalid
 		}
 		if trimmed != "" {
 			mVal = &trimmed
+		}
+	}
+	for _, kw := range keywords {
+		if hasNul(kw) {
+			return ErrInvalid
 		}
 	}
 	normKW := world.NormalizeKeywords(keywords)

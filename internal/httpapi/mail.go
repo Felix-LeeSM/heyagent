@@ -232,7 +232,12 @@ func (m Mail) send(w http.ResponseWriter, r *http.Request, a auth.Account) {
 		}
 		uploads = append(uploads, u)
 	}
-	if err := m.Mail.SaveUserLetter(ctx, s, a.ID, text, uploads, m.Clock()); err != nil {
+	eff, _, err := m.World.EffectiveSheet(ctx, s)
+	if err != nil {
+		unavailable(w)
+		return
+	}
+	if err := m.Mail.SaveUserLetter(ctx, eff, a.ID, text, uploads, m.Clock()); err != nil {
 		unavailable(w)
 		return
 	}

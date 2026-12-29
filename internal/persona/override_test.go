@@ -58,6 +58,8 @@ func TestApplyOverrideRejectsInvalidValues(t *testing.T) {
 		"trusted stage 1":      {Trusted: ptr([]OverrideTrusted{{Key: "k", MinToneStage: 1, Detail: "x"}})},
 		"trusted stage 4":      {Trusted: ptr([]OverrideTrusted{{Key: "k", MinToneStage: 4, Detail: "x"}})},
 		"duplicate person ids": {People: ptr([]OverridePerson{{ID: "p1", Relationship: "a", History: "b"}, {ID: "p1", Relationship: "c", History: "d"}, {ID: "p3", Relationship: "e", History: "f"}})},
+		"trusted secret leak":  {Quote: ptr("SECRET_TWO leaked")},
+		"trusted in public":    {Trusted: ptr([]OverrideTrusted{{Key: "k", MinToneStage: 2, Detail: "강가"}})},
 	}
 	for name, patch := range cases {
 		if _, err := base.ApplyOverride(patch); err == nil {

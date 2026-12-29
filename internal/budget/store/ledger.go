@@ -72,7 +72,7 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 		var thread, user any = c.Thread, c.User
 		switch {
 		case c.DryRun:
-			if c.Thread != 0 || c.User != 0 || c.Persona == "" {
+			if c.World || c.Photos != 0 || c.ExtraInput != 0 || c.Thread != 0 || c.User != 0 || c.Persona == "" {
 				return budget.ErrLimit
 			}
 			purpose = "admin_dry_run"
@@ -125,7 +125,7 @@ func (l Ledger) ReserveLocalWith(ctx context.Context, c Call, claim func(pgx.Tx)
 		var thread, user any = c.Thread, c.User
 		switch {
 		case c.DryRun:
-			if c.Thread != 0 || c.User != 0 || c.Persona == "" {
+			if c.World || c.Photos != 0 || c.ExtraInput != 0 || c.Thread != 0 || c.User != 0 || c.Persona == "" {
 				return budget.ErrLimit
 			}
 			purpose = "admin_dry_run"

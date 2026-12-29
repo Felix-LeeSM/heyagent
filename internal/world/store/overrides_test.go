@@ -42,6 +42,9 @@ VALUES($1,1,'2026-12-28','goal_progress_or_hiccup','initial episode','first mile
 	if err := s.UpdateScene(ctx, base.PersonaID, "   ", nil, AdminAnchors{}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("expected ErrInvalid for blank headline, got %v", err)
 	}
+	if err := s.UpdateScene(ctx, base.PersonaID, "bad\x00scene", nil, AdminAnchors{}); !errors.Is(err, ErrInvalid) {
+		t.Fatalf("expected ErrInvalid for NUL byte headline, got %v", err)
+	}
 
 	digests := []world.SeasonDigest{{Season: "2026년 가을", Summary: "가을 요약"}}
 	if err := s.UpdateSeasonDigests(ctx, base.PersonaID, digests); err != nil {
@@ -143,8 +146,8 @@ func TestManualForceTickClearsRetryingBackoff(t *testing.T) {
 	l := billing.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000, Output: 1000}}}
 	worker := Worker{Pool: p, Client: gemini.New(l, "synthetic"), Model: "gemini-test", Roster: []persona.Sheet{base}, Clock: func() time.Time { return now }}
 
-	if err := worker.Tick(ctx, 0, "manual"); err == nil {
-		t.Fatal("expected manual tick on retrying persona to fail")
+	if err := worker.Tick(ctx, 0, "manual"); !errors.Is(err, ErrRetrying) {
+		t.Fatalf("expected ErrRetrying on retrying persona, got %v", err)
 	}
 	if err := worker.Tick(ctx, 0, "manual_force"); err != nil {
 		t.Fatalf("expected manual_force tick to succeed, got %v", err)

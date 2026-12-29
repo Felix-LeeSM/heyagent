@@ -431,7 +431,11 @@ func (c Controls) dryRun(w http.ResponseWriter, r *http.Request, _ auth.Account)
 	}
 	prompt := fmt.Sprintf("Dry-run admin test reply in %s at tone stage %d. Follow the character sheet and keep personal address, contact details, and in-person meetups off-limits. Return JSON {\"reply\":\"...\"} with natural pen pal reply text.\n%s\n\nIncoming test letter:\n%s",
 		sheet.Profile.PrimaryLanguage, body.Stage, sheet.Prompt(body.Stage), letter)
-	bounded, cancel := context.WithTimeout(r.Context(), 60*time.Second)
+	if len(prompt) > 12000 {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	bounded, cancel := context.WithTimeout(r.Context(), 130*time.Second)
 	defer cancel()
 	data, err := c.Worker.World.Client.GenerateWith(bounded, genai.Request{
 		Text: prompt,
@@ -457,12 +461,12 @@ func (c Controls) dryRun(w http.ResponseWriter, r *http.Request, _ auth.Account)
 	var parsed struct {
 		Reply string `json:"reply"`
 	}
-	reply := strings.TrimSpace(string(data))
-	if json.Unmarshal(data, &parsed) == nil && strings.TrimSpace(parsed.Reply) != "" {
-		reply = strings.TrimSpace(parsed.Reply)
+	if json.Unmarshal(data, &parsed) != nil || strings.TrimSpace(parsed.Reply) == "" {
+		respondConflict(w, "ai_error")
+		return
 	}
 	respond(w, map[string]string{
-		"reply":  reply,
+		"reply":  strings.TrimSpace(parsed.Reply),
 		"model":  c.Worker.World.Model,
 		"prompt": sheet.Prompt(body.Stage),
 	})

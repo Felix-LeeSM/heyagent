@@ -188,8 +188,42 @@ func (s Sheet) ApplyOverride(patch OverridePatch) (Sheet, error) {
 		}
 	}
 
-	if !next.valid() {
+	if !next.valid() || next.leaksTrusted() {
 		return Sheet{}, errInvalid
 	}
 	return next, nil
+}
+
+func (s Sheet) leaksTrusted() bool {
+	p, b, w := s.Profile, s.Base, s.InitialWorldState
+	var parts []string
+	add := func(items ...NaturalText) {
+		for _, item := range items {
+			parts = append(parts, item.Text)
+		}
+	}
+	add(p.DisplayName, p.Hometown, p.CurrentCity, p.Country, p.ReplyPaceLabel, p.ShortQuote,
+		p.AboutMeNative, p.AboutMe, p.HometownNoteNative, p.HometownNote, p.VisualBrief,
+		w.CurrentStatus, w.ActiveGoalNote, w.DailyAnchors.MealNote, w.DailyAnchors.CommuteNote, w.DailyAnchors.SmallDetail,
+		b.UpbringingAndHabit, b.EducationAndWork, b.WeekdayAndWeekendRoutine,
+		b.MoneyContradiction.UsualBehavior, b.MoneyContradiction.ExceptionAndTrigger,
+		b.Voice.RegisterAndProgression, b.Voice.LengthRhythmAndPunctuation, b.Voice.HumorAndEmojiPolicy,
+		b.Voice.SampleLetters.OrdinaryDay, b.Voice.SampleLetters.AfterALongSilence, b.Voice.SampleLetters.DisagreementOrBoundary)
+	add(p.Interests...)
+	add(p.Dislikes...)
+	add(b.Voice.Avoids...)
+	add(s.Boundaries...)
+	for _, rel := range b.People {
+		add(rel.RelationshipAndName, rel.HistoryAndCurrentVibe)
+	}
+	for _, photo := range s.PhotoCatalog {
+		add(photo.DefaultCaption)
+	}
+	public := strings.Join(parts, "\n")
+	for _, fact := range s.trusted {
+		if strings.Contains(public, fact.Detail.Text) || strings.Contains(s.Prompt(fact.MinToneStage-1), fact.Detail.Text) {
+			return true
+		}
+	}
+	return false
 }

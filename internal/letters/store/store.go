@@ -9,6 +9,7 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/persona"
 	"github.com/Felix-LeeSM/heyagent/internal/photos"
 	"github.com/Felix-LeeSM/heyagent/internal/photos/objectstore"
+	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -320,7 +321,11 @@ func (s Store) AdminTransitionJob(ctx context.Context, id int64, action string, 
 		}
 		for _, sheet := range roster {
 			if person == sheet.PersonaID {
-				return Queue(ctx, tx, thread, sheet, at)
+				eff, _, e := (public.Store{Pool: s.Pool}).EffectiveSheet(ctx, sheet)
+				if e != nil {
+					return e
+				}
+				return Queue(ctx, tx, thread, eff, at)
 			}
 		}
 		return ErrConflict

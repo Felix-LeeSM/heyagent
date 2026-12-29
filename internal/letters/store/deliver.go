@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/Felix-LeeSM/heyagent/internal/letters"
+	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -120,7 +121,13 @@ WHERE id=$3 AND thread_id=$4 AND sender='user' AND EXISTS(SELECT 1 FROM reply_jo
 		if _, err = tx.Exec(ctx, "UPDATE reply_jobs SET status='delivered',draft_payload=NULL WHERE id=$1", j.ID); err != nil {
 			return err
 		}
-		return Queue(ctx, tx, j.Thread, w.World.Roster[i], w.World.Clock())
+		s := w.World.Roster[i]
+		if eff, _, e := (public.Store{Pool: w.World.Pool}).EffectiveSheet(ctx, s); e == nil {
+			s = eff
+		} else {
+			return e
+		}
+		return Queue(ctx, tx, j.Thread, s, w.World.Clock())
 	})
 
 	if err != nil && selected != 0 {
