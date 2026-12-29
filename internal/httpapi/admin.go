@@ -46,6 +46,7 @@ type adminCallView struct {
 	Reserved int64     `json:"reserved"`
 	Cost     *int64    `json:"cost"`
 	Input    *int64    `json:"input"`
+	Cached   *int64    `json:"cached"`
 	Output   *int64    `json:"output"`
 	Thinking *int64    `json:"thinking"`
 	Latency  *int64    `json:"latency"`
@@ -104,6 +105,7 @@ func (a API) calls(w http.ResponseWriter, r *http.Request, _ auth.Account) {
 			Reserved: row.Reserved,
 			Cost:     row.Cost,
 			Input:    row.Input,
+			Cached:   row.Cached,
 			Output:   row.Output,
 			Thinking: row.Thinking,
 			Latency:  row.Latency,

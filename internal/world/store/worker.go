@@ -213,7 +213,8 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 				digestHint = fmt.Sprintf(" 이정표가 쌓였으니 필요하면 오래된 사건을 season_digest{season:%q,summary(120자 이내)}로 압축할 것.", season)
 			}
 		}
-		base := fmt.Sprintf("한국어 JSON 반환(글자수 엄수): current_status(15자), active_goal_note(45자), episode_summary(2문장 110자), daily_anchors{meal_note,commute_note,small_detail}(각 20자), photo_tag(%v|null), milestone_note(중요 사건 50자|null), keywords(핵심어 3~6개). 추천인 추측 금지. 거주지·직업·성격 유지, 이전 문구 복사 금지, 현지 날짜·계절·흐름 반영.%s%s 현지 날짜 %s %s. 공백 요약 %t. 오늘 흐름: %s. 이전 상태 %s %s %s.\n%s", r.tags, decayHint, digestHint, r.date, koreanWeekday(now.In(loc).Weekday()), t.Catchup, densityHint(r.density), status, goal, anchors, s.WorldPrompt())
+		// Keep static schema rules and persona prompt first for implicit prefix caching.
+		base := fmt.Sprintf("한국어 JSON 반환(글자수 엄수): current_status(15자), active_goal_note(45자), episode_summary(2문장 110자), daily_anchors{meal_note,commute_note,small_detail}(각 20자), photo_tag(%v|null), milestone_note(중요 사건 50자|null), keywords(핵심어 3~6개). 추천인 추측 금지. 거주지·직업·성격 유지, 이전 문구 복사 금지, 현지 날짜·계절·흐름 반영.\n%s\n%s%s 현지 날짜 %s %s. 공백 요약 %t. 오늘 흐름: %s. 이전 상태 %s %s %s.", r.tags, s.WorldPrompt(), decayHint, digestHint, r.date, koreanWeekday(now.In(loc).Weekday()), t.Catchup, densityHint(r.density), status, goal, anchors)
 		r.prompt = base
 		remaining := 4000 - len(r.prompt)
 		var keptSeasons []string
