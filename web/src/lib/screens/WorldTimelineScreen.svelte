@@ -137,8 +137,10 @@ function toggleSelectAll(): void {
 }
 
 async function runBulk(ids: string[], label: string): Promise<void> {
-	await ctrl.triggerBulkTick(ids, label);
-	selectedIds = [];
+	const completed = await ctrl.triggerBulkTick(ids, label);
+	if (completed) {
+		selectedIds = [];
+	}
 }
 
 onMount(() => {
@@ -270,10 +272,11 @@ onMount(() => {
 							<Button
 								variant="outline"
 								size="sm"
-								class="min-h-8 cursor-pointer rounded-tile bg-card px-2.5 text-micro"
+								disabled={ctrl.bulkCancelling}
+								class="cursor-pointer rounded-tile bg-card px-2.5 text-micro"
 								onclick={() => ctrl.cancelBulkTick()}
 							>
-								중단
+								{ctrl.bulkCancelling ? '중단 중…' : '중단'}
 							</Button>
 						{:else}
 							<strong class="text-ink-1 tnum">선택 {selectedIds.length}명</strong>

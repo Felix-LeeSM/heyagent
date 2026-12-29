@@ -72,6 +72,7 @@ const DRY_RUN_PRESETS = {
 
 let editing = $state(false);
 let confirmResetOpen = $state(false);
+let editButtonRef = $state<HTMLElement | null>(null);
 let draft = $state<{
 	quote: string;
 	aboutNative: string;
@@ -141,6 +142,7 @@ $effect(() => {
 	// Reset inline edit state when switching personas.
 	if (detail.id) {
 		editing = false;
+		confirmResetOpen = false;
 		addingTrustedStage = null;
 		addingPerson = false;
 		dryRunResult = null;
@@ -400,7 +402,7 @@ async function runDryRun(): Promise<void> {
 						<span>기본값으로 되돌리기</span>
 					</Button>
 				{/if}
-				<Button size="sm" disabled={actionBusy} class="min-h-9 cursor-pointer rounded-tile" onclick={startEdit}>
+				<Button bind:ref={editButtonRef} size="sm" disabled={actionBusy} class="min-h-9 cursor-pointer rounded-tile" onclick={startEdit}>
 					<Pencil size={13} aria-hidden="true" />
 					<span>편집</span>
 				</Button>
@@ -1052,6 +1054,7 @@ async function runDryRun(): Promise<void> {
 	open={confirmResetOpen}
 	placement="center"
 	label="기본 YAML로 되돌리기 확인"
+	fallbackFocus={editButtonRef ?? undefined}
 	onClose={() => {
 		confirmResetOpen = false;
 	}}
@@ -1075,9 +1078,10 @@ async function runDryRun(): Promise<void> {
 				취소
 			</Button>
 			<Button
+				variant="confirm"
 				size="sm"
 				disabled={actionBusy}
-				class="min-h-9 cursor-pointer rounded-tile bg-confirm-bg text-confirm-ink hover:opacity-90"
+				class="min-h-9 cursor-pointer rounded-tile"
 				onclick={() => {
 					confirmResetOpen = false;
 					void onResetOverride();

@@ -124,17 +124,22 @@ describe('state/operator', () => {
 			notify: (msg) => notices.push(msg)
 		});
 
+		const flushMicrotasks = async () => {
+			for (let i = 0; i < 4; i += 1) {
+				await Promise.resolve();
+			}
+		};
+
 		const ids = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
 		const runAll = state.triggerBulkTick(ids, '전체 테스트');
-		await Promise.resolve();
+		await flushMicrotasks();
 		expect(maxInFlight).toBe(4);
 		expect(state.bulkProgress?.total).toBe(6);
 		while (resolvers.length > 0) {
-			const done = resolvers.shift();
-			done?.();
-			await Promise.resolve();
+			resolvers.shift()?.();
+			await flushMicrotasks();
 		}
-		await runAll;
+		expect(await runAll).toBe(true);
 		expect(called).toEqual(ids);
 		expect(state.bulkProgress).toBeNull();
 		expect(state.actionBusy).toBe(false);
@@ -144,13 +149,12 @@ describe('state/operator', () => {
 		notices.length = 0;
 		cancelAfterFirst = true;
 		const runCancelled = state.triggerBulkTick(ids, '중단 테스트');
-		await Promise.resolve();
+		await flushMicrotasks();
 		while (resolvers.length > 0) {
-			const done = resolvers.shift();
-			done?.();
-			await Promise.resolve();
+			resolvers.shift()?.();
+			await flushMicrotasks();
 		}
-		await runCancelled;
+		expect(await runCancelled).toBe(false);
 		expect(called.length).toBeLessThan(ids.length);
 		expect(state.bulkProgress).toBeNull();
 		expect(notices[0]).toContain('(중단됨)');

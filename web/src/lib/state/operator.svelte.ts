@@ -69,7 +69,7 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 	let busy = $state(false);
 	let actionBusy = $state(false);
 	let bulkProgress = $state<BulkProgress | null>(null);
-	let bulkCancelled = false;
+	let bulkCancelled = $state(false);
 	let error = $state('');
 	let filters = $state<AuditFilters>({ user: '', persona: '', reason: '', status: '' });
 	let worldLanguage = $state('');
@@ -299,9 +299,9 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 		return results;
 	}
 
-	async function triggerBulkTick(personaIds: string[], label: string): Promise<void> {
+	async function triggerBulkTick(personaIds: string[], label: string): Promise<boolean> {
 		if (actionBusy || personaIds.length === 0) {
-			return;
+			return false;
 		}
 		actionBusy = true;
 		bulkCancelled = false;
@@ -309,13 +309,15 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 		error = '';
 		try {
 			const results = await runBulkPool(personaIds, label);
-			const summary = summarizeBulkResult(label, results, bulkCancelled);
+			const cancelled = bulkCancelled;
+			const summary = summarizeBulkResult(label, results, cancelled);
 			if (summary.error) {
 				error = summary.error;
 			} else {
 				resolved.notify(summary.notice);
 			}
 			await reload('월드 관측 데이터를 불러오지 못했어요.');
+			return !cancelled;
 		} finally {
 			bulkProgress = null;
 			bulkCancelled = false;
@@ -344,6 +346,9 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 		},
 		get bulkProgress() {
 			return bulkProgress;
+		},
+		get bulkCancelling() {
+			return bulkCancelled;
 		},
 		get error() {
 			return error;
