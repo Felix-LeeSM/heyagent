@@ -25,7 +25,12 @@ type Worker struct {
 	Clock  func() time.Time
 }
 
-var ErrUnavailable = errors.New("world not due")
+var (
+	ErrUnavailable       = errors.New("world not due")
+	ErrPaused            = fmt.Errorf("persona paused: %w", ErrUnavailable)
+	ErrRetrying          = fmt.Errorf("persona retrying: %w", ErrUnavailable)
+	ErrSchedulerInactive = fmt.Errorf("scheduler inactive: %w", ErrUnavailable)
+)
 
 func koreanWeekday(d time.Weekday) string {
 	switch d {
@@ -100,6 +105,11 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		if lastInteraction != nil {
 			r.LastInteraction = *lastInteraction
 		}
+		effective, _, e := effectiveSheetWith(ctx, tx, s)
+		if e != nil {
+			return e
+		}
+		s = effective
 		var scheduler world.Scheduler
 		var last *time.Time
 		if err := tx.QueryRow(ctx, "SELECT world_scheduler_state,last_user_active_at FROM app_settings").Scan(&scheduler.State, &last); err != nil {
@@ -111,7 +121,13 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		scheduler.People = make([]world.Tick, len(w.Roster))
 		claimTick := r.Tick
 		manualDormant := false
-		if mode == "manual" {
+		isManual := mode == "manual" || mode == "manual_force"
+		if isManual {
+			if mode == "manual_force" && (claimTick.Status == "retrying" || claimTick.Status == "error") {
+				claimTick.Status = "ok"
+				claimTick.Retry = time.Time{}
+				claimTick.Attempts = 0
+			}
 			if claimTick.Next.After(now) {
 				claimTick.Next = now
 			}
@@ -123,6 +139,15 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		scheduler.People[i] = claimTick
 		t, ok := scheduler.Claim(now, i)
 		if !ok || mode == "catchup" && (!t.Catchup || t.Status == "retrying") {
+			if r.Status == "paused" {
+				return ErrPaused
+			}
+			if scheduler.Sync(now, false).State != "active" {
+				return ErrSchedulerInactive
+			}
+			if isManual && r.Status == "retrying" && mode != "manual_force" {
+				return ErrRetrying
+			}
 			return ErrUnavailable
 		}
 		// Never let a failed manual tick on a dormant persona arm background paid retries.
@@ -135,7 +160,7 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		if t.Catchup {
 			r.reason = "world_tick_catchup"
 		}
-		if mode == "manual" {
+		if isManual {
 			r.reason = "world_tick_manual"
 		}
 		events, err := Snapshot(ctx, tx, r.id, now)
