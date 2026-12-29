@@ -99,6 +99,19 @@ FROM generate_series(2, 23) AS g`, base.PersonaID); err != nil {
 		t.Fatalf("expected latest 20 episodes (seq 23..4), got len=%d", len(states[0].Episodes))
 	}
 
+	if _, err := p.Exec(ctx, `INSERT INTO persona_events(persona_id,occurred_at,kind,work_id,prompted_by_recommendation)
+SELECT $1, timestamptz '2026-12-01T00:00:00Z' + make_interval(days => g), 'watched', 'work-' || g, false
+FROM generate_series(1, 22) AS g`, base.PersonaID); err != nil {
+		t.Fatal(err)
+	}
+	states, err = s.ListAdminStates(ctx)
+	if err != nil {
+		t.Fatalf("ListAdminStates after event insert: %v", err)
+	}
+	if len(states[0].Events) != 20 || states[0].Events[0].WorkID != "work-22" || states[0].Events[19].WorkID != "work-3" {
+		t.Fatalf("expected latest 20 events (work-22..work-3), got len=%d", len(states[0].Events))
+	}
+
 	quote := "overridden quote"
 	merged, err := s.UpsertOverride(ctx, base, persona.OverridePatch{Quote: &quote})
 	if err != nil {

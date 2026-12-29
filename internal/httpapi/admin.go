@@ -185,13 +185,14 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 		}
 		for i := range st.Events {
 			ev := &st.Events[i]
-			ev.Source = "catalog"
 			if w, ok := catalog[ev.WorkID]; ok {
 				ev.Title = w.Title
 				ev.Category = w.Category
+				ev.Source = "catalog"
 			} else {
 				ev.Title = ev.WorkID
 				ev.Category = "other"
+				ev.Source = "unknown"
 			}
 		}
 		v := adminPersonaView{AdminPersona: st}

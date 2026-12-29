@@ -173,6 +173,27 @@ describe('domain/operator', () => {
 		expect(filterWorldEvents(deduped, 'film', 'all')).toHaveLength(1);
 		expect(filterWorldEvents(deduped, 'all', 'scheduled')).toHaveLength(1);
 		expect(filterWorldEvents(deduped, 'music', 'all')).toHaveLength(0);
+		const reversed = dedupeWorldEvents([
+			{
+				date: '2026-12-21',
+				workId: 'perfect_days',
+				kind: 'watched',
+				title: 'Perfect Days',
+				category: 'film'
+			},
+			{
+				date: '2026-12-20',
+				workId: 'perfect_days',
+				kind: 'recommended',
+				title: 'Perfect Days',
+				category: 'film'
+			},
+			{ date: '2026-12-22', workId: 'mystery', kind: 'visited' }
+		]);
+		expect(reversed).toHaveLength(2);
+		expect(reversed[0].kind).toBe('watched');
+		expect(workStatusOf('visited')).toBe('watched');
+		expect(filterWorldEvents(reversed, 'other', 'watched')).toHaveLength(1);
 		expect(callPurposeLabel('admin_dry_run')).toBe('답장 테스트');
 		expect(callReasonLabel('admin_dry_run')).toBe('답장 테스트');
 		expect(varietyLabel('ja_kansai')).toBe('간사이벤');
