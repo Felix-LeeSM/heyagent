@@ -7,7 +7,7 @@ import { Input } from '#lib/components/ui/input/index.ts';
 import { Label } from '#lib/components/ui/label/index.ts';
 import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
 import { Textarea } from '#lib/components/ui/textarea/index.ts';
-import type { AdminReport } from '#lib/domain/operator.ts';
+import { type AdminReport, formatModelOption, formatRateUsd } from '#lib/domain/operator.ts';
 
 interface Props {
 	data: AdminReport;
@@ -49,6 +49,7 @@ let error = $state('');
 const modelOptions = $derived(
 	Array.from(new Set([...(data.availableModels ?? []), ...data.models].filter(Boolean)))
 );
+const selectedModelRate = $derived(model ? data.modelRates?.[model] : undefined);
 const heldJobs = $derived(
 	data.queue.filter((j) => j.status === 'failed_hold' || j.status === 'budget_hold')
 );
@@ -168,9 +169,14 @@ async function runMutation(fn: () => Promise<{ error?: string }>): Promise<void>
 				<NativeSelect id={modelId} class="min-h-10 cursor-pointer bg-tile text-sm" required={!paused} bind:value={model}>
 					<option value="">모델 선택</option>
 					{#each modelOptions as option (option)}
-						<option value={option}>{option}</option>
+						<option value={option}>{formatModelOption(option, data.modelRates?.[option])}</option>
 					{/each}
 				</NativeSelect>
+				{#if selectedModelRate}
+					<p class="text-micro leading-snug text-ink-3 tnum">
+						1M 토큰(Flex) · 입력 {formatRateUsd(selectedModelRate.input)} · 캐시 {formatRateUsd(selectedModelRate.cachedInput > 0 ? selectedModelRate.cachedInput : selectedModelRate.input)} · 출력·추론 {formatRateUsd(selectedModelRate.output)}
+					</p>
+				{/if}
 			</div>
 			<Label for={pauseId} class="min-h-10 cursor-pointer gap-2 text-sm font-semibold">
 				<Checkbox id={pauseId} bind:checked={paused} />

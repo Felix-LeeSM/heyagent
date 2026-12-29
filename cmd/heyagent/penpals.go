@@ -120,6 +120,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		}
 		slices.Sort(extra)
 		availableModels = append([]string{flexModel}, extra...)
+		api.Budget.Rates = flexRates
 	} else if localQwenEnabled() {
 		if m := os.Getenv("HEYAGENT_LOCAL_QWEN_MODEL"); m != "" {
 			availableModels = append(availableModels, m)

@@ -1,5 +1,13 @@
 <script lang="ts">
-import { AlertTriangle, CalendarDays, Clock3, Search, ShieldCheck, Zap } from '@lucide/svelte';
+import {
+	AlertTriangle,
+	CalendarDays,
+	ChevronRight,
+	Clock3,
+	Search,
+	ShieldCheck,
+	Zap
+} from '@lucide/svelte';
 import { onMount } from 'svelte';
 import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
@@ -22,6 +30,7 @@ import { slots } from '#lib/domain/timeline.ts';
 import OperatorHeader from '#lib/screens/OperatorHeader.svelte';
 import { createOperatorState } from '#lib/state/operator.svelte.ts';
 import { toast } from '#lib/ui/toast.svelte.ts';
+import { goto } from '$app/navigation';
 
 interface Props {
 	onLogout: () => void;
@@ -94,6 +103,27 @@ const activeFilteredIds = $derived(
 		})
 		.map((p) => p.id)
 );
+
+function openPersonaRow(event: MouseEvent, personaId: string): void {
+	if (
+		event.defaultPrevented ||
+		event.metaKey ||
+		event.ctrlKey ||
+		event.shiftKey ||
+		event.altKey ||
+		event.button !== 0
+	) {
+		return;
+	}
+	const target = event.target as HTMLElement | null;
+	if (target?.closest('a, button, input, label, select, textarea')) {
+		return;
+	}
+	if (window.getSelection()?.toString()) {
+		return;
+	}
+	void goto(adminPathFor('persona', personaId));
+}
 
 function stageTone(phase: string): 'ok' | 'warn' | 'danger' | 'neutral' | 'info' {
 	if (phase === '정지') {
@@ -319,8 +349,11 @@ onMount(() => {
 								{@const personStage = stageOf(person, ctrl.now)}
 								{@const lang = personaLanguage(person, report.languages)}
 								{@const cyclePct = cyclePercent(person, ctrl.now)}
-								<tr class="border-b border-hairline last:border-b-0 hover:bg-tile/50">
-									<td class="py-2.5 pr-1 align-middle">
+								<tr
+									class="group cursor-pointer border-b border-hairline last:border-b-0 hover:bg-tile/75"
+									onclick={(e) => openPersonaRow(e, person.id)}
+								>
+									<td class="py-2.5 pr-1 align-middle" onclick={(e) => e.stopPropagation()}>
 										<Checkbox
 											aria-label="{personaLabel(person)} 선택"
 											checked={selectedIds.includes(person.id)}
@@ -332,10 +365,15 @@ onMount(() => {
 											<div class="flex flex-wrap items-center gap-1.5">
 												<a
 													href={adminPathFor('persona', person.id)}
-													class="font-bold text-ink-1 hover:text-accent hover:underline"
+													class="font-bold text-ink-1 group-hover:text-accent hover:text-accent hover:underline"
 												>
 													{personaLabel(person)}
 												</a>
+												<ChevronRight
+													size={14}
+													class="shrink-0 text-ink-3 group-hover:text-accent"
+													aria-hidden="true"
+												/>
 												{#if person.city}
 													<span class="text-micro text-ink-3">{person.city}</span>
 												{/if}
