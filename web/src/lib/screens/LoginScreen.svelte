@@ -75,14 +75,17 @@ async function handleRecoverySubmit(event: SubmitEvent): Promise<void> {
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col bg-canvas">
-	<ActionBar class="min-h-13 justify-start gap-1.5 bg-card px-2 py-1.5">
-		<Button variant="ghost" size="icon" aria-label="랜딩 화면으로" onclick={onBack}>
-			<ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" />
-		</Button>
-		<span class="pp-serif text-sm font-bold text-ink-2">heyagent</span>
+	<ActionBar class="min-h-13 justify-start gap-1.5 bg-card px-2 py-1.5 lg:px-6">
+		<div class="mx-auto flex w-full max-w-5xl min-w-0 items-center gap-1.5">
+			<Button variant="ghost" size="icon" aria-label="랜딩 화면으로" onclick={onBack}>
+				<ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" />
+			</Button>
+			<span class="pp-serif text-sm font-bold text-ink-2">heyagent</span>
+		</div>
 	</ActionBar>
 
-	<div class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto px-4 pt-6 pb-8">
+	<div class="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-6 pb-8 lg:px-6">
+		<div class="mx-auto grid w-full max-w-md grid-cols-[minmax(0,1fr)] content-start gap-4 lg:my-auto">
 		{#if error}
 			<p role="alert" class="rounded-tile bg-error-bg p-3 text-caption font-semibold text-error-ink">
 				{error}
@@ -189,5 +192,6 @@ async function handleRecoverySubmit(event: SubmitEvent): Promise<void> {
 				동기화 패스키는 같은 계정 기기끼리 공유되며, 다른 기기에서는 복구 코드로 들어가 패스키를 추가 등록할 수 있어요.
 			</p>
 		{/if}
+		</div>
 	</div>
 </div>

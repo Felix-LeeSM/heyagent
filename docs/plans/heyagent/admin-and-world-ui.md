@@ -8,11 +8,11 @@ status: draft
 
 # 운영 대시보드·월드 뷰 UI 설계 <a id="admin-and-world-ui"></a>
 
-일반 사용자 화면(10개 화면과 바텀시트 2종)은 `.desk-stage > .phone-frame` 모바일 프레임(`390×820`) 안에서 렌더링하고, 운영자 전용 화면(`/admin`·`/admin/world`)은 `max-w-6xl` 데스크톱 와이드 레이아웃으로 분리해 `360px`·`320px/150%`에서는 단일 컬럼으로 접히고 `1280px` 이상에서는 다단 대시보드로 표시한다.
+일반 사용자 화면(10개 화면과 바텀시트 2종)은 모바일·태블릿(`< 1024px`)에서는 `.desk-stage > .phone-frame` 프레임(`390×820`) 안에서 렌더링하고, 데스크톱(`>= 1024px`)에서는 풀 뷰포트 워크스페이스로 확장해 좌측 고정 사이드바(`DesktopSidebar.svelte`), `/inbox`·`/threads/[id]` 2패널 마스터-디테일, 다단 `/pool`·`/notes` 그리드, 2단 `/pool/[id]`·`/landing`, 중앙 읽기 폭 제한(`/profile`, `/notifications`, `/login`, 바텀시트)으로 표시한다. 운영자 전용 화면(`/admin`·`/admin/world`)은 `max-w-6xl` 데스크톱 와이드 레이아웃으로 분리해 `360px`·`320px/150%`에서는 단일 컬럼으로 접히고 `1280px` 이상에서는 다단 대시보드로 표시한다.
 
 ## 라우트와 정적 임베드 <a id="routes"></a>
 
-- 일반 사용자 화면은 SvelteKit 라우트 그룹 `web/src/routes/(app)/+layout.svelte`가 공통 모바일 프레임(`.desk-stage > .phone-frame > .app-shell`), 세션 초기화·리다이렉트(`web/src/lib/domain/routes.ts#resolveAppRedirect`), 하단 내비게이션(`BottomNav.svelte`, `<a href>` 링크)을 제공한다.
+- 일반 사용자 화면은 SvelteKit 라우트 그룹 `web/src/routes/(app)/+layout.svelte`가 반응형 셸(`.desk-stage > .phone-frame > .app-shell`), 세션 초기화·리다이렉트(`web/src/lib/domain/routes.ts#resolveAppRedirect`), 모바일 하단 내비게이션(`BottomNav.svelte`, `< 1024px`), 데스크톱 좌측 사이드바(`DesktopSidebar.svelte`, `>= 1024px`)와 `/threads/[id]` 좌측 우편함 패널을 제공한다.
   - 정적 프리렌더 라우트: `/` (세션 게이트 진입 → `/inbox`·`/landing`·`/login`), `/login`·`/landing`(공개 경로), `/inbox`·`/pool`·`/notes`·`/notifications`·`/profile`(인증 경로).
   - 동적 라우트(`prerender = false`): `/pool/[personaId]`, `/threads/[personaId]`. 릴리스 서버(`web/embed.go`)는 `GET /threads/{id}`와 `GET /pool/{id}`에 `build/200.html` SPA 폴백을 반환한다.
 - 운영자 화면은 공통 세션 가드 레이아웃 `web/src/routes/admin/+layout.svelte` 아래에서 실제 `<a href>` 링크(`OperatorHeader.svelte` 세그먼트 탭 바, `WorldTimelineScreen.svelte`, `AdminPersonaDetailScreen.svelte`)와 `page.url.searchParams` 반응형 동기화로 전환한다.

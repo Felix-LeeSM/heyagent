@@ -1316,6 +1316,142 @@ def check_router_navigation(browser, base: str) -> None:
     context.close()
 
 
+def check_desktop_user_layout(browser, base: str) -> None:
+    context = browser.new_context(viewport={"width": 1280, "height": 800})
+    page = context.new_page()
+    page.set_default_timeout(5000)
+    errors: list[str] = []
+    page.on("pageerror", lambda err: errors.append(str(err)))
+
+    person = {
+        "id": "haruka",
+        "name": "はるか",
+        "city": "도쿄",
+        "zone": "Asia/Tokyo",
+        "distance": 1150,
+        "pace": "반나절~하루",
+        "language": "ja",
+        "status": "퇴근길",
+        "quote": "今日帰ったらすぐ寝るわ",
+        "traits": ["담백함"],
+        "interests": ["사진", "카페"],
+        "about": "도쿄에서 사진 찍고 있어요.",
+        "favourite": False,
+    }
+    inbox_row = {
+        "personaId": "haruka",
+        "name": "はるか",
+        "city": "도쿄",
+        "zone": "Asia/Tokyo",
+        "distance": 1150,
+        "language": "ja",
+        "unread": 1,
+        "preview": "元気にしてる？",
+        "sent": "2026-12-01T09:00:00Z",
+        "state": "delivered",
+        "hasPhoto": False,
+    }
+    thread_data = {
+        "state": "delivered",
+        "letters": [
+            {
+                "id": "1",
+                "sent": "2026-12-01T09:00:00Z",
+                "from": "persona",
+                "body": [["元気にしてる？"]],
+                "notes": [],
+                "photos": [],
+                "read": False,
+            }
+        ],
+    }
+
+    def handle(route):
+        url = route.request.url
+        path = url.split("/api/")[-1].split("?")[0]
+        if path == "session":
+            route.fulfill(json={"id": 1, "admin": True})
+        elif path == "inbox":
+            route.fulfill(json=[inbox_row])
+        elif path == "people":
+            route.fulfill(json=[person])
+        elif path == "threads/haruka":
+            route.fulfill(json=thread_data)
+        elif path == "notes":
+            route.fulfill(json=[])
+        elif path == "notifications":
+            route.fulfill(json=[])
+        elif path == "profile":
+            route.fulfill(
+                json={
+                    "display_name": "Sample",
+                    "city": "서울",
+                    "bio": "안녕하세요",
+                    "japanese_level": 2,
+                    "english_level": 2,
+                    "interests": ["사진"],
+                }
+            )
+        else:
+            route.fulfill(json={})
+
+    page.route("**/api/**", handle)
+    page.goto(f"{base.rstrip('/')}/inbox", wait_until="networkidle")
+    frame_box = page.locator(".phone-frame").bounding_box()
+    assert frame_box is not None and frame_box["width"] >= 1200, (
+        f"desktop should expand .phone-frame to full viewport: {frame_box}"
+    )
+    assert page.get_by_role("navigation", name="사이드 메뉴").is_visible()
+    assert not page.get_by_role("navigation", name="주 메뉴").is_visible()
+    page.get_by_text("편지함을 선택해 읽어 보세요", exact=True).wait_for()
+    assert_no_horizontal_overflow(page, "desktop /inbox")
+
+    # 2-pane master-detail on /threads/haruka
+    page.goto(f"{base.rstrip('/')}/threads/haruka", wait_until="networkidle")
+    assert page.get_by_role("complementary", name="우편함 목록").is_visible()
+    assert page.get_by_role("navigation", name="사이드 메뉴").get_by_role("link", name=re.compile(r"^우편함")).get_attribute("aria-current") == "page"
+    page.get_by_role("button", name="편지 쓰기", exact=True).wait_for()
+    assert_no_horizontal_overflow(page, "desktop /threads/haruka")
+    page.get_by_role("button", name="편지 쓰기", exact=True).click()
+    sheet_box = page.locator("[data-slot='sheet']").bounding_box()
+    assert sheet_box is not None and sheet_box["width"] <= 600, (
+        f"desktop bottom sheet should constrain width: {sheet_box}"
+    )
+    page.keyboard.press("Escape")
+    page.locator("[data-slot='sheet']").wait_for(state="detached")
+
+    # Unknown thread id keeps the desktop 2-pane (app) shell and renders not-found state
+    page.goto(f"{base.rstrip('/')}/threads/unknown-id", wait_until="networkidle")
+    assert page.get_by_role("complementary", name="우편함 목록").is_visible()
+    page.get_by_role("heading", name="편지함을 찾을 수 없어요", exact=True).wait_for()
+
+    for path in ("/pool", "/pool/haruka", "/notes", "/profile", "/notifications", "/landing", "/login"):
+        page.goto(f"{base.rstrip('/')}{path}", wait_until="networkidle")
+        assert_no_horizontal_overflow(page, f"desktop {path}")
+        if path == "/pool":
+            page.get_by_role("button", name="2열 보기", exact=True).click()
+            assert_no_horizontal_overflow(page, "desktop /pool grid")
+        if path == "/pool/haruka":
+            assert page.get_by_role("navigation", name="사이드 메뉴").get_by_role("link", name="펜팔 찾기", exact=True).get_attribute("aria-current") == "page"
+
+    # Tablet band (768x1024): .phone-frame stays 390px and /pool grid stays 2 columns
+    tablet_ctx = browser.new_context(viewport={"width": 768, "height": 1024})
+    tablet_page = tablet_ctx.new_page()
+    tablet_page.set_default_timeout(5000)
+    tablet_page.on("pageerror", lambda err: errors.append(str(err)))
+    tablet_page.route("**/api/**", handle)
+    tablet_page.goto(f"{base.rstrip('/')}/pool", wait_until="networkidle")
+    tablet_page.get_by_role("button", name="2열 보기", exact=True).click()
+    grid_cols = tablet_page.locator(".grid.grid-cols-2").first.evaluate(
+        "el => getComputedStyle(el).gridTemplateColumns.trim().split(/\\s+/).length"
+    )
+    assert grid_cols == 2, f"tablet 768px /pool grid must stay 2 columns inside 390px frame, got {grid_cols}"
+    tablet_ctx.close()
+
+    assert not errors, errors
+    context.close()
+
+
 def main() -> int:
     static_srv = None
     base_url = os.environ.get("HEYAGENT_PREVIEW_URL")
@@ -1355,6 +1491,7 @@ def main() -> int:
             check_css_and_motion(browser, base_url)
             check_avatar_fallback_and_notes(browser, base_url)
             check_admin_and_world_desktop(browser, base_url)
+            check_desktop_user_layout(browser, base_url)
             for width, scale in ((360, 100), (320, 150)):
                 check_admin(browser, base_url, width, scale)
                 check_composer(browser, base_url.rstrip("/"), width, scale)

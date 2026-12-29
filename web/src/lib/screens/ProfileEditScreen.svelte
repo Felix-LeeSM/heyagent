@@ -149,7 +149,7 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col bg-canvas">
-	<ActionBar class="min-h-13 justify-start gap-1 bg-card px-2 py-1.5">
+	<ActionBar class="min-h-13 justify-start gap-1 bg-card px-2 py-1.5 lg:px-6">
 		<Button variant="ghost" size="icon" aria-label="내 프로필로" onclick={onCancel}>
 			<ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" />
 		</Button>
@@ -159,8 +159,9 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 	<form
 		id={formId}
 		onsubmit={handleSubmit}
-		class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-y-auto px-3 pt-3 pb-4"
+		class="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-4 lg:px-6 lg:py-5"
 	>
+		<div class="mx-auto grid w-full max-w-2xl grid-cols-[minmax(0,1fr)] content-start gap-3">
 		{#if message}
 			<p role="alert" class="rounded-panel border border-error-ink/25 bg-error-bg px-3.5 py-2.5 text-caption font-semibold text-error-ink">
 				{message}
@@ -360,16 +361,19 @@ async function handleSubmit(event: SubmitEvent): Promise<void> {
 				{/if}
 			</Card>
 		</fieldset>
+		</div>
 	</form>
 
 	<div
 		role="group"
 		aria-label="프로필 수정 하단 작업"
-		class="flex shrink-0 items-center gap-2 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]"
+		class="shrink-0 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))] lg:px-6"
 	>
-		<Button type="submit" form={formId} disabled={busy} class="min-h-11 min-w-0 flex-1 cursor-pointer rounded-tile text-sm">
-			<Check size={16} strokeWidth={2.4} aria-hidden="true" />
-			<span>저장하기</span>
-		</Button>
+		<div class="mx-auto flex w-full max-w-2xl items-center gap-2">
+			<Button type="submit" form={formId} disabled={busy} class="min-h-11 min-w-0 flex-1 cursor-pointer rounded-tile text-sm">
+				<Check size={16} strokeWidth={2.4} aria-hidden="true" />
+				<span>저장하기</span>
+			</Button>
+		</div>
 	</div>
 </div>

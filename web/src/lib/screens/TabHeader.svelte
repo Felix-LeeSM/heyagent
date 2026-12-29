@@ -20,7 +20,7 @@ let {
 }: Props = $props();
 </script>
 
-<ActionBar class="min-h-13 bg-card py-1.5">
+<ActionBar class="min-h-13 bg-card py-1.5 lg:px-6">
 	{#if focusable}
 		<h1
 			bind:this={heading}
@@ -38,7 +38,7 @@ let {
 		<Button
 			variant="ghost"
 			size="icon"
-			class="relative -mr-2"
+			class="relative -mr-2 lg:hidden"
 			aria-label={unreadNotices > 0 ? `알림 (읽지 않음 ${unreadNotices}건)` : '알림'}
 			onclick={onOpenAlerts}
 		>
