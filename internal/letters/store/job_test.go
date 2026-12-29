@@ -239,3 +239,68 @@ func TestSaveUserLetterUpdatesWorldInteraction(t *testing.T) {
 		t.Fatal("SaveUserLetter world interaction update failed", err)
 	}
 }
+
+func TestWorkerUsesActiveModelFromSettings(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1);
+INSERT INTO user_profiles(user_id,display_name,handle,japanese_level,english_level) VALUES(1,'test','test',1,1);
+INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',current_date,now()+interval '1 day');
+INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a');
+INSERT INTO relationship_state(thread_id,first_letter_at) VALUES(1,now());
+INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at,next_attempt_at,status) VALUES(1,1,now(),now(),now(),'queued');
+INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at) VALUES(1,1,1,'user','[["hi"]]','hi',now());
+INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) VALUES(1,1,1)`); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.URL.Path, "gemini-lite") {
+			t.Errorf("expected request path to use gemini-lite, got %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{\"reply_paragraphs\":[[\"hello!\"]],\"recommended_work_ids\":[],\"memory_patch\":{\"add_shared_moments\":[]}}"}]}}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":10,"totalTokenCount":20,"serviceTier":"flex"}}`))
+	}))
+	defer srv.Close()
+	dest, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := http.DefaultTransport
+	http.DefaultTransport = localModel{dest, srv.Client().Transport}
+	defer func() { http.DefaultTransport = old }()
+
+	var at time.Time
+	if err := p.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&at); err != nil {
+		t.Fatal(err)
+	}
+	l := billing.Ledger{Pool: p, Rates: budget.Rates{
+		"gemini-default": {Input: 1000000, Output: 1000000},
+		"gemini-lite":    {Input: 500000, Output: 500000},
+	}}
+	if err := l.Configure(ctx, 100000, []string{"gemini-lite"}, false); err != nil {
+		t.Fatal(err)
+	}
+	w := Worker{
+		World:   public.Worker{Pool: p, Clock: func() time.Time { return at }, Model: "gemini-default", Client: gemini.New(l, "synthetic"), Roster: make([]persona.Sheet, 1)},
+		Catalog: public.Catalog{"book": "Book"},
+	}
+	w.World.Roster[0].PersonaID = "a"
+	w.World.Roster[0].Profile.PrimaryLanguage = "en"
+
+	tx, err := p.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selectedModel, _, err := w.SelectInput(ctx, tx, 1)
+	_ = tx.Rollback(ctx)
+	if err != nil || selectedModel != "gemini-lite" {
+		t.Fatalf("expected SelectInput model gemini-lite, got %q err=%v", selectedModel, err)
+	}
+	if err := w.Once(ctx); err != nil {
+		t.Fatalf("expected reply worker Once with active model gemini-lite to succeed, got %v", err)
+	}
+	var ledgerModel string
+	if err := p.QueryRow(ctx, `SELECT model FROM ai_budget_ledger WHERE purpose='reply' AND ref_id=1`).Scan(&ledgerModel); err != nil || ledgerModel != "gemini-lite" {
+		t.Fatalf("expected reply ledger model gemini-lite, got %q err=%v", ledgerModel, err)
+	}
+}

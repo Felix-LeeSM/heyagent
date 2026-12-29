@@ -168,9 +168,9 @@ async function runMutation(fn: () => Promise<{ error?: string }>): Promise<void>
 					bind:value={limit}
 				/>
 			</div>
-			<fieldset class="grid min-w-0 gap-2">
+			<fieldset role="radiogroup" class="grid min-w-0 gap-2">
 				<legend class="mb-1 text-caption font-semibold text-ink-1">사용할 AI 모델</legend>
-				<div role="radiogroup" aria-label="사용할 AI 모델" class="grid min-w-0 gap-2">
+				<div class="grid min-w-0 gap-2">
 					{#each modelOptions as option (option.id)}
 						{@const estimate = formatModelCallEstimate(option)}
 						{@const selected = model === option.id}

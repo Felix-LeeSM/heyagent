@@ -152,6 +152,7 @@ export type QueueJob = {
 export type AdminModelOption = {
 	id: string;
 	inputMicros: number;
+	cachedInputMicros?: number;
 	outputMicros: number;
 	thinkingMicros: number;
 	cap: number;
@@ -807,18 +808,22 @@ export function formatModelRateSummary(option: AdminModelOption): string {
 	if (option.inputMicros <= 0 && option.outputMicros <= 0) {
 		return '단가 미등록';
 	}
-	const base = `입력 ${formatUsd(option.inputMicros, 4)} · 출력 ${formatUsd(option.outputMicros, 4)} / 1M`;
-	if (option.thinkingMicros > 0 && option.thinkingMicros !== option.outputMicros) {
-		return `${base} · 사고 ${formatUsd(option.thinkingMicros, 4)} / 1M`;
+	const parts = [`입력 ${formatUsd(option.inputMicros, 4)}`];
+	if ((option.cachedInputMicros ?? 0) > 0) {
+		parts.push(`캐시 ${formatUsd(option.cachedInputMicros ?? 0, 4)}`);
 	}
-	return base;
+	parts.push(`출력 ${formatUsd(option.outputMicros, 4)} / 1M`);
+	if (option.thinkingMicros > 0 && option.thinkingMicros !== option.outputMicros) {
+		parts.push(`사고 ${formatUsd(option.thinkingMicros, 4)} / 1M`);
+	}
+	return parts.join(' · ');
 }
 
 export function formatModelCallEstimate(option: AdminModelOption): string {
 	if (option.replyMaxMicros <= 0 && option.worldMaxMicros <= 0) {
 		return '';
 	}
-	return `답장 최대 ${formatUsd(option.replyMaxMicros, 4)} · 일상 최대 ${formatUsd(option.worldMaxMicros, 4)}`;
+	return `답장 최대(사진 0장) ${formatUsd(option.replyMaxMicros, 4)} · 일상 최대 ${formatUsd(option.worldMaxMicros, 4)}`;
 }
 
 export function formatUsd(micro: number, maxDigits = 6): string {

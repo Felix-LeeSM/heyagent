@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -314,5 +315,50 @@ func TestDryRunReserveRespectsFourPhotoHeadroom(t *testing.T) {
 	var purpose string
 	if err := p.QueryRow(ctx, `SELECT purpose FROM ai_budget_ledger WHERE call_id=$1::uuid`, callID).Scan(&purpose); err != nil || purpose != "admin_dry_run" {
 		t.Fatalf("expected admin_dry_run ledger row, got purpose=%q err=%v", purpose, err)
+	}
+}
+
+func TestTickUsesActiveModelFromSettings(t *testing.T) {
+	p := dbtest.Open(t)
+	ctx := t.Context()
+	sheets, err := personas.All()
+	if err != nil || len(sheets) == 0 {
+		t.Fatal(err)
+	}
+	base := sheets[0]
+	now := time.Date(2026, 12, 29, 4, 0, 0, 0, time.UTC)
+	if err := SeedWorld(ctx, p, now, []persona.Sheet{base}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, `UPDATE app_settings SET world_scheduler_state='active', last_user_active_at=$1, monthly_limit_micros=1000000, allowed_models=ARRAY['gemini-lite'], ai_calls_paused=false`, now); err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.Contains(r.URL.Path, "gemini-lite") {
+			t.Errorf("expected request path to use gemini-lite, got %s", r.URL.Path)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{\"current_status\":\"산책\",\"active_goal_note\":\"차\",\"episode_summary\":\"조용한 아침.\",\"daily_anchors\":{\"meal_note\":\"빵\",\"commute_note\":\"도보\",\"small_detail\":\"컵\"},\"photo_tag\":null,\"milestone_note\":null,\"keywords\":[\"아침\"]}"}]}}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":10,"totalTokenCount":20,"serviceTier":"flex"}}`))
+	}))
+	defer srv.Close()
+	dest, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := http.DefaultTransport
+	http.DefaultTransport = localOnly{dest, srv.Client().Transport}
+	defer func() { http.DefaultTransport = old }()
+
+	l := billing.Ledger{Pool: p, Rates: budget.Rates{
+		"gemini-default": {Input: 1000, Output: 1000},
+		"gemini-lite":    {Input: 500, Output: 500},
+	}}
+	worker := Worker{Pool: p, Client: gemini.New(l, "synthetic"), Model: "gemini-default", Roster: []persona.Sheet{base}, Clock: func() time.Time { return now }}
+	if err := worker.Tick(ctx, 0, "manual"); err != nil {
+		t.Fatalf("expected tick with active model gemini-lite to succeed, got %v", err)
+	}
+	var usedModel string
+	if err := p.QueryRow(ctx, `SELECT model FROM ai_budget_ledger WHERE persona_id=$1 AND purpose='world_tick'`, base.PersonaID).Scan(&usedModel); err != nil || usedModel != "gemini-lite" {
+		t.Fatalf("expected world_tick ledger model gemini-lite, got %q err=%v", usedModel, err)
 	}
 }

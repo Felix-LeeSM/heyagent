@@ -49,7 +49,7 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','f
 		},
 	}
 	a := API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}, Budget: billing.Ledger{Pool: p, Rates: budget.Rates{
-		"gemini-helium": {Input: 750000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "low"},
+		"gemini-helium": {Input: 750000, CachedInput: 75000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "low"},
 		"gemini-lite":   {Input: 100000, Output: 400000, Thinking: 800000, Cap: 512},
 	}}}
 	mux := http.NewServeMux()
@@ -134,11 +134,11 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','f
 			// gemini-lite reply(0 photos): (100000*12000 + 400000*2048 + 800000*512 + 999999)/1e6 = 2429
 			// gemini-lite world: (100000*4000 + 400000*800 + 800000*512 + 999999)/1e6 = 1130
 			helium := payload.ModelCatalog[0]
-			if helium.ID != "gemini-helium" || !helium.IsDefault || helium.InputMicros != 750000 || helium.OutputMicros != 3750000 || helium.ThinkingMicros != 3750000 || helium.Cap != 2048 || helium.Level != "low" || helium.ReplyMaxMicros != 24360 || helium.WorldMaxMicros != 13680 {
+			if helium.ID != "gemini-helium" || !helium.IsDefault || helium.InputMicros != 750000 || helium.CachedInputMicros != 75000 || helium.OutputMicros != 3750000 || helium.ThinkingMicros != 3750000 || helium.Cap != 2048 || helium.Level != "low" || helium.ReplyMaxMicros != 24360 || helium.WorldMaxMicros != 13680 {
 				t.Fatalf("unexpected helium catalog entry: %+v", helium)
 			}
 			lite := payload.ModelCatalog[1]
-			if lite.ID != "gemini-lite" || lite.IsDefault || lite.InputMicros != 100000 || lite.OutputMicros != 400000 || lite.ThinkingMicros != 800000 || lite.Cap != 512 || lite.Level != "" || lite.ReplyMaxMicros != 2429 || lite.WorldMaxMicros != 1130 {
+			if lite.ID != "gemini-lite" || lite.IsDefault || lite.InputMicros != 100000 || lite.CachedInputMicros != 0 || lite.OutputMicros != 400000 || lite.ThinkingMicros != 800000 || lite.Cap != 512 || lite.Level != "" || lite.ReplyMaxMicros != 2429 || lite.WorldMaxMicros != 1130 {
 				t.Fatalf("unexpected lite catalog entry: %+v", lite)
 			}
 		}

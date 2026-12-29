@@ -298,6 +298,7 @@ describe('domain/operator', () => {
 		const helium: AdminModelOption = {
 			id: 'gemini-helium',
 			inputMicros: 750_000,
+			cachedInputMicros: 75_000,
 			outputMicros: 3_750_000,
 			thinkingMicros: 3_750_000,
 			cap: 2048,
@@ -333,10 +334,10 @@ describe('domain/operator', () => {
 		});
 		expect(fallbackOptions.map((o) => o.id)).toEqual(['local-model', 'available-two']);
 
-		expect(formatModelRateSummary(helium)).toBe('입력 $0.75 · 출력 $3.75 / 1M');
+		expect(formatModelRateSummary(helium)).toBe('입력 $0.75 · 캐시 $0.075 · 출력 $3.75 / 1M');
 		expect(formatModelRateSummary(lite)).toBe('입력 $0.10 · 출력 $0.40 / 1M · 사고 $0.80 / 1M');
 		expect(formatModelRateSummary(fallbackOptions[0])).toBe('단가 미등록');
-		expect(formatModelCallEstimate(helium)).toBe('답장 최대 $0.0244 · 일상 최대 $0.0137');
+		expect(formatModelCallEstimate(helium)).toBe('답장 최대(사진 0장) $0.0244 · 일상 최대 $0.0137');
 		expect(formatModelCallEstimate(fallbackOptions[0])).toBe('');
 	});
 });

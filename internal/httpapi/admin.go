@@ -138,15 +138,16 @@ type adminPersonaView struct {
 }
 
 type adminModelView struct {
-	ID             string `json:"id"`
-	InputMicros    int64  `json:"inputMicros"`
-	OutputMicros   int64  `json:"outputMicros"`
-	ThinkingMicros int64  `json:"thinkingMicros"`
-	Cap            int64  `json:"cap"`
-	Level          string `json:"level,omitempty"`
-	ReplyMaxMicros int64  `json:"replyMaxMicros"`
-	WorldMaxMicros int64  `json:"worldMaxMicros"`
-	IsDefault      bool   `json:"isDefault,omitempty"`
+	ID                string `json:"id"`
+	InputMicros       int64  `json:"inputMicros"`
+	CachedInputMicros int64  `json:"cachedInputMicros"`
+	OutputMicros      int64  `json:"outputMicros"`
+	ThinkingMicros    int64  `json:"thinkingMicros"`
+	Cap               int64  `json:"cap"`
+	Level             string `json:"level,omitempty"`
+	ReplyMaxMicros    int64  `json:"replyMaxMicros"`
+	WorldMaxMicros    int64  `json:"worldMaxMicros"`
+	IsDefault         bool   `json:"isDefault,omitempty"`
 }
 
 func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, roster []persona.Sheet, workerEnabled bool, availableModels []string) {
@@ -248,6 +249,7 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 			replyMax, _ := price.Maximum(false, 0)
 			worldMax, _ := price.Maximum(true, 0)
 			item.InputMicros = price.Input
+			item.CachedInputMicros = price.CachedInput
 			item.OutputMicros = price.Output
 			item.ThinkingMicros = price.Thinking
 			item.Cap = price.Cap
