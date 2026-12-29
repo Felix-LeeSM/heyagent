@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
 	"github.com/Felix-LeeSM/heyagent/internal/genai"
@@ -120,7 +121,7 @@ func TestReservationGate(t *testing.T) {
 		t.Fatal(err)
 	}
 	var failedOK bool
-	if err := p.QueryRow(ctx, "SELECT status='failed' AND error_code='E_WORLD' AND settled_micros IS NULL AND COALESCE(settled_micros,reserved_micros)=4800 FROM ai_budget_ledger").Scan(&failedOK); err != nil || !failedOK {
+	if err := p.QueryRow(ctx, "SELECT trigger_meta->>'diagnostic'='http_503' AND status='failed' AND error_code='E_WORLD' AND settled_micros IS NULL AND COALESCE(settled_micros,reserved_micros)=4800 FROM ai_budget_ledger").Scan(&failedOK); err != nil || !failedOK {
 		t.Fatalf("expected failed world ledger entry with conservative reservation: %v %v", failedOK, err)
 	}
 }
@@ -219,7 +220,7 @@ func TestHeliumThinkingLevelWorldAndInt64Overflow(t *testing.T) {
 		t.Fatalf("expected ErrResponse on int64 near-max combined usage, got %v", err)
 	}
 	var failedAttempt2 bool
-	if err := p.QueryRow(ctx, "SELECT status='failed' AND error_code='E_WORLD' AND settled_micros IS NULL FROM ai_budget_ledger WHERE attempt_no=2").Scan(&failedAttempt2); err != nil || !failedAttempt2 {
+	if err := p.QueryRow(ctx, "SELECT trigger_meta->>'diagnostic'='invalid_usage' AND status='failed' AND error_code='E_WORLD' AND settled_micros IS NULL FROM ai_budget_ledger WHERE attempt_no=2").Scan(&failedAttempt2); err != nil || !failedAttempt2 {
 		t.Fatalf("expected attempt 2 to be rejected by send() overflow guard: %v %v", failedAttempt2, err)
 	}
 }
@@ -278,6 +279,8 @@ func TestToolCallingLoopPrefixAndCaps(t *testing.T) {
 
 	c := New(l, "synthetic")
 	c.endpoint = srv.URL + "/"
+	var logs strings.Builder
+	c.events = &logs
 	var claims atomic.Int32
 	var toolCalls atomic.Int32
 	req := Request{
@@ -318,6 +321,15 @@ func TestToolCallingLoopPrefixAndCaps(t *testing.T) {
 	if err := p.QueryRow(ctx, "SELECT NOT ai_calls_paused FROM app_settings").Scan(&notPaused); err != nil || !notPaused {
 		t.Fatalf("follow-up tool round unexpectedly paused AI calls: %v (%v)", notPaused, err)
 	}
+	rows, err := l.ListCalls(ctx, store.CallFilter{})
+	if err != nil || len(rows) != 3 {
+		t.Fatal(err)
+	}
+	for _, row := range rows {
+		if !strings.Contains(logs.String(), `"call_id":"`+row.ID+`","model":"`+row.Model+`","reason":"`+row.Reason+`"`) {
+			t.Error("audit reason mismatch")
+		}
+	}
 	worldReq := req
 	worldReq.Call.World = true
 	if _, err := c.Generate(ctx, worldReq); !errors.Is(err, ErrConfig) {
@@ -345,9 +357,12 @@ func TestSearchLimit(t *testing.T) {
 		var body struct {
 			ServiceTier      string
 			Tools            []struct{ GoogleSearch json.RawMessage }
-			GenerationConfig struct{ ResponseMimeType string }
+			GenerationConfig struct {
+				ResponseMimeType string
+				MaxOutputTokens  int
+			}
 		}
-		if json.NewDecoder(r.Body).Decode(&body) != nil || body.ServiceTier != "flex" || len(body.Tools) != 1 || body.Tools[0].GoogleSearch == nil || body.GenerationConfig.ResponseMimeType == "application/json" {
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body.ServiceTier != "flex" || len(body.Tools) != 1 || body.Tools[0].GoogleSearch == nil || body.GenerationConfig.MaxOutputTokens != 8192 || body.GenerationConfig.ResponseMimeType == "application/json" {
 			t.Error("missing grounded Flex request")
 		}
 		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"Film"}]},"groundingMetadata":{"webSearchQueries":["a","b"],"searchEntryPoint":{"renderedContent":"<div>suggestions</div>"}}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"toolUsePromptTokenCount":4,"totalTokenCount":54,"serviceTier":"flex"}}`))
@@ -359,6 +374,10 @@ func TestSearchLimit(t *testing.T) {
 	got, err := c.Search(ctx, call, "synthetic", nil)
 	if err != nil || got.Text != "Film" || got.Suggestions == "" {
 		t.Fatal(err, got)
+	}
+	var reserved int
+	if err = p.QueryRow(ctx, "SELECT reserved_micros FROM ai_budget_ledger").Scan(&reserved); err != nil || reserved != 202 {
+		t.Fatal(reserved, err)
 	}
 	s, err := l.GetSettings(ctx)
 	if err != nil || s.SearchQueries != 2 || s.SearchPending != 0 {
@@ -386,5 +405,106 @@ func TestSearchLimit(t *testing.T) {
 	}
 	if _, err = c.Search(ctx, call, "synthetic", nil); !errors.Is(err, budget.ErrLimit) || calls.Load() != 2 {
 		t.Fatal("unsettled request did not block", err)
+	}
+}
+
+func TestCommentaryDiagnostics(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	const model = "gemini-4-neon"
+	ledger := store.Ledger{Pool: p, Rates: budget.Rates{model: {Input: 1000000, Output: 1000000, Thinking: 1000000, Cap: 2048, Level: "low"}}}
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1); INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a'); INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now())`); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	responses := []string{
+		`{"promptFeedback":{"blockReason":"SAFETY","blockReasonMessage":"PRIVATE"}}`,
+		`{"candidates":[{"finishReason":"PRIVATE"}]}`,
+		`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":100,"candidatesTokenCount":5000,"thoughtsTokenCount":3000,"totalTokenCount":8100,"serviceTier":"flex"}}`,
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var b struct{ GenerationConfig struct{ MaxOutputTokens int } }
+		if err := json.NewDecoder(r.Body).Decode(&b); err != nil || b.GenerationConfig.MaxOutputTokens != 8192 || r.URL.Path != "/gemini-4-neon:generateContent" {
+			t.Error("incorrect model or commentary limit")
+		}
+		n := int(calls.Add(1))
+		if n <= len(responses) {
+			_, _ = w.Write([]byte(responses[n-1]))
+		}
+	}))
+	defer srv.Close()
+	c := New(ledger, "PRIVATE")
+	var logs strings.Builder
+	c.events = &logs
+	c.endpoint = srv.URL + "/"
+	req := Request{Text: "PRIVATE", Call: store.Call{Reason: "work_commentary", Thread: 1, Ref: 1, User: 1, Persona: "a", Model: model, Attempt: 1}}
+	if err := ledger.Configure(ctx, 20191, []string{model}, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Generate(ctx, req); !errors.Is(err, budget.ErrLimit) || calls.Load() != 0 {
+		t.Fatal("insufficient budget", err)
+	}
+	if err := ledger.Configure(ctx, 90000, []string{model}, false); err != nil {
+		t.Fatal(err)
+	}
+	for i := range responses {
+		data, err := c.Generate(ctx, req)
+		if i < 2 && !errors.Is(err, ErrResponse) || i == 2 && (err != nil || string(data) != "{}") {
+			t.Fatal(i, err)
+		}
+	}
+	rows, err := ledger.ListCalls(ctx, store.CallFilter{})
+	if err != nil || len(rows) != 3 || rows[2].Diagnostic == nil || *rows[2].Diagnostic != "prompt_blocked" || rows[1].FinishReason == nil || *rows[1].FinishReason != "UNKNOWN" || rows[0].Reserved != 20192 {
+		t.Fatal("unexpected diagnostics", err)
+	}
+	for _, part := range []string{"gemini_call", rows[0].ID, model, "SAFETY", "prompt_blocked", "generation_stopped", "STOP"} {
+		if !strings.Contains(logs.String(), part) || strings.Contains(logs.String(), "PRIVATE") {
+			t.Fatal("unsafe or missing call event")
+		}
+	}
+}
+
+func TestLateFailures(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	const model = "gemini-helium"
+	l := store.Ledger{Pool: p, Rates: budget.Rates{model: {Input: 10000, Output: 10000}}}
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1); INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a'); INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Configure(ctx, 90000, []string{model}, false); err != nil {
+		t.Fatal(err)
+	}
+	var step atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if step.Add(1) == 1 {
+			parts := strings.Repeat(`{"functionCall":{"name":"recall_our_letters"}},`, 5)
+			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[` + strings.TrimSuffix(parts, ",") + `]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"totalTokenCount":50,"serviceTier":"flex"}}`))
+			return
+		}
+		w.WriteHeader(http.StatusOK)
+		if err := http.NewResponseController(w).Flush(); err != nil {
+			t.Error(err)
+			return
+		}
+		<-r.Context().Done()
+	}))
+	defer srv.Close()
+	c := New(l, "synthetic")
+	c.endpoint = srv.URL + "/"
+	req := Request{Text: "synthetic", Call: store.Call{Reason: "user_letter_reply", Persona: "a", Thread: 1, User: 1, Ref: 1, Model: model, Attempt: 1}, MaxToolRounds: 1, Tools: []genai.Tool{{Name: "recall_our_letters"}}, HandleTool: func(context.Context, string, json.RawMessage) (map[string]any, error) {
+		t.Fatal("invalid batch executed")
+		return nil, nil
+	}}
+	if _, err := c.Generate(ctx, req); !errors.Is(err, ErrResponse) {
+		t.Fatal(err)
+	}
+	c.httpClient.Timeout = 500 * time.Millisecond
+	if _, err := c.Generate(ctx, req); !errors.Is(err, ErrTemporary) {
+		t.Error("body timeout", err)
+	}
+	var ok bool
+	if err := p.QueryRow(ctx, `SELECT count(*) FILTER(WHERE error_code='E_GENERATION' AND trigger_meta->>'diagnostic'='invalid_response' AND output_tokens=8)=1 AND count(*) FILTER(WHERE error_code='E_TIMEOUT' AND trigger_meta->>'diagnostic'='timeout')=1 FROM ai_budget_ledger`).Scan(&ok); err != nil || !ok {
+		t.Fatal("late failures missing", err)
 	}
 }

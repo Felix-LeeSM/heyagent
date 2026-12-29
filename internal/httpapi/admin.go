@@ -57,6 +57,7 @@ type adminCallView struct {
 	Catchup      bool      `json:"catchup"`
 	ToolRound    int       `json:"toolRound"`
 	ToolCalls    []string  `json:"toolCalls"`
+	Diagnostic   *string   `json:"diagnostic"`
 	FinishReason *string   `json:"finishReason"`
 	SavedMicros  *int64    `json:"savedMicros"`
 }
@@ -120,6 +121,7 @@ func (a API) calls(w http.ResponseWriter, r *http.Request, _ auth.Account) {
 			Catchup:      row.Catchup,
 			ToolRound:    row.ToolRound,
 			ToolCalls:    row.ToolCalls,
+			Diagnostic:   row.Diagnostic,
 			FinishReason: row.FinishReason,
 			SavedMicros:  row.SavedMicros,
 		}

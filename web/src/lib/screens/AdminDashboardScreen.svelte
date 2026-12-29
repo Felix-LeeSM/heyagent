@@ -282,6 +282,11 @@ onMount(() => {
 											<strong class="text-ink-1">{callReasonLabel(c.reason)}</strong>
 											<Badge tone="outline" class="text-micro">{c.persona}</Badge>
 											<Badge tone="outline" class="text-micro">{callStatusLabel(c.status)}</Badge>
+											{#if c.error || c.diagnostic}
+												<Badge tone="neutral" class="max-w-full whitespace-normal text-micro [overflow-wrap:anywhere]">
+													실패 · {c.diagnostic || c.error}{c.finishReason ? ` · ${c.finishReason}` : ''}
+												</Badge>
+											{/if}
 											{#if cachedTokens > 0 && inputTokens > 0}
 												<Badge tone="ok" class="text-micro tnum">
 													캐시 {Math.round((cachedTokens / inputTokens) * 100)}%
@@ -348,7 +353,8 @@ onMount(() => {
 												<dt class="font-bold text-ink-1">비용 · 메타</dt>
 												<dd>예약 {formatUsd(c.reserved, 4)} · 정산 {c.cost != null ? formatUsd(c.cost, 4) : '—'}</dd>
 												<dd>지연 {c.latency ?? 0}ms · 작업 {c.ref} · 시도 {c.attempt}</dd>
-												<dd>오류 {c.error || '없음'}</dd>
+												<dd>오류 {c.error || '없음'}{c.diagnostic ? ` · ${c.diagnostic}` : ''}</dd>
+												<dd class="[overflow-wrap:anywhere]">호출 ID {c.id}</dd>
 											</dl>
 										</div>
 									{/if}

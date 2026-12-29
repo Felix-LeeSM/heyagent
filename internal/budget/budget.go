@@ -90,6 +90,20 @@ func (p Price) CachedSavings(u Usage) int64 {
 	return ((p.Input - p.CachedInput) * u.Cached) / 1000000
 }
 
+// Level-based models share one generation ceiling across text and thinking.
+func (p Price) Limits(reason string, world bool, photos, extraInput int) Usage {
+	u := Usage{Input: 12000 + PhotoInputTokens*int64(photos) + int64(extraInput), Output: 2048, Thinking: p.Cap}
+	if world {
+		u.Input, u.Output = 4000, 800
+	} else if reason == "work_search" || reason == "work_commentary" {
+		u.Output = 8192
+		if p.Level != "" {
+			u.Thinking = 0
+		}
+	}
+	return u
+}
+
 func (p Price) Maximum(world bool, photos int) (int64, error) {
 	return p.MaximumWithExtraInput(world, photos, 0)
 }
@@ -98,10 +112,7 @@ func (p Price) MaximumWithExtraInput(world bool, photos, extraInput int) (int64,
 	if photos < 0 || photos > 4 || extraInput < 0 || extraInput > MaxExtraInput || world && (photos != 0 || extraInput != 0) {
 		return 0, ErrLimit
 	}
-	if world {
-		return p.Cost(Usage{Input: 4000, Output: 800, Thinking: p.Cap})
-	}
-	return p.Cost(Usage{Input: 12000 + PhotoInputTokens*int64(photos) + int64(extraInput), Output: 2048, Thinking: p.Cap})
+	return p.Cost(p.Limits("", world, photos, extraInput))
 }
 
 func (r Rates) Allows(available int64, model string, world bool, photos int) bool {

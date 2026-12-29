@@ -854,7 +854,8 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
                 "photos": 0,
                 "toolRound": 1,
                 "toolCalls": ["recall_our_letters"],
-                "finishReason": "STOP",
+                "finishReason": "MAX_TOKENS",
+                "diagnostic": "generation_stopped",
                 "savedMicros": 2025,
             }
         ]
@@ -873,6 +874,7 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
         page.get_by_text(badge, exact=True).first.wait_for()
         page.get_by_text("캐시 적중 3,000 (75%)", exact=True).wait_for()
         page.get_by_text("툴 1건", exact=True).wait_for()
+        page.get_by_text("실패 · generation_stopped · MAX_TOKENS", exact=True).wait_for()
         detail_btn = page.get_by_role("button", name="상세").first
         detail_btn.click()
         page.get_by_text("이전 편지 회상 (recall_our_letters)", exact=False).wait_for()
