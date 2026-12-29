@@ -100,6 +100,11 @@ func (p Price) Limits(reason string, world bool, photos, extraInput int) Usage {
 		if p.Level != "" {
 			u.Thinking = 0
 		}
+	} else if reason == "note_explain" {
+		u.Input, u.Output = 2000, 4096
+		if p.Level != "" {
+			u.Thinking = 0
+		}
 	}
 	return u
 }
