@@ -64,6 +64,7 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 	let ready = $state(false);
 	let loaded = $state(false);
 	let loading = $state(false);
+	let rerunRequested = false;
 	let pending = $state(false);
 	let error = $state('');
 	let unreadNotices = $state(0);
@@ -147,7 +148,20 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 			error = '우편함을 불러오지 못했어요. 잠시 후 다시 열어 주세요.';
 		} finally {
 			loading = false;
+			const shouldRerun = rerunRequested && Boolean(account);
+			rerunRequested = false;
+			if (shouldRerun) {
+				void load();
+			}
 		}
+	}
+
+	async function refresh(): Promise<void> {
+		if (loading) {
+			rerunRequested = true;
+			return;
+		}
+		await load();
 	}
 
 	async function init(): Promise<void> {
@@ -218,6 +232,7 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 			unreadNotices = 0;
 			editingProfile = false;
 			loaded = false;
+			rerunRequested = false;
 			code = '';
 			recovery = false;
 			error = '';
@@ -330,6 +345,7 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 		findPerson,
 		init,
 		load,
+		refresh,
 		loadAlertsCount,
 		refreshDrafts,
 		previewManualCode,
