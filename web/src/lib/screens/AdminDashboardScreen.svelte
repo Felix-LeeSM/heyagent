@@ -5,6 +5,7 @@ import { Card } from '#lib/components/ui/card/index.ts';
 import LoadingState from '#lib/components/ui/LoadingState.svelte';
 import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
 import {
+	cacheHitLabel,
 	callPurposeLabel,
 	callReasonLabel,
 	callStatusLabel,
@@ -256,7 +257,7 @@ onMount(() => {
 									</p>
 									<p class="text-micro text-ink-3 tnum">
 										{c.catchup ? '공백 요약 · ' : ''}편지 {c.letters}통 · 사진 {c.photos ?? 0}장
-										· 입력 {c.input ?? 0} · 출력 {c.output ?? 0} · 추론 {c.thinking ?? 0} · {c.latency ?? 0}ms
+										· 입력 {c.input ?? 0} · {cacheHitLabel(c.input, c.cached)} · 출력 {c.output ?? 0} · 추론 {c.thinking ?? 0} · {c.latency ?? 0}ms
 									</p>
 								</div>
 							{:else}

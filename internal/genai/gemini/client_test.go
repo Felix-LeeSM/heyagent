@@ -37,10 +37,10 @@ func TestWire(t *testing.T) {
 		if json.NewDecoder(r.Body).Decode(&body) != nil || body.ServiceTier != "flex" || body.GenerationConfig.MaxOutputTokens != 2048 || body.GenerationConfig.ThinkingConfig.ThinkingBudget != 64 {
 			t.Error("missing limits")
 		}
-		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"thoughtsTokenCount":6,"totalTokenCount":56,"serviceTier":"flex"}}`))
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":42,"cachedContentTokenCount":30,"candidatesTokenCount":8,"thoughtsTokenCount":6,"totalTokenCount":56,"serviceTier":"flex"}}`))
 	}))
 	defer srv.Close()
-	l := store.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000000, Output: 2000000, Thinking: 3000000, Cap: 64}}}
+	l := store.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000000, CachedInput: 100000, Output: 2000000, Thinking: 3000000, Cap: 64}}}
 	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1); INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a'); INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now())`); err != nil {
 		t.Fatal(err)
 	}
@@ -68,9 +68,18 @@ func TestWire(t *testing.T) {
 			t.Fatal("invalid request")
 		}
 	}
-	var amount int64
-	if err := p.QueryRow(ctx, "SELECT sum(settled_micros)::bigint FROM ai_budget_ledger HAVING count(*)=1").Scan(&amount); err != nil || amount != 76 || calls.Load() != 1 {
-		t.Fatal(amount, err)
+	// (12*1e6 + 30*1e5 + 8*2e6 + 6*3e6)/1e6 = 12 + 3 + 16 + 18 = 49
+	var amount, cached int64
+	if err := p.QueryRow(ctx, "SELECT sum(settled_micros)::bigint, sum(cached_tokens)::bigint FROM ai_budget_ledger HAVING count(*)=1").Scan(&amount, &cached); err != nil || amount != 49 || cached != 30 || calls.Load() != 1 {
+		t.Fatalf("expected amount=49 cached=30 calls=1, got amount=%d cached=%d calls=%d err=%v", amount, cached, calls.Load(), err)
+	}
+	badCached := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":10,"cachedContentTokenCount":11,"candidatesTokenCount":1,"thoughtsTokenCount":0,"totalTokenCount":11,"serviceTier":"flex"}}`))
+	}))
+	defer badCached.Close()
+	c.endpoint = badCached.URL + "/"
+	if _, err := c.Generate(ctx, r); !errors.Is(err, ErrResponse) {
+		t.Fatalf("expected ErrResponse when cached > prompt, got %v", err)
 	}
 }
 

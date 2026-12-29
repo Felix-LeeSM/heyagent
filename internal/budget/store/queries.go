@@ -29,6 +29,7 @@ type AdminCall struct {
 	Reserved int64     `json:"reserved"`
 	Cost     *int64    `json:"cost"`
 	Input    *int64    `json:"input"`
+	Cached   *int64    `json:"cached"`
 	Output   *int64    `json:"output"`
 	Thinking *int64    `json:"thinking"`
 	Latency  *int64    `json:"latency"`
@@ -55,7 +56,7 @@ FROM app_settings WHERE singleton`).Scan(&s.Limit, &s.Paused, &s.Models, &s.Sche
 
 func (l Ledger) ListCalls(ctx context.Context, f CallFilter) ([]AdminCall, error) {
 	rows, err := l.Pool.Query(ctx, `SELECT call_id::text,started_at,purpose,trigger_reason,involved_user_id::text,persona_id,thread_id,ref_id,
-attempt_no,model,status,reserved_micros,settled_micros,input_tokens,output_tokens,thinking_tokens,latency_ms,error_code,
+attempt_no,model,status,reserved_micros,settled_micros,input_tokens,cached_tokens,output_tokens,thinking_tokens,latency_ms,error_code,
 CASE WHEN jsonb_typeof(trigger_meta->'photo_count')='number' THEN (trigger_meta->>'photo_count')::int END,
 coalesce(trigger_meta->'catchup'='true'::jsonb,false)
 FROM ai_budget_ledger

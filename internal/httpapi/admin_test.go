@@ -70,6 +70,9 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','f
 					t.Fatalf("%s leaked %s", path, forbidden)
 				}
 			}
+			if id == 2 && path == "llm-calls" && !strings.Contains(body, `"cached":`) {
+				t.Fatalf("llm-calls missing cached field in %s", body)
+			}
 			if id == 2 && (path == "llm-calls") != strings.Contains(body, "world_tick_manual") {
 				t.Fatal("reason filter")
 			}

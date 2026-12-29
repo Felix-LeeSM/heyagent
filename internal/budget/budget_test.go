@@ -17,6 +17,21 @@ func TestLimits(t *testing.T) {
 	if _, err := rates["a"].Cost(Usage{Input: -1}); err == nil {
 		t.Fatal("negative")
 	}
+	if _, err := rates["a"].Cost(Usage{Input: 10, Cached: 11}); err == nil {
+		t.Fatal("cached exceeds input")
+	}
+	if _, err := (Price{Input: 100, CachedInput: 101, Output: 100}).Cost(Usage{Input: 10}); err == nil {
+		t.Fatal("cached rate exceeds input rate")
+	}
+	// CachedInput=0 falls back to Input rate: (100000*1000 + 999999)/1000000 = 100.
+	if n, err := rates["a"].Cost(Usage{Input: 1000, Cached: 600}); err != nil || n != 100 {
+		t.Fatalf("fallback cached cost: got %d err=%v", n, err)
+	}
+	// With CachedInput=10000: (100000*400 + 10000*600 + 999999)/1000000 = 46.
+	discounted := Price{Input: 100000, CachedInput: 10000, Output: 100000}
+	if n, err := discounted.Cost(Usage{Input: 1000, Cached: 600}); err != nil || n != 46 {
+		t.Fatalf("discounted cached cost: got %d err=%v", n, err)
+	}
 	pending := []Waiting{{ID: 1, Status: "failed_hold"}, {ID: 2, Status: "budget_hold", Photos: 2}, {ID: 3, Status: "budget_hold", Photos: 4}}
 	for i := range pending {
 		pending[i].Model = "a"

@@ -226,4 +226,8 @@ func TestPersonaOverridesMigration(t *testing.T) {
  VALUES ('invalid_purpose','admin_dry_run','haruka',null,null,0,1,'test','flex',10)`)
 	reject(t, p, "23514", `INSERT INTO ai_budget_ledger(purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros)
  VALUES ('admin_dry_run','invalid_reason','haruka',null,null,0,1,'test','flex',10)`)
+	reject(t, p, "23514", `INSERT INTO ai_budget_ledger(purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros,input_tokens,cached_tokens)
+ VALUES ('admin_dry_run','admin_dry_run','haruka',null,null,0,1,'test','flex',10,10,11)`)
+	execute(t, p, `INSERT INTO ai_budget_ledger(purpose,trigger_reason,persona_id,involved_user_id,thread_id,ref_id,attempt_no,model,tier,reserved_micros,input_tokens,cached_tokens)
+ VALUES ('admin_dry_run','admin_dry_run','haruka',null,null,0,1,'test','flex',10,100,80)`)
 }

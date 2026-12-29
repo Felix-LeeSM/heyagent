@@ -4,6 +4,7 @@ import {
 	type AdminPersonaDetail,
 	buildPersonaYamlSnippet,
 	buildPromptPreview,
+	cacheHitLabel,
 	callPurposeLabel,
 	callReasonLabel,
 	callStatusLabel,
@@ -201,6 +202,9 @@ describe('domain/operator', () => {
 		expect(tickFailureReasonLabel('retrying')).toContain('백오프 해제');
 		expect(tickFailureReasonLabel('paused')).toContain('정지');
 		expect(TRAIT_EDITOR_OPTIONS).toEqual(['이모지 적음', '담백함', '장난기', '답장 며칠', '반말']);
+		expect(cacheHitLabel(100, 75)).toBe('캐시 75 (75%)');
+		expect(cacheHitLabel(100, 0)).toBe('캐시 0');
+		expect(cacheHitLabel(null, null)).toBe('캐시 0');
 	});
 
 	it('builds prompt preview by relationship stage and serializes YAML snippet', () => {

@@ -18,6 +18,7 @@ export type AdminCall = {
 	ref: number;
 	error: string | null;
 	input: number | null;
+	cached?: number | null;
 	output: number | null;
 	thinking: number | null;
 	cost: number | null;
@@ -364,6 +365,13 @@ export function eventKindLabel(kind: string): string {
 		default:
 			return kind || '기록';
 	}
+}
+
+export function cacheHitLabel(input?: number | null, cached?: number | null): string {
+	if (!cached || cached <= 0 || !input || input <= 0) {
+		return '캐시 0';
+	}
+	return `캐시 ${cached} (${Math.round((cached / input) * 100)}%)`;
 }
 
 export function replyTempoLabel(tempo: string): string {

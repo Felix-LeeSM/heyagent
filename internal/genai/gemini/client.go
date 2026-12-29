@@ -257,8 +257,8 @@ func send(client *http.Client, req *http.Request, allowTools bool) sendResult {
 			Content      json.RawMessage
 		}
 		UsageMetadata struct {
-			PromptTokenCount, CandidatesTokenCount, ThoughtsTokenCount, TotalTokenCount int64
-			ServiceTier                                                                 string
+			PromptTokenCount, CachedContentTokenCount, CandidatesTokenCount, ThoughtsTokenCount, TotalTokenCount int64
+			ServiceTier                                                                                          string
 		}
 	}
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, (1<<20)+1))
@@ -266,13 +266,13 @@ func send(client *http.Client, req *http.Request, allowTools bool) sendResult {
 		return sendResult{err: ErrResponse}
 	}
 	m := result.UsageMetadata
-	if m.ServiceTier != "flex" || m.PromptTokenCount < 1 || m.CandidatesTokenCount < 1 || m.ThoughtsTokenCount < 0 {
+	if m.ServiceTier != "flex" || m.PromptTokenCount < 1 || m.CachedContentTokenCount < 0 || m.CachedContentTokenCount > m.PromptTokenCount || m.CandidatesTokenCount < 1 || m.ThoughtsTokenCount < 0 {
 		return sendResult{err: ErrResponse}
 	}
 	if m.PromptTokenCount > math.MaxInt64-m.CandidatesTokenCount || m.PromptTokenCount+m.CandidatesTokenCount > math.MaxInt64-m.ThoughtsTokenCount || m.TotalTokenCount != m.PromptTokenCount+m.CandidatesTokenCount+m.ThoughtsTokenCount {
 		return sendResult{err: ErrResponse}
 	}
-	usage := &budget.Usage{Input: m.PromptTokenCount, Output: m.CandidatesTokenCount, Thinking: m.ThoughtsTokenCount}
+	usage := &budget.Usage{Input: m.PromptTokenCount, Cached: m.CachedContentTokenCount, Output: m.CandidatesTokenCount, Thinking: m.ThoughtsTokenCount}
 	if len(result.Candidates) != 1 || result.Candidates[0].FinishReason != "STOP" {
 		return sendResult{usage: usage, err: ErrResponse}
 	}

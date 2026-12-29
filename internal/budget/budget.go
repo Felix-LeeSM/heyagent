@@ -37,8 +37,8 @@ func ValidateSettings(limit *int64, models []string, paused *bool, activeModel s
 
 // Rates are microdollars per million tokens; Level selects Gemini 4 thinkingLevel with combined maxOutputTokens.
 type Price struct {
-	Input, Output, Thinking, Cap int64
-	Level                        string
+	Input, CachedInput, Output, Thinking, Cap int64
+	Level                                     string
 }
 
 const (
@@ -47,7 +47,7 @@ const (
 )
 
 type Rates map[string]Price
-type Usage struct{ Input, Output, Thinking int64 }
+type Usage struct{ Input, Cached, Output, Thinking int64 }
 
 func validLevel(level string) bool {
 	switch level {
@@ -60,11 +60,16 @@ func validLevel(level string) bool {
 
 func (p Price) Cost(u Usage) (int64, error) {
 	if !validLevel(p.Level) || p.Level != "" && p.Thinking != p.Output ||
-		min(p.Input, p.Output) <= 0 || p.Thinking < 0 || p.Cap < 0 || p.Cap > 1000000 || p.Cap > 0 && p.Thinking == 0 || max(p.Input, p.Output, p.Thinking) > 10000000000 ||
-		min(u.Input, u.Output, u.Thinking) < 0 || max(u.Input, u.Output, u.Thinking) > 100000000 {
+		min(p.Input, p.Output) <= 0 || p.CachedInput < 0 || p.CachedInput > p.Input || p.Thinking < 0 || p.Cap < 0 || p.Cap > 1000000 || p.Cap > 0 && p.Thinking == 0 || max(p.Input, p.Output, p.Thinking) > 10000000000 ||
+		min(u.Input, u.Cached, u.Output, u.Thinking) < 0 || u.Cached > u.Input || max(u.Input, u.Output, u.Thinking) > 100000000 {
 		return 0, ErrLimit
 	}
-	return (p.Input*u.Input + p.Output*u.Output + p.Thinking*u.Thinking + 999999) / 1000000, nil
+	cachedRate := p.Input
+	if p.CachedInput > 0 {
+		cachedRate = p.CachedInput
+	}
+	uncached := u.Input - u.Cached
+	return (p.Input*uncached + cachedRate*u.Cached + p.Output*u.Output + p.Thinking*u.Thinking + 999999) / 1000000, nil
 }
 
 func (p Price) Maximum(world bool, photos int) (int64, error) {
@@ -76,9 +81,9 @@ func (p Price) MaximumWithExtraInput(world bool, photos, extraInput int) (int64,
 		return 0, ErrLimit
 	}
 	if world {
-		return p.Cost(Usage{4000, 800, p.Cap})
+		return p.Cost(Usage{Input: 4000, Output: 800, Thinking: p.Cap})
 	}
-	return p.Cost(Usage{12000 + PhotoInputTokens*int64(photos) + int64(extraInput), 2048, p.Cap})
+	return p.Cost(Usage{Input: 12000 + PhotoInputTokens*int64(photos) + int64(extraInput), Output: 2048, Thinking: p.Cap})
 }
 
 func (r Rates) Allows(available int64, model string, world bool, photos int) bool {

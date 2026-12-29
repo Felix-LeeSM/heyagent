@@ -184,11 +184,11 @@ func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budge
 		}
 		state := "settled"
 		var cost any = reserved
-		var input, output, thinking any
+		var input, cached, output, thinking any
 		var code any
 		if tier == "local" {
 			if usage != nil {
-				input, output, thinking = usage.Input, usage.Output, usage.Thinking
+				input, cached, output, thinking = usage.Input, usage.Cached, usage.Output, usage.Thinking
 			}
 			switch {
 			case unsent:
@@ -213,7 +213,7 @@ func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budge
 				actual, e := l.Rates[model].Cost(*usage)
 				if e == nil {
 					cost = actual
-					input, output, thinking = usage.Input, usage.Output, usage.Thinking
+					input, cached, output, thinking = usage.Input, usage.Cached, usage.Output, usage.Thinking
 					if actual > reserved {
 						if _, err = tx.Exec(ctx, "UPDATE app_settings SET ai_calls_paused=true"); err != nil {
 							return err
@@ -226,8 +226,8 @@ func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budge
 				code = errorCode
 			}
 		}
-		_, err = tx.Exec(ctx, `UPDATE ai_budget_ledger SET status=$2,settled_micros=$3,input_tokens=$4,output_tokens=$5,thinking_tokens=$6,error_code=$7,
- finished_at=clock_timestamp(),latency_ms=GREATEST(0,extract(epoch FROM clock_timestamp()-started_at)*1000)::bigint WHERE call_id=$1`, id, state, cost, input, output, thinking, code)
+		_, err = tx.Exec(ctx, `UPDATE ai_budget_ledger SET status=$2,settled_micros=$3,input_tokens=$4,cached_tokens=$5,output_tokens=$6,thinking_tokens=$7,error_code=$8,
+ finished_at=clock_timestamp(),latency_ms=GREATEST(0,extract(epoch FROM clock_timestamp()-started_at)*1000)::bigint WHERE call_id=$1`, id, state, cost, input, cached, output, thinking, code)
 		return err
 	})
 	if result == nil && l.Reevaluate != nil {
