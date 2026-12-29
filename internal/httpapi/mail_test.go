@@ -273,7 +273,11 @@ func TestPeopleReflectsPersonaOverride(t *testing.T) {
 	}
 	m.Register(mux)
 
-	getPeople := func() string {
+	decodePeople := func() []struct {
+		ID    string `json:"id"`
+		Quote string `json:"quote"`
+		About string `json:"about"`
+	} {
 		t.Helper()
 		req := httptest.NewRequestWithContext(ctx, "GET", "/api/people", nil)
 		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: token, Secure: true, HttpOnly: true, SameSite: http.SameSiteStrictMode})
@@ -282,7 +286,15 @@ func TestPeopleReflectsPersonaOverride(t *testing.T) {
 		if res.Code != 200 {
 			t.Fatalf("GET /api/people status=%d body=%s", res.Code, res.Body.String())
 		}
-		return res.Body.String()
+		var out []struct {
+			ID    string `json:"id"`
+			Quote string `json:"quote"`
+			About string `json:"about"`
+		}
+		if err := json.Unmarshal(res.Body.Bytes(), &out); err != nil {
+			t.Fatalf("decode /api/people: %v body=%s", err, res.Body.String())
+		}
+		return out
 	}
 
 	overrideQuote := "오버라이드된 한 줄 소개"
@@ -290,16 +302,16 @@ func TestPeopleReflectsPersonaOverride(t *testing.T) {
 	if _, err := worldStore.UpsertOverride(ctx, base, persona.OverridePatch{Quote: &overrideQuote, About: &overrideAbout}); err != nil {
 		t.Fatalf("UpsertOverride: %v", err)
 	}
-	body := getPeople()
-	if !strings.Contains(body, overrideQuote) || !strings.Contains(body, overrideAbout) {
-		t.Fatalf("expected override in GET /api/people, got %s", body)
+	people := decodePeople()
+	if len(people) != 1 || people[0].ID != base.PersonaID || people[0].Quote != overrideQuote || people[0].About != overrideAbout {
+		t.Fatalf("expected override in GET /api/people, got %+v", people)
 	}
 
 	if err := worldStore.DeleteOverride(ctx, base.PersonaID); err != nil {
 		t.Fatalf("DeleteOverride: %v", err)
 	}
-	restored := getPeople()
-	if strings.Contains(restored, overrideQuote) || !strings.Contains(restored, base.Profile.ShortQuote.Text) {
-		t.Fatalf("expected base quote after DeleteOverride, got %s", restored)
+	restored := decodePeople()
+	if len(restored) != 1 || restored[0].ID != base.PersonaID || restored[0].Quote != base.Profile.ShortQuote.Text {
+		t.Fatalf("expected base quote after DeleteOverride, got %+v", restored)
 	}
 }
