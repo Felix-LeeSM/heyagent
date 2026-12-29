@@ -1,13 +1,5 @@
 <script lang="ts">
-import {
-	ArrowLeft,
-	Globe2,
-	LayoutDashboard,
-	LogOut,
-	RefreshCw,
-	ShieldCheck,
-	UserRound
-} from '@lucide/svelte';
+import { ArrowLeft, Globe2, LayoutDashboard, LogOut, RefreshCw, ShieldCheck } from '@lucide/svelte';
 import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 
@@ -20,6 +12,8 @@ interface Props {
 }
 
 let { active, title, busy = false, onReload, onLogout }: Props = $props();
+
+const isPenpalSection = $derived(active === 'world' || active === 'persona');
 </script>
 
 <header class="sticky top-0 z-20 border-b border-hairline bg-card/95 backdrop-blur-xs">
@@ -56,25 +50,13 @@ let { active, title, busy = false, onReload, onLogout }: Props = $props();
 					href="/admin/world"
 					variant="unstyled"
 					size="none"
-					aria-current={active === 'world' ? 'page' : undefined}
-					class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-caption font-semibold transition-colors {active === 'world'
+					aria-current={isPenpalSection ? 'page' : undefined}
+					class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-caption font-semibold transition-colors {isPenpalSection
 						? 'bg-card text-ink-1 shadow-xs'
 						: 'text-ink-2 hover:text-ink-1'}"
 				>
 					<Globe2 size={14} strokeWidth={2} aria-hidden="true" />
-					<span>펜팔들의 하루</span>
-				</Button>
-				<Button
-					href="/admin/persona"
-					variant="unstyled"
-					size="none"
-					aria-current={active === 'persona' ? 'page' : undefined}
-					class="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-caption font-semibold transition-colors {active === 'persona'
-						? 'bg-card text-ink-1 shadow-xs'
-						: 'text-ink-2 hover:text-ink-1'}"
-				>
-					<UserRound size={14} strokeWidth={2} aria-hidden="true" />
-					<span>페르소나 설정</span>
+					<span>펜팔 관리</span>
 				</Button>
 			</nav>
 			<div class="flex items-center gap-1.5">

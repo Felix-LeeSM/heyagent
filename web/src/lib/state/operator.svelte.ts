@@ -8,11 +8,17 @@ import {
 	personaLanguage,
 	projectBudgetGauge,
 	stageOf,
+	tickFailureReasonLabel,
 	utcDayOffset
 } from '#lib/domain/operator.ts';
 import { dueAt } from '#lib/domain/timeline.ts';
 import { describeWorldRuntime } from '#lib/domain/worldStatus.ts';
-import { type AdminSettingsInput, type ApiClient, apiClient } from '#lib/platform/apiClient.ts';
+import {
+	type AdminSettingsInput,
+	type ApiClient,
+	ApiError,
+	apiClient
+} from '#lib/platform/apiClient.ts';
 
 export type OperatorDeps = {
 	client: ApiClient;
@@ -35,6 +41,7 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 	let filters = $state<AuditFilters>({ user: '', persona: '', reason: '', status: '' });
 	let worldLanguage = $state('');
 	let worldPhase = $state('');
+	let worldSearch = $state('');
 	let selectedPersonaId = $state('');
 
 	const now = $derived(report ? Date.parse(report.time) + elapsed : 0);
@@ -59,16 +66,21 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 	const activePersonas = $derived(
 		report ? report.people.filter((p) => p.status !== 'paused').length : 0
 	);
+	function matchesWorldFilter(person: AdminReport['people'][number], r: AdminReport, q: string) {
+		const langOk = !worldLanguage || personaLanguage(person, r.languages) === worldLanguage;
+		const phaseOk = !worldPhase || worldPhase === stageOf(person, now);
+		const hay =
+			`${person.id} ${person.name ?? ''} ${person.city ?? ''} ${person.job ?? ''}`.toLowerCase();
+		return langOk && phaseOk && (!q || hay.includes(q));
+	}
+
 	const filteredPeople = $derived.by(() => {
 		const r = report;
 		if (!r) {
 			return [];
 		}
-		return r.people.filter(
-			(person) =>
-				(!worldLanguage || personaLanguage(person, r.languages) === worldLanguage) &&
-				(!worldPhase || worldPhase === stageOf(person, now))
-		);
+		const q = worldSearch.trim().toLowerCase();
+		return r.people.filter((person) => matchesWorldFilter(person, r, q));
 	});
 	const selectedPersona = $derived(
 		filteredPeople.find((p) => p.id === selectedPersonaId) ?? filteredPeople[0] ?? report?.people[0]
@@ -195,18 +207,63 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 		}
 	}
 
-	async function triggerManualTick(personaId: string): Promise<void> {
+	async function triggerManualTick(
+		personaId: string,
+		options?: { clearBackoff?: boolean }
+	): Promise<void> {
 		if (actionBusy) {
 			return;
 		}
 		actionBusy = true;
 		error = '';
 		try {
-			await resolved.client.admin.triggerPersonaTick(personaId);
-			resolved.notify('수동 1회 실행을 요청했어요');
+			await resolved.client.admin.triggerPersonaTick(personaId, options);
+			resolved.notify(
+				options?.clearBackoff
+					? '백오프를 해제하고 수동 1회 실행을 마쳤어요'
+					: '수동 1회 실행을 마쳤어요'
+			);
 			await reload('월드 관측 데이터를 불러오지 못했어요.');
-		} catch {
-			error = '수동 틱을 실행하지 못했어요. 호출 중지·예산·워커 상태를 확인해 주세요.';
+		} catch (err) {
+			error =
+				err instanceof ApiError
+					? tickFailureReasonLabel(err.reason)
+					: '수동 틱을 실행하지 못했어요. 호출 중지·예산·워커 상태를 확인해 주세요.';
+		} finally {
+			actionBusy = false;
+		}
+	}
+
+	async function runSingleBulkTick(id: string): Promise<{ ok: boolean; reason?: string }> {
+		try {
+			await resolved.client.admin.triggerPersonaTick(id);
+			return { ok: true };
+		} catch (err) {
+			return { ok: false, reason: err instanceof ApiError ? err.reason : undefined };
+		}
+	}
+
+	async function triggerBulkTick(personaIds: string[], label: string): Promise<void> {
+		if (actionBusy || personaIds.length === 0) {
+			return;
+		}
+		actionBusy = true;
+		error = '';
+		try {
+			const results: { ok: boolean; reason?: string }[] = [];
+			for (const id of personaIds) {
+				results.push(await runSingleBulkTick(id));
+			}
+			const succeeded = results.filter((r) => r.ok).length;
+			const failures = results.filter((r) => !r.ok);
+			if (failures.length > 0) {
+				const lastReason = failures.findLast((r) => r.reason)?.reason;
+				const reasonNote = lastReason ? ` (${tickFailureReasonLabel(lastReason)})` : '';
+				error = `${label}: ${succeeded}명 성공, ${failures.length}명 실패${reasonNote}`;
+			} else {
+				resolved.notify(`${label}: ${succeeded}명 하루 갱신 완료`);
+			}
+			await reload('월드 관측 데이터를 불러오지 못했어요.');
 		} finally {
 			actionBusy = false;
 		}
@@ -251,6 +308,12 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 		},
 		set worldPhase(v: string) {
 			worldPhase = v;
+		},
+		get worldSearch() {
+			return worldSearch;
+		},
+		set worldSearch(v: string) {
+			worldSearch = v;
 		},
 		get selectedPersonaId() {
 			return selectedPersonaId;
@@ -301,6 +364,7 @@ export function createOperatorState(deps: Partial<OperatorDeps> = {}) {
 		retryJob,
 		abandonJob,
 		togglePersonaPause,
-		triggerManualTick
+		triggerManualTick,
+		triggerBulkTick
 	};
 }

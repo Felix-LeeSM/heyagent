@@ -167,7 +167,7 @@ onMount(() => {
 					<div class="grid grid-cols-[minmax(0,1fr)] gap-5 md:grid-cols-2">
 						<Card variant="bordered" class="gap-2.5 rounded-panel p-4">
 							<h2 class="text-base font-bold text-ink-1">목적 · 사용자별 비용</h2>
-							{#each ['reply', 'world_tick'] as purpose (purpose)}
+							{#each ['reply', 'world_tick', 'admin_dry_run'] as purpose (purpose)}
 								<div class="grid gap-0.5 rounded-tile bg-tile p-3 text-caption">
 									<strong class="text-ink-1">{callPurposeLabel(purpose)}</strong>
 									<span class="text-ink-2 tnum">{summarizeCalls(ctrl.monthCalls.filter((c) => c.purpose === purpose))}</span>

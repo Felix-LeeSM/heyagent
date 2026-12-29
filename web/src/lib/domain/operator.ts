@@ -34,9 +34,17 @@ export type WorldAnchors = {
 };
 
 export type WorldEpisode = {
+	seq?: number;
 	date: string;
 	kind: string;
 	text: string;
+	milestone?: string | null;
+	keywords?: string[];
+};
+
+export type SeasonDigest = {
+	season: string;
+	summary: string;
 };
 
 export type WorldEvent = {
@@ -55,6 +63,7 @@ export type WorldPerson = {
 	zone?: string;
 	date?: string;
 	catchup: boolean;
+	overridden?: boolean;
 	status: string;
 	headline: string;
 	goal: string | null;
@@ -65,6 +74,7 @@ export type WorldPerson = {
 	pending: number;
 	completed: number;
 	anchors?: WorldAnchors;
+	seasonDigests?: SeasonDigest[];
 	episodes: WorldEpisode[];
 	events?: WorldEvent[];
 };
@@ -110,14 +120,24 @@ export type BudgetGauge = {
 	heldPct: number;
 };
 
+export type AdminPersonaPrompts = {
+	world: string;
+	stage1: string;
+	stage2: string;
+	stage3: string;
+};
+
 export type AdminPersonaDetail = {
 	id: string;
 	version: number;
 	asOf: string;
+	overridden?: boolean;
 	profile: {
 		name: string;
 		handle: string;
 		language: string;
+		languageVariety?: string;
+		voiceRegister?: string;
 		gender: string;
 		birthDate: string;
 		age: number;
@@ -167,6 +187,43 @@ export type AdminPersonaDetail = {
 	trusted: { key: string; minToneStage: number; detail: string }[];
 	boundaries: string[];
 	photoCatalog: { id: string; tags: string[]; caption: string }[];
+	prompts?: AdminPersonaPrompts;
+};
+
+export type PersonaOverridePatch = {
+	quote?: string;
+	aboutNative?: string;
+	about?: string;
+	hometownNote?: string;
+	languageVariety?: string;
+	voiceRegister?: string;
+	traits?: string[];
+	replyTempo?: string;
+	scheduleProfile?: string;
+	photoCadence?: string;
+	paceLabel?: string;
+	interests?: string[];
+	dislikes?: string[];
+	routine?: string;
+	moneyUsual?: string;
+	moneyException?: string;
+	people?: { id: string; relationship: string; history: string }[];
+	voiceRegisterNote?: string;
+	lengthRhythm?: string;
+	avoids?: string[];
+	boundaries?: string[];
+	trusted?: { key: string; minToneStage: number; detail: string }[];
+	sampleLetters?: {
+		ordinaryDay?: string;
+		afterLongSilence?: string;
+		disagreementOrBoundary?: string;
+	};
+};
+
+export type DryRunResult = {
+	reply: string;
+	model: string;
+	prompt: string;
 };
 
 export function schedulerLabel(scheduler: string): string {
@@ -210,6 +267,9 @@ export function callPurposeLabel(purpose: string): string {
 	if (purpose === 'world_tick') {
 		return '일상 갱신';
 	}
+	if (purpose === 'admin_dry_run') {
+		return '답장 테스트';
+	}
 	return purpose || '기타';
 }
 
@@ -225,6 +285,8 @@ export function callReasonLabel(reason: string): string {
 			return '휴면 복귀 요약';
 		case 'world_tick_manual':
 			return '수동 일상 갱신';
+		case 'admin_dry_run':
+			return '답장 테스트';
 		default:
 			return reason || '기타';
 	}
@@ -299,6 +361,262 @@ export function photoCadenceLabel(cadence: string): string {
 		default:
 			return cadence || '미지정';
 	}
+}
+
+export const TRAIT_EDITOR_OPTIONS = [
+	'이모지 적음',
+	'담백함',
+	'장난기',
+	'답장 며칠',
+	'반말'
+] as const;
+
+export const JA_VARIETY_OPTIONS = [
+	{ value: 'ja_standard', label: '표준어 (도쿄)' },
+	{ value: 'ja_kansai', label: '간사이벤' },
+	{ value: 'ja_kyushu', label: '규슈' },
+	{ value: 'ja_chugoku_shikoku', label: '주고쿠 · 시코쿠' },
+	{ value: 'ja_tohoku_hokkaido', label: '도호쿠 · 홋카이도' },
+	{ value: 'ja_chubu_hokuriku', label: '주부 · 호쿠리쿠' },
+	{ value: 'ja_okinawa', label: '오키나와' }
+] as const;
+
+export const EN_VARIETY_OPTIONS = [
+	{ value: 'en_us', label: '미국식' },
+	{ value: 'en_uk', label: '영국식' },
+	{ value: 'en_au', label: '호주식' },
+	{ value: 'en_nz', label: '뉴질랜드식' },
+	{ value: 'en_ca', label: '캐나다식' },
+	{ value: 'en_ie', label: '아일랜드식' },
+	{ value: 'en_sg', label: '싱가포르식' },
+	{ value: 'en_eu', label: '유럽권' }
+] as const;
+
+export const BASE_REGISTER_OPTIONS = [
+	{ value: 'casual', label: '편한 반말 · 구어' },
+	{ value: 'polite_everyday', label: '일상 존댓말' },
+	{ value: 'dry_understated', label: '담백 · 절제' }
+] as const;
+
+export const RELATIONSHIP_STAGES = [
+	{
+		stage: 1,
+		title: '1단계 · 첫인사',
+		condition: '기본 상태',
+		unlock: '공개 프로필 · 일상 · 관심사'
+	},
+	{
+		stage: 2,
+		title: '2단계 · 친숙',
+		condition: '4회 왕복 · 7일 경과',
+		unlock: '가벼운 속내 해금'
+	},
+	{
+		stage: 3,
+		title: '3단계 · 깊은 신뢰',
+		condition: '10회 왕복 · 21일 경과',
+		unlock: '깊은 고민 · 속내 해금'
+	}
+] as const;
+
+export function varietyOptionsFor(language: string) {
+	return language === 'en' ? EN_VARIETY_OPTIONS : JA_VARIETY_OPTIONS;
+}
+
+export function registerOptionsFor(language: string) {
+	return language === 'en'
+		? [...BASE_REGISTER_OPTIONS, { value: 'posh_rp', label: '영국 격식체' }]
+		: [...BASE_REGISTER_OPTIONS, { value: 'refined_keigo', label: '정중한 경어' }];
+}
+
+export function varietyLabel(value?: string): string {
+	if (!value) {
+		return '기본';
+	}
+	const found = [...JA_VARIETY_OPTIONS, ...EN_VARIETY_OPTIONS].find((item) => item.value === value);
+	return found ? found.label : value;
+}
+
+export function registerLabel(value?: string): string {
+	if (!value) {
+		return '기본';
+	}
+	const found = [
+		...BASE_REGISTER_OPTIONS,
+		{ value: 'posh_rp', label: '영국 격식체' },
+		{ value: 'refined_keigo', label: '정중한 경어' }
+	].find((item) => item.value === value);
+	return found ? found.label : value;
+}
+
+export function tickFailureReasonLabel(reason?: string): string {
+	switch (reason) {
+		case 'paused':
+			return '개별 정지 상태라 실행할 수 없어요. 먼저 재개해 주세요.';
+		case 'retrying':
+			return '재시도 대기 중이에요. 백오프 해제·재시도로 바로 돌릴 수 있어요.';
+		case 'budget_limit':
+			return '월 예산이 부족하거나 AI 실행이 일시중지 상태예요.';
+		case 'scheduler_inactive':
+			return '자동 일정이 휴면·대기 상태라 수동 틱을 실행할 수 없어요.';
+		case 'worker_disabled':
+			return '서버 워커가 꺼져 있어 실행할 수 없어요.';
+		case 'ai_error':
+			return 'AI 응답 처리 중 오류가 발생했어요. 잠시 후 다시 시도해 주세요.';
+		default:
+			return '수동 틱을 실행하지 못했어요. 호출 중지·예산·워커 상태를 확인해 주세요.';
+	}
+}
+
+function resolvePromptFields(detail: AdminPersonaDetail, override: PersonaOverridePatch | null) {
+	const p = detail.profile;
+	const b = detail.base;
+	const base = {
+		name: p.name,
+		hometown: p.hometown,
+		country: p.country,
+		city: p.city,
+		quote: p.quote,
+		variety: p.languageVariety ?? '',
+		vRegister: p.voiceRegister ?? '',
+		interests: p.interests,
+		dislikes: p.dislikes,
+		upbringing: b.upbringingAndHabit,
+		work: b.educationAndWork,
+		routine: b.weekdayAndWeekendRoutine,
+		usual: b.moneyContradiction.usual,
+		exception: b.moneyContradiction.exception,
+		people: b.people,
+		boundaries: detail.boundaries,
+		trusted: detail.trusted,
+		registerNote: b.voice.register,
+		lengthRhythm: b.voice.lengthRhythm,
+		humorEmoji: b.voice.humorEmoji,
+		avoids: b.voice.avoids,
+		ordinaryDay: b.voice.sampleLetters.ordinaryDay,
+		afterLongSilence: b.voice.sampleLetters.afterLongSilence,
+		disagreementOrBoundary: b.voice.sampleLetters.disagreementOrBoundary
+	};
+	if (!override) {
+		return base;
+	}
+	const sample = override.sampleLetters;
+	return {
+		...base,
+		...override,
+		variety: override.languageVariety ?? base.variety,
+		vRegister: override.voiceRegister ?? base.vRegister,
+		usual: override.moneyUsual ?? base.usual,
+		exception: override.moneyException ?? base.exception,
+		registerNote: override.voiceRegisterNote ?? base.registerNote,
+		ordinaryDay: sample?.ordinaryDay ?? base.ordinaryDay,
+		afterLongSilence: sample?.afterLongSilence ?? base.afterLongSilence,
+		disagreementOrBoundary: sample?.disagreementOrBoundary ?? base.disagreementOrBoundary
+	};
+}
+
+export function buildPromptPreview(
+	detail: AdminPersonaDetail,
+	override: PersonaOverridePatch | null,
+	mode: 'world' | '1' | '2' | '3'
+): string {
+	const f = resolvePromptFields(detail, override);
+	const lines: string[] = [
+		`이름 — ${f.name}`,
+		`고향 — ${f.hometown}`,
+		`거주 — ${f.country}`,
+		`거주 — ${f.city}`,
+		...f.interests.map((item) => `관심 — ${item}`),
+		...f.dislikes.map((item) => `비관심 — ${item}`),
+		`일상 — ${f.upbringing}`,
+		`일상 — ${f.work}`,
+		`일상 — ${f.routine}`,
+		`일상 — ${f.usual}`,
+		`일상 — ${f.exception}`,
+		...f.people.flatMap((rel) => [`주변 인물 — ${rel.relationship}`, `주변 인물 — ${rel.history}`]),
+		...f.boundaries.map((rule) => `경계 — ${rule}`)
+	];
+	if (mode === 'world') {
+		return lines.join('\n');
+	}
+	const stageNum = Number(mode);
+	lines.push(`짧은 인용 — ${f.quote}`);
+	if (f.variety) {
+		lines.push(`언어 변종 — ${f.variety}`);
+	}
+	if (f.vRegister) {
+		lines.push(`말투 레지스터 — ${f.vRegister}`);
+	}
+	lines.push(
+		`문체 — ${f.registerNote}`,
+		`문체 — ${f.lengthRhythm}`,
+		`문체 — ${f.humorEmoji}`,
+		...f.avoids.map((item) => `금지 — ${item}`),
+		`예시 — ${f.ordinaryDay}`,
+		`예시 — ${f.afterLongSilence}`,
+		`예시 — ${f.disagreementOrBoundary}`,
+		...f.trusted
+			.filter((fact) => stageNum >= fact.minToneStage && stageNum <= 3)
+			.map((fact) => `속내 — ${fact.detail}`)
+	);
+	return lines.join('\n');
+}
+
+export function buildPersonaYamlSnippet(detail: AdminPersonaDetail): string {
+	const p = detail.profile;
+	const b = detail.base;
+	const q = (val: string) => JSON.stringify(val);
+	const list = (items: string[]) => items.map((item) => `    - ${q(item)}`).join('\n');
+	return [
+		`persona_id: ${detail.id}`,
+		'profile:',
+		`  primary_language: ${p.language}`,
+		...(p.languageVariety ? [`  language_variety: ${p.languageVariety}`] : []),
+		...(p.voiceRegister ? [`  voice_register: ${p.voiceRegister}`] : []),
+		`  reply_tempo: ${p.replyTempo}`,
+		`  schedule_profile: ${p.scheduleProfile}`,
+		`  photo_cadence: ${p.photoCadence}`,
+		'  traits:',
+		list(p.traits),
+		`  short_quote: ${q(p.quote)}`,
+		`  about_me_native: ${q(p.aboutNative ?? '')}`,
+		`  about_me: ${q(p.about)}`,
+		`  hometown_note: ${q(p.hometownNote)}`,
+		'  interests:',
+		list(p.interests),
+		'  dislikes:',
+		list(p.dislikes),
+		'base:',
+		`  weekday_and_weekend_routine: ${q(b.weekdayAndWeekendRoutine)}`,
+		'  money_contradiction:',
+		`    usual_behavior: ${q(b.moneyContradiction.usual)}`,
+		`    exception_and_trigger: ${q(b.moneyContradiction.exception)}`,
+		'  people:',
+		b.people
+			.map(
+				(rel) =>
+					`    - person_id: ${rel.id}\n      relationship_and_name: ${q(rel.relationship)}\n      history_and_current_vibe: ${q(rel.history)}`
+			)
+			.join('\n'),
+		'  voice:',
+		`    register_and_progression: ${q(b.voice.register)}`,
+		`    length_rhythm_and_punctuation: ${q(b.voice.lengthRhythm)}`,
+		'    avoids:',
+		list(b.voice.avoids),
+		'    sample_letters:',
+		`      ordinary_day: ${q(b.voice.sampleLetters.ordinaryDay)}`,
+		`      after_a_long_silence: ${q(b.voice.sampleLetters.afterLongSilence)}`,
+		`      disagreement_or_boundary: ${q(b.voice.sampleLetters.disagreementOrBoundary)}`,
+		'boundaries:',
+		detail.boundaries.map((rule) => `  - ${q(rule)}`).join('\n'),
+		'trusted:',
+		detail.trusted
+			.map(
+				(fact) =>
+					`  - key: ${fact.key}\n    min_tone_stage: ${fact.minToneStage}\n    detail: ${q(fact.detail)}`
+			)
+			.join('\n')
+	].join('\n');
 }
 
 export function personaGenderLabel(gender: string): string {
