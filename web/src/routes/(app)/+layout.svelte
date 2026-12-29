@@ -51,10 +51,10 @@ setAppContext({ mail, goBackOr });
 const desktop = new MediaQuery('(min-width: 1024px)', false);
 const activeTab = $derived(tabForPath(page.url.pathname));
 const isThreadRoute = $derived(page.url.pathname.startsWith('/threads/'));
-const activeThreadId = $derived(
-	isThreadRoute
-		? decodeURIComponent(page.url.pathname.slice('/threads/'.length).split('/')[0] ?? '')
-		: ''
+const isPoolDetailRoute = $derived(page.url.pathname.startsWith('/pool/'));
+const activeThreadId = $derived(isThreadRoute ? (page.params.personaId ?? '') : '');
+const sidebarActiveTab = $derived(
+	isThreadRoute ? '우편함' : isPoolDetailRoute ? '펜팔 찾기' : activeTab
 );
 const showDesktopSidebar = $derived(Boolean(mail.account && !isPublicAppPath(page.url.pathname)));
 const redirectTarget = $derived(
@@ -129,7 +129,7 @@ onMount(() => {
 			<div class="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
 				{#if desktop.current && showDesktopSidebar}
 					<DesktopSidebar
-						activeTab={isThreadRoute ? '우편함' : activeTab}
+						activeTab={sidebarActiveTab}
 						activePath={page.url.pathname}
 						unreadThreads={mail.unreadThreads}
 						unreadNotices={mail.unreadNotices}

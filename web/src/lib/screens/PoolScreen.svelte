@@ -173,7 +173,7 @@ const langOptions = [
 					{/each}
 				</div>
 			{:else}
-				<div class="grid grid-cols-2 gap-2.5 md:grid-cols-3 lg:grid-cols-4 lg:gap-3 xl:grid-cols-5">
+				<div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3 xl:grid-cols-5">
 					{#each filtered as person (person.id)}
 						{@const isActive = activeChatIds.has(person.id)}
 						{@const time = formatLocalTime(person.zone, clockIso)}

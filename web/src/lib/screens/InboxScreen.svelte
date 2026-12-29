@@ -173,7 +173,7 @@ let {
 				{/if}
 			</div>
 
-			{#if !compactDesktop}
+			{#if !compactDesktop && (inboxCards.length > 0 || draftCards.length > 0)}
 				<div class="hidden flex-1 flex-col items-center justify-center p-8 text-center lg:flex">
 					<span class="mb-4 grid size-14 place-items-center rounded-full bg-card text-accent shadow-xs ring-1 ring-hairline" aria-hidden="true">
 						<Mail size={24} strokeWidth={1.8} />

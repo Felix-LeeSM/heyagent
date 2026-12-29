@@ -1409,6 +1409,7 @@ def check_desktop_user_layout(browser, base: str) -> None:
     # 2-pane master-detail on /threads/haruka
     page.goto(f"{base.rstrip('/')}/threads/haruka", wait_until="networkidle")
     assert page.get_by_role("complementary", name="우편함 목록").is_visible()
+    assert page.get_by_role("navigation", name="사이드 메뉴").get_by_role("link", name=re.compile(r"^우편함")).get_attribute("aria-current") == "page"
     page.get_by_role("button", name="편지 쓰기", exact=True).wait_for()
     assert_no_horizontal_overflow(page, "desktop /threads/haruka")
     page.get_by_role("button", name="편지 쓰기", exact=True).click()
@@ -1419,12 +1420,33 @@ def check_desktop_user_layout(browser, base: str) -> None:
     page.keyboard.press("Escape")
     page.locator("[data-slot='sheet']").wait_for(state="detached")
 
+    # Unknown thread id keeps the desktop 2-pane (app) shell and renders not-found state
+    page.goto(f"{base.rstrip('/')}/threads/unknown-id", wait_until="networkidle")
+    assert page.get_by_role("complementary", name="우편함 목록").is_visible()
+    page.get_by_role("heading", name="편지함을 찾을 수 없어요", exact=True).wait_for()
+
     for path in ("/pool", "/pool/haruka", "/notes", "/profile", "/notifications", "/landing", "/login"):
         page.goto(f"{base.rstrip('/')}{path}", wait_until="networkidle")
         assert_no_horizontal_overflow(page, f"desktop {path}")
         if path == "/pool":
             page.get_by_role("button", name="2열 보기", exact=True).click()
             assert_no_horizontal_overflow(page, "desktop /pool grid")
+        if path == "/pool/haruka":
+            assert page.get_by_role("navigation", name="사이드 메뉴").get_by_role("link", name="펜팔 찾기", exact=True).get_attribute("aria-current") == "page"
+
+    # Tablet band (768x1024): .phone-frame stays 390px and /pool grid stays 2 columns
+    tablet_ctx = browser.new_context(viewport={"width": 768, "height": 1024})
+    tablet_page = tablet_ctx.new_page()
+    tablet_page.set_default_timeout(5000)
+    tablet_page.on("pageerror", lambda err: errors.append(str(err)))
+    tablet_page.route("**/api/**", handle)
+    tablet_page.goto(f"{base.rstrip('/')}/pool", wait_until="networkidle")
+    tablet_page.get_by_role("button", name="2열 보기", exact=True).click()
+    grid_cols = tablet_page.locator(".grid.grid-cols-2").first.evaluate(
+        "el => getComputedStyle(el).gridTemplateColumns.trim().split(/\\s+/).length"
+    )
+    assert grid_cols == 2, f"tablet 768px /pool grid must stay 2 columns inside 390px frame, got {grid_cols}"
+    tablet_ctx.close()
 
     assert not errors, errors
     context.close()
