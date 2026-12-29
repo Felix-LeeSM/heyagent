@@ -20,7 +20,7 @@ type Call struct {
 	Reason, Persona, Model      string
 	Thread, User, Ref           int64
 	Photos, Attempt, ExtraInput int
-	World, Catchup              bool
+	World, Catchup, DryRun      bool
 }
 
 func (l Ledger) available(ctx context.Context, tx pgx.Tx) (budget.Rates, int64, error) {
@@ -70,13 +70,23 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 		}
 		purpose := "reply"
 		var thread, user any = c.Thread, c.User
-		if c.World {
+		switch {
+		case c.DryRun:
+			if c.Thread != 0 || c.User != 0 || c.Persona == "" {
+				return budget.ErrLimit
+			}
+			purpose = "admin_dry_run"
+			c.Reason = "admin_dry_run"
+			c.Ref = 0
+			c.Attempt = 1
+			thread, user = nil, nil
+		case c.World:
 			if c.Thread != 0 || c.User != 0 {
 				return budget.ErrLimit
 			}
 			purpose = "world_tick"
 			thread, user = nil, nil
-		} else {
+		default:
 			var previous int
 			if err = tx.QueryRow(ctx, "SELECT coalesce(max(attempt_no),0) FROM ai_budget_ledger WHERE purpose='reply' AND ref_id=$1", c.Ref).Scan(&previous); err != nil {
 				return err
@@ -113,13 +123,23 @@ func (l Ledger) ReserveLocalWith(ctx context.Context, c Call, claim func(pgx.Tx)
 		}
 		purpose := "reply"
 		var thread, user any = c.Thread, c.User
-		if c.World {
+		switch {
+		case c.DryRun:
+			if c.Thread != 0 || c.User != 0 || c.Persona == "" {
+				return budget.ErrLimit
+			}
+			purpose = "admin_dry_run"
+			c.Reason = "admin_dry_run"
+			c.Ref = 0
+			c.Attempt = 1
+			thread, user = nil, nil
+		case c.World:
 			if c.Thread != 0 || c.User != 0 {
 				return budget.ErrLimit
 			}
 			purpose = "world_tick"
 			thread, user = nil, nil
-		} else {
+		default:
 			var previous int
 			if err := tx.QueryRow(ctx, "SELECT coalesce(max(attempt_no),0) FROM ai_budget_ledger WHERE purpose='reply' AND ref_id=$1", c.Ref).Scan(&previous); err != nil {
 				return err

@@ -57,9 +57,22 @@ func (m Mail) find(id string) (persona.Sheet, bool) {
 func (m Mail) people(w http.ResponseWriter, r *http.Request, a auth.Account) {
 	q := r.URL.Query()
 	targetID := r.PathValue("id")
+	overrides, err := m.World.ListOverrides(r.Context())
+	if err != nil {
+		unavailable(w)
+		return
+	}
 	selected := make([]persona.Sheet, 0, len(m.Roster))
 	ids := make([]string, 0, len(m.Roster))
 	for _, s := range m.Roster {
+		if patch, ok := overrides[s.PersonaID]; ok {
+			merged, applyErr := s.ApplyOverride(patch)
+			if applyErr != nil {
+				unavailable(w)
+				return
+			}
+			s = merged
+		}
 		p := s.Profile
 		if s.PersonaID == "" || targetID != "" && s.PersonaID != targetID || q.Get("language") != "" && p.PrimaryLanguage != q.Get("language") || q.Get("variety") != "" && p.LanguageVariety != q.Get("variety") || q.Get("register") != "" && p.VoiceRegister != q.Get("register") || q.Get("trait") != "" && !slices.Contains(p.Traits, q.Get("trait")) {
 			continue

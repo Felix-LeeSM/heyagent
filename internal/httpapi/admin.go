@@ -9,6 +9,7 @@ import (
 	billing "github.com/Felix-LeeSM/heyagent/internal/budget/store"
 	mail "github.com/Felix-LeeSM/heyagent/internal/letters/store"
 	"github.com/Felix-LeeSM/heyagent/internal/persona"
+	"github.com/Felix-LeeSM/heyagent/internal/world"
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
 )
 
@@ -166,8 +167,16 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 	}
 	people := make([]adminPersonaView, 0, len(states))
 	for _, st := range states {
+		if st.SeasonDigests == nil {
+			st.SeasonDigests = []world.SeasonDigest{}
+		}
 		if st.Episodes == nil {
 			st.Episodes = []public.AdminEpisode{}
+		}
+		for i := range st.Episodes {
+			if st.Episodes[i].Keywords == nil {
+				st.Episodes[i].Keywords = []string{}
+			}
 		}
 		if st.Events == nil {
 			st.Events = []public.AdminEvent{}
@@ -213,19 +222,7 @@ func textsOf(items []persona.NaturalText) []string {
 	return out
 }
 
-func (a API) personaDetail(w http.ResponseWriter, r *http.Request, roster []persona.Sheet) {
-	id := r.PathValue("id")
-	var found *persona.Sheet
-	for i := range roster {
-		if roster[i].PersonaID == id && id != "" {
-			found = &roster[i]
-			break
-		}
-	}
-	if found == nil {
-		w.WriteHeader(http.StatusNotFound)
-		return
-	}
+func personaDetailView(found persona.Sheet, overridden bool) map[string]any {
 	p := found.Profile
 	b := found.Base
 	wstate := found.InitialWorldState
@@ -253,14 +250,17 @@ func (a API) personaDetail(w http.ResponseWriter, r *http.Request, roster []pers
 			"caption": photo.DefaultCaption.Text,
 		})
 	}
-	respond(w, map[string]any{
-		"id":      found.PersonaID,
-		"version": found.Version,
-		"asOf":    found.AsOf,
+	return map[string]any{
+		"id":         found.PersonaID,
+		"version":    found.Version,
+		"asOf":       found.AsOf,
+		"overridden": overridden,
 		"profile": map[string]any{
 			"name":               p.DisplayName.Text,
 			"handle":             p.Handle,
 			"language":           p.PrimaryLanguage,
+			"languageVariety":    p.LanguageVariety,
+			"voiceRegister":      p.VoiceRegister,
 			"gender":             p.Gender,
 			"birthDate":          p.BirthDate,
 			"age":                p.DisplayAge,
@@ -317,5 +317,32 @@ func (a API) personaDetail(w http.ResponseWriter, r *http.Request, roster []pers
 		"trusted":      trusted,
 		"boundaries":   textsOf(found.Boundaries),
 		"photoCatalog": photos,
-	})
+		"prompts": map[string]string{
+			"world":  found.WorldPrompt(),
+			"stage1": found.Prompt(1),
+			"stage2": found.Prompt(2),
+			"stage3": found.Prompt(3),
+		},
+	}
+}
+
+func (a API) personaDetail(w http.ResponseWriter, r *http.Request, roster []persona.Sheet) {
+	id := r.PathValue("id")
+	var found *persona.Sheet
+	for i := range roster {
+		if roster[i].PersonaID == id && id != "" {
+			found = &roster[i]
+			break
+		}
+	}
+	if found == nil {
+		w.WriteHeader(http.StatusNotFound)
+		return
+	}
+	eff, overridden, err := a.World.EffectiveSheet(r.Context(), *found)
+	if err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
+	respond(w, personaDetailView(eff, overridden))
 }

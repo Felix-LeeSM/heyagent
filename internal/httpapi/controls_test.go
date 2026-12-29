@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -16,9 +17,11 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/budget"
 	billing "github.com/Felix-LeeSM/heyagent/internal/budget/store"
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
+	"github.com/Felix-LeeSM/heyagent/internal/genai/gemini"
 	mail "github.com/Felix-LeeSM/heyagent/internal/letters/store"
 	"github.com/Felix-LeeSM/heyagent/internal/persona"
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
+	"github.com/Felix-LeeSM/heyagent/personas"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -109,5 +112,110 @@ INSERT INTO letters(thread_id,seq,sender,paragraphs,original_text,deliver_at,del
 	var ok bool
 	if err := p.QueryRow(ctx, `SELECT (SELECT status='paused' FROM persona_world_state) AND (SELECT monthly_limit_micros=10 AND ai_calls_paused FROM app_settings) AND EXISTS(SELECT FROM reply_jobs j JOIN reply_job_inputs i ON i.job_id=j.id WHERE j.status='queued' AND j.id<>10)`).Scan(&ok); err != nil || !ok {
 		t.Fatal(err)
+	}
+}
+
+type localTransport struct {
+	target *url.URL
+	base   http.RoundTripper
+}
+
+func (t localTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	clone := r.Clone(r.Context())
+	clone.URL.Scheme = t.target.Scheme
+	clone.URL.Host = t.target.Host
+	return t.base.RoundTrip(clone)
+}
+
+func TestAdminMemoryOverrideAndDryRun(t *testing.T) {
+	p := dbtest.Open(t)
+	ctx := t.Context()
+	sheets, err := personas.All()
+	if err != nil || len(sheets) == 0 {
+		t.Fatal(err)
+	}
+	base := sheets[0]
+	now := time.Date(2026, 12, 29, 4, 0, 0, 0, time.UTC)
+	if err := public.SeedWorld(ctx, p, now, []persona.Sheet{base}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, `INSERT INTO users(id,is_admin) VALUES(1,false),(2,true)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,milestone_note,keywords) VALUES($1,1,'2026-12-28','routine_variation','초기 에피소드','초기 사건',ARRAY['tea'])`, base.PersonaID); err != nil {
+		t.Fatal(err)
+	}
+	tokens := []string{"", base64.RawURLEncoding.EncodeToString(make([]byte, 32)), base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{2}, 32))}
+	for _, id := range []int{1, 2} {
+		if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,$2,now(),now()+interval '1 hour')", auth.Digest(tokens[id]), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{\"reply\":\"こんにちは、テストの返事です。\"}"}]}}],"usageMetadata":{"promptTokenCount":20,"candidatesTokenCount":12,"totalTokenCount":32,"serviceTier":"flex"}}`))
+	}))
+	defer srv.Close()
+	dest, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := http.DefaultTransport
+	http.DefaultTransport = localTransport{target: dest, base: srv.Client().Transport}
+	defer func() { http.DefaultTransport = old }()
+
+	l := billing.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000, Output: 1000}}}
+	if err := l.Configure(ctx, 1000000, []string{"gemini-test"}, false); err != nil {
+		t.Fatal(err)
+	}
+	a := API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}, Budget: l}
+	mux := http.NewServeMux()
+	a.RegisterAudit(mux, []persona.Sheet{base}, true, "gemini-test")
+	c := Controls{API: a, Ledger: l}
+	c.Worker.World = public.Worker{
+		Pool:   p,
+		Client: gemini.New(l, "synthetic"),
+		Model:  "gemini-test",
+		Roster: []persona.Sheet{base},
+		Clock:  func() time.Time { return now },
+	}
+	c.Register(mux)
+
+	req := func(user int, method, path, body string, want int) string {
+		t.Helper()
+		r := httptest.NewRequestWithContext(ctx, method, "/api/admin/"+path, strings.NewReader(body))
+		r.Header.Set("Origin", auth.Origin)
+		r.Header.Set("Cookie", sessionCookie+"="+tokens[user])
+		w := httptest.NewRecorder()
+		Protect(mux).ServeHTTP(w, r)
+		if w.Code != want {
+			t.Fatalf("%s %s: got %d, want %d body=%s", method, path, w.Code, want, w.Body.String())
+		}
+		return w.Body.String()
+	}
+
+	req(1, "PATCH", "world/"+base.PersonaID+"/scene", `{"headline":"h","anchors":{}}`, 401)
+	req(2, "PATCH", "world/"+base.PersonaID+"/scene", `{"headline":"수정된 근황","goal":"수정 목표","anchors":{"meal":"빵","commute":"도보","detail":"노트"}}`, 204)
+	req(2, "PUT", "world/"+base.PersonaID+"/seasons", `{"digests":[{"season":"2026년 가을","summary":"요약"}]}`, 204)
+	req(2, "PATCH", "world/"+base.PersonaID+"/episodes/1", `{"text":"수정된 에피소드","milestone":"새 사건","keywords":["차"]}`, 204)
+	req(2, "DELETE", "world/"+base.PersonaID+"/episodes/1", "", 204)
+
+	body := req(2, "PUT", "personas/"+base.PersonaID+"/override", `{"quote":"새 한 줄 소개"}`, 200)
+	if !strings.Contains(body, `"overridden":true`) || !strings.Contains(body, `"quote":"새 한 줄 소개"`) || !strings.Contains(body, `"prompts"`) {
+		t.Fatalf("unexpected override response: %s", body)
+	}
+	req(2, "POST", "personas/"+base.PersonaID+"/dry-run", `{"stage":2,"letter":"안녕하세요!"}`, 200)
+	var dryCount int
+	if err := p.QueryRow(ctx, `SELECT count(*) FROM ai_budget_ledger WHERE purpose='admin_dry_run' AND status='settled'`).Scan(&dryCount); err != nil || dryCount != 1 {
+		t.Fatalf("expected 1 settled admin_dry_run ledger row, got %d err=%v", dryCount, err)
+	}
+	req(2, "DELETE", "personas/"+base.PersonaID+"/override", "", 204)
+
+	// Confirm structured conflict reason JSON when paused.
+	req(2, "PATCH", "world/"+base.PersonaID+"/pause", `{"paused":true}`, 204)
+	tickBody := req(2, "POST", "world/"+base.PersonaID+"/tick", `{"clearBackoff":true}`, 409)
+	if !strings.Contains(tickBody, `"reason":"paused"`) {
+		t.Fatalf("expected paused reason, got %s", tickBody)
 	}
 }

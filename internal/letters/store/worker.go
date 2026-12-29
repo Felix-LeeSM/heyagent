@@ -78,8 +78,13 @@ func (w Worker) Once(ctx context.Context) error {
 func (w Worker) generate(ctx context.Context, j Job, i int) error {
 	p := w.World.Pool
 	s := w.World.Roster[i]
+	eff, _, err := (public.Store{Pool: p}).EffectiveSheet(ctx, s)
+	if err != nil {
+		return err
+	}
+	s = eff
 	var b bundle
-	err := pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
+	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		if err := public.Settle(ctx, tx, j.Persona, w.World.Clock()); err != nil {
 			return err
 		}
