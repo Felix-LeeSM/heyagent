@@ -59,7 +59,8 @@ onMount(() => {
 	<div class="flex min-h-0 flex-1 flex-col bg-canvas">
 		<TabHeader title="내 프로필" {unreadNotices} {onOpenAlerts} />
 
-		<div class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-3 pt-3 pb-4">
+		<div class="min-h-0 flex-1 overflow-y-auto px-3 pt-3 pb-4 lg:px-6 lg:py-5">
+			<div class="mx-auto flex w-full max-w-2xl flex-col gap-3">
 			{#if ctrl.message}
 				<p role="alert" class="rounded-tile bg-error-bg px-3 py-2 text-caption font-semibold text-error-ink">
 					{ctrl.message}
@@ -194,24 +195,27 @@ onMount(() => {
 					</Button>
 				{/if}
 			{/if}
+			</div>
 		</div>
 
 		{#if ctrl.view === 'show'}
 			<div
 				role="group"
 				aria-label="내 프로필 하단 작업"
-				class="flex shrink-0 items-center gap-2 border-t border-hairline bg-card px-3 pt-2.5 pb-2.5"
+				class="shrink-0 border-t border-hairline bg-card px-3 pt-2.5 pb-2.5 lg:px-6"
 			>
-				<Button
-					class="min-h-11 w-full rounded-tile text-sm"
-					onclick={() => {
-						ctrl.view = 'edit';
-						ctrl.message = '';
-					}}
-				>
-					<Pencil size={15} strokeWidth={2.2} aria-hidden="true" />
-					<span>프로필 수정</span>
-				</Button>
+				<div class="mx-auto flex w-full max-w-2xl items-center gap-2">
+					<Button
+						class="min-h-11 w-full rounded-tile text-sm"
+						onclick={() => {
+							ctrl.view = 'edit';
+							ctrl.message = '';
+						}}
+					>
+						<Pencil size={15} strokeWidth={2.2} aria-hidden="true" />
+						<span>프로필 수정</span>
+					</Button>
+				</div>
 			</div>
 		{/if}
 	</div>

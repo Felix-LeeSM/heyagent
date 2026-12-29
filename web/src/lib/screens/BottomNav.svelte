@@ -28,7 +28,7 @@ const position = Tween.of(() => Math.max(0, activeIndex), {
 
 <nav
 	aria-label="주 메뉴"
-	class="relative grid h-[calc(58px+env(safe-area-inset-bottom))] shrink-0 grid-cols-4 border-t border-hairline bg-card pb-[env(safe-area-inset-bottom)] text-micro font-bold break-keep select-none"
+	class="relative grid h-[calc(58px+env(safe-area-inset-bottom))] shrink-0 grid-cols-4 border-t border-hairline bg-card pb-[env(safe-area-inset-bottom)] text-micro font-bold break-keep select-none lg:hidden"
 >
 	{#if activeIndex >= 0}
 		<span

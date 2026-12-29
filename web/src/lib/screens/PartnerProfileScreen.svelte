@@ -54,7 +54,7 @@ const paceSentence = $derived(formatPaceText(person.pace));
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
-	<ActionBar class="min-h-13 justify-start gap-1.5 bg-card px-2 py-1.5">
+	<ActionBar class="min-h-13 justify-start gap-1.5 bg-card px-2 py-1.5 lg:px-6">
 		<Button variant="ghost" size="icon" aria-label="이전 화면으로" onclick={onBack}>
 			<ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" />
 		</Button>
@@ -64,41 +64,43 @@ const paceSentence = $derived(formatPaceText(person.pace));
 	</ActionBar>
 
 	<!-- CSS Grid는 overflow-hidden 직계 카드를 min-height:0으로 압축하므로 flex-col + shrink-0을 유지한다 -->
-	<div data-profile-scroll class="flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto pb-5">
-		<section class="grid shrink-0 gap-3 border-b border-hairline bg-accent-soft px-4 pt-5 pb-5">
-			<div class="flex min-w-0 items-center gap-3.5">
-				<Photo
-					photo={avatarPhoto(person.id, '88px')}
-					fallback={person.name}
-					alt=""
-					class="size-22 shrink-0 rounded-panel border border-hairline"
-				/>
-				<div class="grid min-w-0 flex-1 gap-1">
-					<span class="truncate text-lg font-bold text-ink-1" title={person.name}>{person.name}</span>
-					{#if person.handle}
-						{@const handleText = person.handle.startsWith('@') ? person.handle : `@${person.handle}`}
-						<span class="truncate text-caption text-ink-3" title={handleText}>{handleText}</span>
-					{/if}
-					{#if locationLine}
-						<p class="text-caption text-ink-2 [overflow-wrap:anywhere]">{locationLine}</p>
-					{/if}
-					<p class="text-micro font-semibold text-accent tnum">
-						{languageLabel}{localTime ? ` · 지금 ${localTime}` : ''}
-					</p>
+	<div data-profile-scroll class="flex min-h-0 flex-1 flex-col gap-0 overflow-y-auto pb-5 lg:pb-8">
+		<section class="shrink-0 border-b border-hairline bg-accent-soft px-4 pt-5 pb-5 lg:px-6 lg:py-7">
+			<div class="mx-auto grid w-full max-w-4xl gap-3">
+				<div class="flex min-w-0 items-center gap-3.5">
+					<Photo
+						photo={avatarPhoto(person.id, '88px')}
+						fallback={person.name}
+						alt=""
+						class="size-22 shrink-0 rounded-panel border border-hairline"
+					/>
+					<div class="grid min-w-0 flex-1 gap-1">
+						<span class="truncate text-lg font-bold text-ink-1" title={person.name}>{person.name}</span>
+						{#if person.handle}
+							{@const handleText = person.handle.startsWith('@') ? person.handle : `@${person.handle}`}
+							<span class="truncate text-caption text-ink-3" title={handleText}>{handleText}</span>
+						{/if}
+						{#if locationLine}
+							<p class="text-caption text-ink-2 [overflow-wrap:anywhere]">{locationLine}</p>
+						{/if}
+						<p class="text-micro font-semibold text-accent tnum">
+							{languageLabel}{localTime ? ` · 지금 ${localTime}` : ''}
+						</p>
+					</div>
 				</div>
-			</div>
 
-			{#if person.quote}
-				<blockquote
-					lang={nativeLang}
-					class="pp-letter-font m-0 border-l-2 border-accent pl-3 text-caption leading-relaxed text-ink-1 [overflow-wrap:anywhere]"
-				>
-					“{person.quote}”
-				</blockquote>
-			{/if}
+				{#if person.quote}
+					<blockquote
+						lang={nativeLang}
+						class="pp-letter-font m-0 border-l-2 border-accent pl-3 text-caption leading-relaxed text-ink-1 [overflow-wrap:anywhere]"
+					>
+						“{person.quote}”
+					</blockquote>
+				{/if}
+			</div>
 		</section>
 
-		<div class="grid shrink-0 gap-3 px-3 pt-3">
+		<div class="mx-auto grid w-full max-w-4xl shrink-0 gap-3 px-3 pt-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:items-start lg:gap-4 lg:px-6 lg:pt-5">
 			{#if hasBilingualAbout}
 				<Card variant="bordered" class="shrink-0 gap-3 rounded-panel p-4">
 					<h2 class="text-xs font-bold tracking-wide text-ink-3">안녕하세요</h2>
@@ -213,23 +215,25 @@ const paceSentence = $derived(formatPaceText(person.pace));
 	<div
 		role="group"
 		aria-label="프로필 하단 작업"
-		class="flex shrink-0 items-center gap-2 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]"
+		class="shrink-0 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))] lg:px-6"
 	>
-		<Button
-			variant={person.favourite ? 'soft' : 'outline'}
-			size="icon"
-			class="rounded-tile {person.favourite ? 'border border-accent text-accent' : 'text-ink-1'}"
-			aria-label={person.favourite ? '즐겨찾기 해제' : '즐겨찾기'}
-			aria-pressed={person.favourite}
-			disabled={saving}
-			onclick={() => onToggleFavourite(person)}
-		>
-			<Star size={18} strokeWidth={2} fill={person.favourite ? 'currentColor' : 'none'} aria-hidden="true" />
-		</Button>
+		<div class="mx-auto flex w-full max-w-4xl items-center gap-2">
+			<Button
+				variant={person.favourite ? 'soft' : 'outline'}
+				size="icon"
+				class="rounded-tile {person.favourite ? 'border border-accent text-accent' : 'text-ink-1'}"
+				aria-label={person.favourite ? '즐겨찾기 해제' : '즐겨찾기'}
+				aria-pressed={person.favourite}
+				disabled={saving}
+				onclick={() => onToggleFavourite(person)}
+			>
+				<Star size={18} strokeWidth={2} fill={person.favourite ? 'currentColor' : 'none'} aria-hidden="true" />
+			</Button>
 
-		<Button class="min-h-11 min-w-0 flex-1 rounded-tile text-sm" onclick={() => onOpenThread(person)}>
-			<Mail size={16} strokeWidth={2.2} aria-hidden="true" class="shrink-0" />
-			<span>편지함 열기</span>
-		</Button>
+			<Button class="min-h-11 min-w-0 flex-1 rounded-tile text-sm" onclick={() => onOpenThread(person)}>
+				<Mail size={16} strokeWidth={2.2} aria-hidden="true" class="shrink-0" />
+				<span>편지함 열기</span>
+			</Button>
+		</div>
 	</div>
 </div>

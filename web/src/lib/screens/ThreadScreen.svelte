@@ -161,8 +161,8 @@ onDestroy(() => {
 />
 
 <div class="flex min-h-0 flex-1 flex-col bg-canvas">
-	<ActionBar class="relative min-h-14 justify-start gap-1.5 bg-card px-2 py-1.5">
-		<Button variant="ghost" size="icon" aria-label="돌아가기" onclick={close}>
+	<ActionBar class="relative min-h-14 justify-start gap-1.5 bg-card px-2 py-1.5 lg:px-6">
+		<Button variant="ghost" size="icon" class="lg:hidden" aria-label="돌아가기" onclick={close}>
 			<ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" />
 		</Button>
 
@@ -226,8 +226,9 @@ onDestroy(() => {
 
 	<div
 		bind:this={scrollEl}
-		class="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-3 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-4"
+		class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-4 lg:px-6 lg:py-5"
 	>
+		<div class="mx-auto grid w-full max-w-2xl grid-cols-[minmax(0,1fr)] content-start gap-3">
 		{#if ctrl.error}
 			<p role="alert" class="rounded-tile bg-error-bg px-3 py-2 text-caption font-semibold text-error-ink">
 				{ctrl.error}
@@ -402,28 +403,31 @@ onDestroy(() => {
 				</p>
 			{/if}
 		{/if}
+		</div>
 	</div>
 
 	<div
 		role="group"
 		aria-label="편지함 하단 작업"
-		class="shrink-0 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]"
+		class="shrink-0 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))] lg:px-6"
 	>
-		{#if ctrl.hasDraft}
-			<p class="mb-1.5 text-center text-micro font-semibold text-accent">
-				작성 중이던 초안이 저장되어 있어요
-			</p>
-		{/if}
-		<Button
-			class="min-h-11 w-full rounded-tile text-caption"
-			onclick={() => {
-				ctrl.error = '';
-				writing = true;
-			}}
-		>
-			<Mail size={16} strokeWidth={2.2} aria-hidden="true" />
-			<span>편지 쓰기</span>
-		</Button>
+		<div class="mx-auto w-full max-w-2xl">
+			{#if ctrl.hasDraft}
+				<p class="mb-1.5 text-center text-micro font-semibold text-accent">
+					작성 중이던 초안이 저장되어 있어요
+				</p>
+			{/if}
+			<Button
+				class="min-h-11 w-full rounded-tile text-caption"
+				onclick={() => {
+					ctrl.error = '';
+					writing = true;
+				}}
+			>
+				<Mail size={16} strokeWidth={2.2} aria-hidden="true" />
+				<span>편지 쓰기</span>
+			</Button>
+		</div>
 	</div>
 </div>
 

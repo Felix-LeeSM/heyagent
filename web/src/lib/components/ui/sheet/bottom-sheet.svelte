@@ -102,7 +102,7 @@ function handleEnd(): void {
 >
 	<div
 		data-slot="sheet"
-		class="sheet-panel relative flex max-h-[86%] w-full min-w-0 translate-y-(--drag-y) touch-pan-y flex-col overflow-hidden rounded-t-sheet bg-card {dragY > 0
+		class="sheet-panel relative flex max-h-[86%] w-full min-w-0 translate-y-(--drag-y) touch-pan-y flex-col overflow-hidden rounded-t-sheet bg-card lg:mx-auto lg:max-w-xl {dragY > 0
 			? 'transition-none'
 			: ''}"
 		style="--drag-y: {dragY}px"

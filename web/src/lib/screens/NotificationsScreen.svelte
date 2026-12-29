@@ -37,7 +37,7 @@ async function selectItem(item: NoticeItem): Promise<void> {
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
-	<ActionBar class="min-h-13 bg-card px-2 py-1.5">
+	<ActionBar class="min-h-13 bg-card px-2 py-1.5 lg:px-6">
 		<div class="flex min-w-0 items-center gap-1">
 			<Button variant="ghost" size="icon" aria-label="이전 화면으로" onclick={onBack}>
 				<ChevronLeft size={22} strokeWidth={2.2} aria-hidden="true" />
@@ -50,36 +50,38 @@ async function selectItem(item: NoticeItem): Promise<void> {
 	</ActionBar>
 
 	<div class="min-h-0 flex-1 overflow-y-auto">
-		<div class="flex items-center gap-1.5 border-b border-hairline bg-card px-3 py-2" role="group" aria-label="알림 필터">
-			<Button
-				variant="unstyled"
-				size="none"
-				class="min-h-8 rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors {ctrl.filter === 'all'
-					? 'bg-day-active-bg text-day-active-fg'
-					: 'bg-tile text-ink-2 hover:text-ink-1'}"
-				aria-pressed={ctrl.filter === 'all'}
-				onclick={() => {
-					ctrl.filter = 'all';
-				}}
-			>
-				전체 <span class="tnum">{ctrl.items.length}</span>
-			</Button>
-			<Button
-				variant="unstyled"
-				size="none"
-				class="min-h-8 rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors {ctrl.filter === 'unread'
-					? 'bg-day-active-bg text-day-active-fg'
-					: 'bg-tile text-ink-2 hover:text-ink-1'}"
-				aria-pressed={ctrl.filter === 'unread'}
-				onclick={() => {
-					ctrl.filter = 'unread';
-				}}
-			>
-				읽지 않음 <span class="tnum">{ctrl.unreadCount}</span>
-			</Button>
+		<div class="border-b border-hairline bg-card px-3 py-2 lg:px-6" role="group" aria-label="알림 필터">
+			<div class="mx-auto flex w-full max-w-2xl items-center gap-1.5">
+				<Button
+					variant="unstyled"
+					size="none"
+					class="min-h-8 rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors {ctrl.filter === 'all'
+						? 'bg-day-active-bg text-day-active-fg'
+						: 'bg-tile text-ink-2 hover:text-ink-1'}"
+					aria-pressed={ctrl.filter === 'all'}
+					onclick={() => {
+						ctrl.filter = 'all';
+					}}
+				>
+					전체 <span class="tnum">{ctrl.items.length}</span>
+				</Button>
+				<Button
+					variant="unstyled"
+					size="none"
+					class="min-h-8 rounded-full px-3 text-xs font-bold whitespace-nowrap transition-colors {ctrl.filter === 'unread'
+						? 'bg-day-active-bg text-day-active-fg'
+						: 'bg-tile text-ink-2 hover:text-ink-1'}"
+					aria-pressed={ctrl.filter === 'unread'}
+					onclick={() => {
+						ctrl.filter = 'unread';
+					}}
+				>
+					읽지 않음 <span class="tnum">{ctrl.unreadCount}</span>
+				</Button>
+			</div>
 		</div>
 
-		<div class="grid grid-cols-[minmax(0,1fr)] content-start gap-2 px-3 pt-3 pb-4">
+		<div class="mx-auto grid w-full max-w-2xl grid-cols-[minmax(0,1fr)] content-start gap-2 px-3 pt-3 pb-4 lg:px-6 lg:py-5">
 			{#if ctrl.error}
 				<p role="alert" class="rounded-tile bg-error-bg px-3 py-2 text-caption text-error-ink">{ctrl.error}</p>
 			{/if}
@@ -140,15 +142,17 @@ async function selectItem(item: NoticeItem): Promise<void> {
 	<div
 		role="group"
 		aria-label="알림 하단 작업"
-		class="flex shrink-0 items-center gap-2 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))]"
+		class="shrink-0 border-t border-hairline bg-card px-3 pt-2.5 pb-[calc(12px+env(safe-area-inset-bottom))] lg:px-6"
 	>
-		<Button
-			class="min-h-11 w-full rounded-tile text-sm disabled:bg-tile disabled:text-ink-3 disabled:opacity-100"
-			disabled={ctrl.busy || ctrl.unreadCount === 0}
-			onclick={() => void ctrl.markAllRead(onChange)}
-		>
-			<CheckCheck size={15} strokeWidth={2.2} aria-hidden="true" />
-			<span>모두 읽음</span>
-		</Button>
+		<div class="mx-auto flex w-full max-w-2xl items-center gap-2">
+			<Button
+				class="min-h-11 w-full rounded-tile text-sm disabled:bg-tile disabled:text-ink-3 disabled:opacity-100"
+				disabled={ctrl.busy || ctrl.unreadCount === 0}
+				onclick={() => void ctrl.markAllRead(onChange)}
+			>
+				<CheckCheck size={15} strokeWidth={2.2} aria-hidden="true" />
+				<span>모두 읽음</span>
+			</Button>
+		</div>
 	</div>
 </div>
