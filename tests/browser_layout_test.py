@@ -836,7 +836,7 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
         assert not errors, errors
         page.close()
 
-    # /admin/world wide desktop check + content checks
+    # /admin/world wide desktop check + content checks (list-only + bulk bar + inline actions)
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     page.set_default_timeout(5000)
     errors = []
@@ -856,14 +856,14 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
     main_box = page.locator("main").bounding_box()
     assert main_box and main_box["width"] >= 900, f"/admin/world too narrow: {main_box}"
     assert page.locator("table").is_visible(), "world timeline table missing"
-    for text in ("평온", "진전", "해프닝", "오늘의 장면", "식사", "출근길", "일상 단서", "지나온 시간"):
+    assert page.get_by_label("이름 또는 도시 검색").is_visible(), "search input missing"
+    for text in ("평온", "진전", "해프닝", "빠른 작업", "활성 전체 틱"):
         page.get_by_text(text, exact=False).first.wait_for()
-    assert page.locator("article svg[viewBox='0 0 240 120']").count() == 1, "scenic hero SVG missing"
     assert "`" not in page.locator("main").inner_text(), "literal backtick in world view"
     assert not errors, errors
     page.close()
 
-    # /admin/world budget-exhausted check: manual tick button must be disabled when limit == 0
+    # /admin/world budget-exhausted check: inline tick button must be disabled when limit == 0
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     page.set_default_timeout(5000)
     errors = []
@@ -881,7 +881,7 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
         ),
     )
     page.goto(base.rstrip("/") + "/admin/world", wait_until="networkidle")
-    manual_btn = page.get_by_role("button", name="지금 하루 갱신")
+    manual_btn = page.get_by_role("button", name=re.compile(r"지금 하루 갱신")).first
     manual_btn.wait_for(state="visible")
     assert manual_btn.is_disabled(), "지금 하루 갱신 button must be disabled when budget limit is 0"
     assert not errors, errors
@@ -972,8 +972,15 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
     main_box = page.locator("main").bounding_box()
     assert main_box and main_box["width"] >= 900, f"/admin/persona too narrow: {main_box}"
     page.locator("[data-photo-fallback='initial']").first.wait_for(state="visible")
-    for text in ("배경과 일상", "말투와 경계선", "친밀도별 공개 속내", "대표 예시 편지 3통", "일상 사진 목록"):
+    # Default tab: 일상 · 기억
+    for text in ("오늘의 장면", "계절별 연대기", "지나온 시간"):
         page.get_by_text(text, exact=False).first.wait_for()
+    assert page.locator("article svg[viewBox='0 0 240 120']").count() == 1, "scenic hero SVG missing"
+    # Switch to 페르소나 설정 tab
+    page.get_by_role("tab", name="페르소나 설정").click()
+    for text in ("친밀도 단계와 속내 해금", "말투 · 대화 원칙", "공통 안전 원칙 자동 적용", "대표 예시 편지 3통", "프롬프트 미리보기", "한 줄 답장 테스트"):
+        page.get_by_text(text, exact=False).first.wait_for()
+    assert "플러팅" not in page.locator("main").inner_text(), "flirting label must stay excluded"
     assert not errors, errors
     page.close()
 
@@ -1272,24 +1279,23 @@ def check_router_navigation(browser, base: str) -> None:
     page.get_by_role("heading", name="운영 대시보드").wait_for()
     assert page.evaluate("() => window.__spaMarker") == "alive", "expected SPA navigation to /admin"
     assert page.get_by_role("combobox", name="사용할 AI 모델", exact=True).count() == 1
-    page.get_by_role("link", name="펜팔들의 하루", exact=True).click()
+    page.get_by_role("link", name="펜팔 관리", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/admin/world")
-    page.get_by_role("link", name="페르소나 상세", exact=True).first.click()
+    page.get_by_role("link", name=re.compile(r"haruka|はるか")).first.click()
     page.wait_for_url(f"{base.rstrip('/')}/admin/persona?id=haruka")
     page.go_back()
     page.wait_for_url(f"{base.rstrip('/')}/admin/world")
     page.go_back()
     page.wait_for_url(f"{base.rstrip('/')}/admin")
-    page.get_by_role("link", name="페르소나 설정", exact=True).click()
-    page.wait_for_url(f"{base.rstrip('/')}/admin/persona")
     assert page.evaluate("() => window.__spaMarker") == "alive", "expected SPA navigation across /admin/*"
     page.goto(f"{base.rstrip('/')}/landing", wait_until="networkidle")
     page.get_by_role("heading", name="AI와 천천히 펜팔하며 일본어 · 영어 익히기", exact=True).wait_for()
 
     # Deep-link query param on /admin/persona?id=haruka
     page.goto(f"{base.rstrip('/')}/admin/persona?id=haruka", wait_until="networkidle")
-    page.get_by_role("heading", name="페르소나 설정").wait_for()
+    page.get_by_role("tab", name="일상 · 기억").wait_for()
     page.get_by_text("@haruka", exact=False).first.wait_for()
+    page.get_by_role("tab", name="페르소나 설정").click()
     page.get_by_text("テスト紹介", exact=False).first.wait_for()
 
     # Deep-link error state and retry recovery when /api/people fails on /threads/haruka

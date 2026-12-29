@@ -7,8 +7,18 @@ import type {
 	ProfileData,
 	ThreadDetail
 } from '#lib/domain/mail.ts';
-import type { AdminCall, AdminPersonaDetail, AdminReport } from '#lib/domain/operator.ts';
-import { type HttpTransport, httpRequest } from './http.ts';
+import type {
+	AdminCall,
+	AdminPersonaDetail,
+	AdminReport,
+	DryRunResult,
+	PersonaOverridePatch,
+	SeasonDigest,
+	WorldAnchors
+} from '#lib/domain/operator.ts';
+import { ApiError, type HttpTransport, httpRequest } from './http.ts';
+
+export { ApiError };
 
 export type AdminSettingsInput = {
 	limit: number;
@@ -89,8 +99,50 @@ export function createApiClient(request: HttpTransport = httpRequest) {
 				request<void>(`admin/reply-jobs/${encodeURIComponent(jobId)}/abandon`, 'POST'),
 			setPersonaPaused: (personaId: string, paused: boolean) =>
 				request<void>(`admin/world/${encodeURIComponent(personaId)}/pause`, 'PATCH', { paused }),
-			triggerPersonaTick: (personaId: string) =>
-				request<void>(`admin/world/${encodeURIComponent(personaId)}/tick`, 'POST')
+			triggerPersonaTick: (personaId: string, options?: { clearBackoff?: boolean }) =>
+				request<void>(
+					`admin/world/${encodeURIComponent(personaId)}/tick`,
+					'POST',
+					options?.clearBackoff ? { clearBackoff: true } : undefined
+				),
+			updateWorldScene: (
+				personaId: string,
+				input: { headline: string; goal: string | null; anchors: WorldAnchors }
+			) => request<void>(`admin/world/${encodeURIComponent(personaId)}/scene`, 'PATCH', input),
+			updateSeasonDigests: (personaId: string, digests: SeasonDigest[]) =>
+				request<void>(`admin/world/${encodeURIComponent(personaId)}/seasons`, 'PUT', { digests }),
+			updateEpisode: (
+				personaId: string,
+				seq: number,
+				input: { text: string; milestone: string | null; keywords: string[] }
+			) =>
+				request<void>(
+					`admin/world/${encodeURIComponent(personaId)}/episodes/${encodeURIComponent(String(seq))}`,
+					'PATCH',
+					input
+				),
+			deleteEpisode: (personaId: string, seq: number) =>
+				request<void>(
+					`admin/world/${encodeURIComponent(personaId)}/episodes/${encodeURIComponent(String(seq))}`,
+					'DELETE'
+				),
+			savePersonaOverride: (personaId: string, patch: PersonaOverridePatch) =>
+				request<AdminPersonaDetail>(
+					`admin/personas/${encodeURIComponent(personaId)}/override`,
+					'PUT',
+					patch
+				),
+			resetPersonaOverride: (personaId: string) =>
+				request<void>(`admin/personas/${encodeURIComponent(personaId)}/override`, 'DELETE'),
+			dryRunPersonaReply: (
+				personaId: string,
+				input: { stage: 1 | 2 | 3; letter: string; override?: PersonaOverridePatch }
+			) =>
+				request<DryRunResult>(
+					`admin/personas/${encodeURIComponent(personaId)}/dry-run`,
+					'POST',
+					input
+				)
 		}
 	};
 }

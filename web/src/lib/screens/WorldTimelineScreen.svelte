@@ -1,27 +1,23 @@
 <script lang="ts">
 import {
-	BookOpen,
+	AlertTriangle,
 	CalendarDays,
-	Camera,
 	Clock3,
-	CookingPot,
-	Pause,
-	Play,
+	RotateCcw,
+	Search,
 	ShieldCheck,
-	Sparkles,
-	UserRound,
 	Zap
 } from '@lucide/svelte';
 import { onMount } from 'svelte';
 import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
+import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
+import { Input } from '#lib/components/ui/input/index.ts';
 import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
 import {
 	cyclePercent,
 	densityMeta,
-	eventKindLabel,
-	formatDateTime,
 	personaLabel,
 	personaLanguage,
 	runtimeToneToBadge,
@@ -45,6 +41,8 @@ const ctrl = createOperatorState({
 	notify: (message) => toast.show(message)
 });
 
+let selectedIds = $state<string[]>([]);
+
 const idlePct = $derived(ctrl.runtime ? Math.round((ctrl.runtime.idleDaysLeft / 14) * 100) : 0);
 
 const bannerToneClasses = {
@@ -53,6 +51,95 @@ const bannerToneClasses = {
 	warn: 'border-confirm-ink/25 bg-confirm-bg text-confirm-ink',
 	info: 'border-info-ink/25 bg-info-bg text-info-ink'
 } as const;
+
+const canRunAi = $derived(
+	Boolean(
+		ctrl.report &&
+			!ctrl.report.paused &&
+			ctrl.report.workerEnabled &&
+			ctrl.report.limit > 0 &&
+			ctrl.gauge.spent + ctrl.gauge.held < ctrl.report.limit
+	)
+);
+
+const statusCounts = $derived.by(() => {
+	const counts = { ok: 0, retrying: 0, paused: 0, error: 0 };
+	for (const person of ctrl.report?.people ?? []) {
+		const phase = stageOf(person, ctrl.now);
+		if (phase === '정지') {
+			counts.paused += 1;
+		} else if (phase === '재시도') {
+			counts.retrying += 1;
+		} else if (phase === '오류') {
+			counts.error += 1;
+		} else {
+			counts.ok += 1;
+		}
+	}
+	return counts;
+});
+
+const allFilteredSelected = $derived(
+	ctrl.filteredPeople.length > 0 && ctrl.filteredPeople.every((p) => selectedIds.includes(p.id))
+);
+
+const selectedEligibleIds = $derived(
+	selectedIds.filter((id) => {
+		const p = ctrl.report?.people.find((item) => item.id === id);
+		if (!p) {
+			return false;
+		}
+		const phase = stageOf(p, ctrl.now);
+		return phase !== '정지' && phase !== '오류' && phase !== '재시도';
+	})
+);
+
+const activeFilteredIds = $derived(
+	ctrl.filteredPeople
+		.filter((p) => {
+			const phase = stageOf(p, ctrl.now);
+			return phase !== '정지' && phase !== '오류' && phase !== '재시도';
+		})
+		.map((p) => p.id)
+);
+
+function stageTone(phase: string): 'ok' | 'warn' | 'danger' | 'neutral' | 'info' {
+	if (phase === '정지') {
+		return 'neutral';
+	}
+	if (phase === '오류') {
+		return 'danger';
+	}
+	if (phase === '재시도') {
+		return 'warn';
+	}
+	if (phase === '대기') {
+		return 'info';
+	}
+	return 'ok';
+}
+
+function toggleSelect(id: string): void {
+	if (selectedIds.includes(id)) {
+		selectedIds = selectedIds.filter((item) => item !== id);
+	} else {
+		selectedIds = [...selectedIds, id];
+	}
+}
+
+function toggleSelectAll(): void {
+	if (allFilteredSelected) {
+		const visible = new Set(ctrl.filteredPeople.map((p) => p.id));
+		selectedIds = selectedIds.filter((id) => !visible.has(id));
+	} else {
+		selectedIds = [...new Set([...selectedIds, ...ctrl.filteredPeople.map((p) => p.id)])];
+	}
+}
+
+async function runBulk(ids: string[], label: string): Promise<void> {
+	await ctrl.triggerBulkTick(ids, label);
+	selectedIds = [];
+}
 
 onMount(() => {
 	void ctrl.reload('펜팔 일상 현황을 불러오지 못했어요.');
@@ -66,7 +153,7 @@ onMount(() => {
 <div class="min-h-dvh bg-canvas text-ink-1 [overflow-wrap:anywhere]">
 	<OperatorHeader
 		active="world"
-		title="펜팔들의 하루"
+		title="펜팔 관리"
 		busy={ctrl.busy}
 		onReload={() => void ctrl.reload('펜팔 일상 현황을 불러오지 못했어요.')}
 		{onLogout}
@@ -95,7 +182,9 @@ onMount(() => {
 							</span>
 						</div>
 						<h2 class="text-lg font-bold text-ink-1">{runtime.headline}</h2>
-						<p class="text-caption leading-relaxed text-ink-2">{runtime.detail}</p>
+						<p class="text-caption leading-relaxed text-ink-2">
+							{runtime.detail} · 정상 {statusCounts.ok}명 · 재시도 {statusCounts.retrying}명 · 오류 {statusCounts.error}명 · 정지 {statusCounts.paused}명
+						</p>
 					</div>
 
 					<div class="flex flex-wrap items-center gap-2">
@@ -138,11 +227,22 @@ onMount(() => {
 					<div class="grid gap-0.5">
 						<h2 class="flex items-center gap-2 text-base font-bold text-ink-1">
 							<CalendarDays size={18} class="text-accent" aria-hidden="true" />
-							<span>{report.people.length}명 × 7일 일상 일정표 · 분위기 분포</span>
+							<span>{ctrl.filteredPeople.length}명 × 7일 일상 일정표 · 분위기 분포</span>
 						</h2>
-						<p class="text-micro text-ink-3">예정 시각은 UTC 기준, 완료 기록은 각 펜팔의 현지 날짜 기준이에요.</p>
+						<p class="text-micro text-ink-3">
+							캐릭터 이름을 누르면 일상·기억·설정을 함께 다듬는 통합 상세 화면으로 이동해요.
+						</p>
 					</div>
 					<div class="flex flex-wrap items-center gap-2">
+						<div class="relative w-full sm:w-56">
+							<Search size={14} class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3" aria-hidden="true" />
+							<Input
+								aria-label="이름 또는 도시 검색"
+								placeholder="이름 · 도시 · 직업 검색"
+								class="min-h-10 bg-tile py-2 pr-3 pl-9 text-caption"
+								bind:value={ctrl.worldSearch}
+							/>
+						</div>
 						<div class="w-32">
 							<NativeSelect aria-label="언어 필터" class="min-h-10 bg-tile text-caption font-semibold" bind:value={ctrl.worldLanguage}>
 								<option value="">언어 전체</option>
@@ -161,16 +261,49 @@ onMount(() => {
 					</div>
 				</div>
 
+				<div class="flex flex-wrap items-center justify-between gap-2 rounded-tile border border-hairline bg-tile px-3.5 py-2.5">
+					<div class="flex flex-wrap items-center gap-2 text-caption text-ink-2">
+						<strong class="text-ink-1 tnum">선택 {selectedIds.length}명</strong>
+						<span>·</span>
+						<span>정지·재시도·오류 상태는 일괄 틱에서 자동 제외돼요.</span>
+					</div>
+					<div class="flex flex-wrap items-center gap-2">
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={ctrl.actionBusy || !canRunAi || selectedEligibleIds.length === 0}
+							class="min-h-9 cursor-pointer rounded-tile bg-card"
+							onclick={() => void runBulk(selectedEligibleIds, `선택 ${selectedEligibleIds.length}명 일괄 틱`)}
+						>
+							<Zap size={13} aria-hidden="true" />
+							<span>선택 {selectedEligibleIds.length}명 일괄 틱</span>
+						</Button>
+						<Button
+							size="sm"
+							disabled={ctrl.actionBusy || !canRunAi || activeFilteredIds.length === 0}
+							class="min-h-9 cursor-pointer rounded-tile"
+							onclick={() => void runBulk(activeFilteredIds, `활성 전체 ${activeFilteredIds.length}명 틱`)}
+						>
+							<Zap size={13} aria-hidden="true" />
+							<span>활성 전체 틱 ({activeFilteredIds.length})</span>
+						</Button>
+					</div>
+				</div>
+
 				<div class="overflow-x-auto">
-					<table class="w-full min-w-[45rem] border-collapse text-left text-caption">
+					<table class="w-full min-w-[52rem] border-collapse text-left text-caption">
 						<thead>
 							<tr class="border-b border-hairline text-micro font-bold text-ink-3">
+								<th class="w-9 py-2 pr-1">
+									<Checkbox aria-label="전체 선택" checked={allFilteredSelected} onchange={toggleSelectAll} />
+								</th>
 								<th class="py-2 pr-3">펜팔</th>
 								<th class="px-2 py-2">84시간 주기</th>
 								<th class="px-2 py-2">최근 사건 밀도</th>
 								{#each ctrl.dayColumns as day (day)}
 									<th class="px-1.5 py-2 text-center tnum">{day.slice(5)}</th>
 								{/each}
+								<th class="py-2 pl-3 text-right">빠른 작업</th>
 							</tr>
 						</thead>
 						<tbody>
@@ -178,25 +311,46 @@ onMount(() => {
 								{@const personStage = stageOf(person, ctrl.now)}
 								{@const lang = personaLanguage(person, report.languages)}
 								{@const cyclePct = cyclePercent(person, ctrl.now)}
-								<tr class="border-b border-hairline last:border-b-0 {ctrl.selectedPersona?.id === person.id ? 'bg-accent-soft' : ''}">
+								{@const needsRetry = personStage === '재시도' || personStage === '오류'}
+								<tr class="border-b border-hairline last:border-b-0 hover:bg-tile/50">
+									<td class="py-2.5 pr-1 align-middle">
+										<Checkbox
+											aria-label="{personaLabel(person)} 선택"
+											checked={selectedIds.includes(person.id)}
+											onchange={() => toggleSelect(person.id)}
+										/>
+									</td>
 									<td class="py-2.5 pr-3">
-										<Button
-											variant="unstyled"
-											size="none"
-											class="grid gap-0.5 text-left"
-											onclick={() => {
-												ctrl.selectedPersonaId = person.id;
-											}}
-										>
-											<span class="font-bold text-ink-1 hover:text-accent">{personaLabel(person)}</span>
+										<div class="grid gap-0.5">
+											<div class="flex flex-wrap items-center gap-1.5">
+												<a
+													href={adminPathFor('persona', person.id)}
+													class="font-bold text-ink-1 hover:text-accent hover:underline"
+												>
+													{personaLabel(person)}
+												</a>
+												{#if person.city}
+													<span class="text-micro text-ink-3">{person.city}</span>
+												{/if}
+												<Badge tone={stageTone(personStage)} class="px-1.5 text-micro">{personStage}</Badge>
+												{#if person.overridden}
+													<Badge tone="warn" class="px-1.5 text-micro">수정됨</Badge>
+												{/if}
+											</div>
 											<span class="text-micro text-ink-3">
-												{lang === 'ja' ? 'JA' : lang === 'en' ? 'EN' : lang} · {personStage}
+												{lang === 'ja' ? 'JA' : lang === 'en' ? 'EN' : lang}{person.job ? ` · ${person.job}` : ''}
 											</span>
-										</Button>
+											{#if person.error || personStage === '정지'}
+												<span class="inline-flex items-center gap-1 text-micro font-semibold {personStage === '오류' ? 'text-error-ink' : personStage === '재시도' ? 'text-confirm-ink' : 'text-ink-3'}">
+													<AlertTriangle size={11} class="shrink-0" aria-hidden="true" />
+													<span>{personStage === '정지' ? '개별 정지 상태 · 재개 전까지 실행 제외' : `최근 오류: ${person.error}`}</span>
+												</span>
+											{/if}
+										</div>
 									</td>
 									<td class="px-2 py-2.5">
 										<div class="flex items-center gap-2">
-											<div class="h-1.5 w-20 overflow-hidden rounded-full bg-tile">
+											<div class="h-1.5 w-16 overflow-hidden rounded-full bg-tile">
 												<div class="h-full w-(--w) rounded-full bg-accent" style="--w: {cyclePct}%"></div>
 											</div>
 											<span class="text-micro text-ink-3 tnum">{cyclePct}%</span>
@@ -204,7 +358,7 @@ onMount(() => {
 									</td>
 									<td class="px-2 py-2.5">
 										<div class="flex flex-wrap gap-1">
-											{#each (person.episodes ?? []).slice(0, 6) as ep, idx (`${person.id}-${ep.date}-${idx}`)}
+											{#each (person.episodes ?? []).slice(0, 3) as ep, idx (`${person.id}-${ep.date}-${idx}`)}
 												{@const meta = densityMeta(ep.kind)}
 												<Badge tone={meta.tone} class="px-1.5 text-micro">{meta.label}</Badge>
 											{:else}
@@ -224,10 +378,49 @@ onMount(() => {
 											{/each}
 										</td>
 									{/each}
+									<td class="py-2.5 pl-3 text-right whitespace-nowrap">
+										<div class="inline-flex items-center justify-end gap-1.5">
+											{#if needsRetry}
+												<Button
+													variant="outline"
+													size="sm"
+													disabled={ctrl.actionBusy || !canRunAi}
+													aria-label="{personaLabel(person)} 백오프 해제 재시도"
+													class="min-h-8 cursor-pointer rounded-tile border-confirm-ink/40 bg-confirm-bg px-2 text-micro text-confirm-ink"
+													onclick={() => void ctrl.triggerManualTick(person.id, { clearBackoff: true })}
+												>
+													<RotateCcw size={12} aria-hidden="true" />
+													<span>재시도</span>
+												</Button>
+											{:else}
+												<Button
+													variant="outline"
+													size="sm"
+													disabled={ctrl.actionBusy || !canRunAi || person.status === 'paused'}
+													aria-label="{personaLabel(person)} 지금 하루 갱신"
+													class="min-h-8 cursor-pointer rounded-tile px-2 text-micro"
+													onclick={() => void ctrl.triggerManualTick(person.id)}
+												>
+													<Zap size={12} aria-hidden="true" />
+													<span>틱</span>
+												</Button>
+											{/if}
+											<Button
+												variant="ghost"
+												size="sm"
+												disabled={ctrl.actionBusy}
+												aria-label="{personaLabel(person)} {person.status === 'paused' ? '재개' : '정지'}"
+												class="min-h-8 cursor-pointer rounded-tile px-2 text-micro text-ink-2 hover:bg-tile"
+												onclick={() => void ctrl.togglePersonaPause(person.id, person.status === 'paused')}
+											>
+												{person.status === 'paused' ? '재개' : '정지'}
+											</Button>
+										</div>
+									</td>
 								</tr>
 							{:else}
 								<tr>
-									<td colspan={10} class="py-8 text-center text-caption text-ink-3">
+									<td colspan={12} class="py-8 text-center text-caption text-ink-3">
 										조건에 맞는 캐릭터가 없어요.
 									</td>
 								</tr>
@@ -237,204 +430,13 @@ onMount(() => {
 				</div>
 			</Card>
 
-			<section aria-label="펜팔 선택" class="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
-				{#each ctrl.filteredPeople as person (person.id)}
-					{@const personStage = stageOf(person, ctrl.now)}
-					{@const lang = personaLanguage(person, report.languages)}
-					{@const isSelected = ctrl.selectedPersona?.id === person.id}
-					<Button
-						variant="unstyled"
-						size="none"
-						aria-pressed={isSelected}
-						onclick={() => {
-							ctrl.selectedPersonaId = person.id;
-						}}
-						class="flex min-w-0 flex-col gap-1 rounded-panel border px-3.5 py-3 text-left transition-colors {isSelected
-							? 'border-accent bg-accent-soft ring-1 ring-accent'
-							: 'border-hairline bg-card hover:bg-tile'}"
-					>
-						<span class="flex w-full min-w-0 flex-wrap items-center justify-between gap-1 text-micro text-ink-3">
-							<span class="truncate">{person.city || person.id} · {lang === 'en' ? '영어' : '일본어'}</span>
-							<span class="font-bold text-accent">{personStage}</span>
-						</span>
-						<strong class="truncate text-base font-bold text-ink-1" title={personaLabel(person)}>
-							{personaLabel(person)}{isSelected ? ' ✓' : ''}
-						</strong>
-						<span class="line-clamp-1 text-caption text-ink-2">
-							{person.headline || person.goal || '아직 기록된 근황이 없어요'}
-						</span>
-					</Button>
-				{/each}
-			</section>
-
-			{#if ctrl.selectedPersona}
-				{@const person = ctrl.selectedPersona}
-				{@const lang = personaLanguage(person, report.languages)}
-				{@const cyclePct = cyclePercent(person, ctrl.now)}
-				{@const isPhotoGoal = /렌즈|전시|사진|카메라/.test(person.goal || '')}
-				{@const subtitleParts = [
-					personaLabel(person),
-					person.city,
-					person.job,
-					lang === 'en' ? '영어' : '일본어'
-				].filter(Boolean)}
-				<div class="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
-					<section class="grid min-w-0 gap-5">
-						<article class="grid min-w-0 grid-cols-[minmax(0,1fr)] overflow-hidden rounded-panel border border-hairline bg-card text-card-foreground">
-							<div class="relative isolate overflow-hidden bg-accent px-5 py-6 text-on-accent sm:px-7">
-								<svg aria-hidden="true" viewBox="0 0 240 120" class="absolute right-0 bottom-0 -z-10 h-32 opacity-40 max-sm:opacity-20">
-									<circle cx="167" cy="41" r="24" fill="var(--confirm-bg)"></circle>
-									<path d="M0 120L88 43l20 -1 44 36 56 -13 32 10v45" fill="var(--hairline)"></path>
-									<path d="M68 60l20-17 20 -1 20 17-14 -4 -7 6 -12 -6 -9 7 -7 -5" fill="white"></path>
-									<path d="M0 88Q50 60 130 86T240 82V120H0" fill="var(--accent-hover)"></path>
-									<path d="M0 117Q54 87 126 96T240 76V120H0" fill="var(--ink-1)"></path>
-									<path d="M176 90V74l12-9 12 9v16M208 86V62l13-8 13 8v24" fill="var(--tile)"></path>
-									<path d="M172 75l16-12 16 12M204 63l17-12 17 12" fill="var(--ink-2)"></path>
-									<path d="M65 20q4-3 9 2 4-6 8-4M96 11q4-3 7 2 4-6 8-4" fill="none" stroke="white" stroke-width="1.5"></path>
-								</svg>
-								<div class="flex flex-wrap items-center gap-2 text-caption font-semibold">
-									<span class="[overflow-wrap:anywhere]">{subtitleParts.join(' · ')}</span>
-									<Badge tone="outline" class="border-transparent bg-card/20 text-micro text-on-accent">
-										{stageOf(person, ctrl.now)}
-									</Badge>
-								</div>
-								<h2 class="mt-5 flex items-start gap-2 text-xl font-bold [overflow-wrap:anywhere]">
-									{#if isPhotoGoal}
-										<Camera size={21} class="mt-0.5 shrink-0" aria-hidden="true" />
-									{:else}
-										<CookingPot size={21} class="mt-0.5 shrink-0" aria-hidden="true" />
-									{/if}
-									<span>{person.goal || '아직 설정된 장기 목표가 없어요'}</span>
-								</h2>
-								<div class="mt-3 flex flex-wrap items-center gap-3 text-xs font-bold">
-									<div class="h-1.5 w-44 max-w-2/3 overflow-hidden rounded-full bg-card/25">
-										<div class="h-full w-(--w) rounded-full bg-card" style="--w: {cyclePct}%"></div>
-									</div>
-									<span class="tnum">84시간 주기 {cyclePct}%</span>
-								</div>
-								<div class="mt-4 flex flex-wrap items-center gap-2">
-									<Button
-										variant="outline"
-										size="sm"
-										disabled={ctrl.actionBusy}
-										class="min-h-10 rounded-tile border-transparent bg-card text-ink-1 hover:bg-tile"
-										onclick={() => void ctrl.togglePersonaPause(person.id, person.status === 'paused')}
-									>
-										{#if person.status === 'paused'}
-											<Play size={14} aria-hidden="true" />
-											<span>재개</span>
-										{:else}
-											<Pause size={14} aria-hidden="true" />
-											<span>정지</span>
-										{/if}
-									</Button>
-									<Button
-										variant="outline"
-										size="sm"
-										disabled={ctrl.actionBusy || person.status === 'paused' || report.paused || !report.workerEnabled || report.limit <= 0 || ctrl.gauge.spent + ctrl.gauge.held >= report.limit}
-										class="min-h-10 rounded-tile border-card/40 bg-card/15 text-on-accent hover:bg-card/25"
-										onclick={() => void ctrl.triggerManualTick(person.id)}
-									>
-										<Zap size={14} aria-hidden="true" />
-										<span>지금 하루 갱신</span>
-									</Button>
-									<Button
-										href={adminPathFor('persona', person.id)}
-										variant="outline"
-										size="sm"
-										class="min-h-10 rounded-tile border-card/40 bg-card/15 text-on-accent hover:bg-card/25"
-									>
-										<UserRound size={14} aria-hidden="true" />
-										<span>페르소나 상세</span>
-									</Button>
-								</div>
-							</div>
-
-							<div class="grid gap-3 p-5 text-body leading-relaxed sm:px-7">
-								<h3 class="text-base font-bold text-ink-1">오늘의 장면</h3>
-								<p class="text-sm text-ink-1 [overflow-wrap:anywhere]">
-									{person.headline || '아직 갱신된 한 줄 근황이 없어요.'}
-								</p>
-								<dl class="grid gap-2 text-sm text-ink-2">
-									<div class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
-										<dt class="font-semibold text-accent">식사</dt>
-										<dd class="[overflow-wrap:anywhere]">{person.anchors?.meal || '기록 없음'}</dd>
-									</div>
-									<div class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
-										<dt class="font-semibold text-accent">출근길</dt>
-										<dd class="[overflow-wrap:anywhere]">{person.anchors?.commute || '기록 없음'}</dd>
-									</div>
-									<div class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
-										<dt class="font-semibold text-accent">일상 단서</dt>
-										<dd class="[overflow-wrap:anywhere]">{person.anchors?.detail || '기록 없음'}</dd>
-									</div>
-								</dl>
-								<div class="mt-1 flex flex-wrap items-center gap-2 border-t border-hairline pt-3 text-micro text-ink-3 tnum">
-									<Badge tone="neutral" class="px-2.5 py-1 text-micro font-semibold">관람 예정 {person.pending}건</Badge>
-									<Badge tone="neutral" class="px-2.5 py-1 text-micro font-semibold">완료 {person.completed}건</Badge>
-									<span>다음 갱신: {person.catchup && !person.retry ? '휴면 복귀 요약 대기' : formatDateTime(person.retry || person.next)}</span>
-								</div>
-							</div>
-						</article>
-					</section>
-
-					<section class="grid min-w-0 gap-5">
-						<Card variant="bordered" class="rounded-panel p-5 sm:px-7">
-							<h3 class="mb-4 flex items-center gap-2 text-base font-bold text-ink-1">
-								<BookOpen size={18} class="text-accent" aria-hidden="true" />
-								<span>지나온 시간</span>
-							</h3>
-							<ol class="ml-1 max-h-80 overflow-y-auto">
-								{#each person.episodes ?? [] as ep, idx (`${person.id}-${ep.date}-${idx}`)}
-									{@const meta = densityMeta(ep.kind)}
-									<li class="relative ml-1 border-l border-hairline pl-5 pb-4 last:pb-0">
-										<span class="absolute top-1.5 -left-1 size-2 rounded-full {idx === 0 ? 'bg-accent' : 'bg-hairline'}" aria-hidden="true"></span>
-										<div class="flex flex-wrap items-center gap-1.5">
-											<span class="text-xs font-semibold text-accent tnum">{ep.date}</span>
-											<Badge tone={meta.tone} class="px-1.5 text-micro">{meta.label}</Badge>
-										</div>
-										<p class="mt-1 text-sm leading-relaxed text-ink-1 [overflow-wrap:anywhere]">{ep.text}</p>
-									</li>
-								{:else}
-									<li class="rounded-tile bg-tile px-3 py-6 text-center text-caption text-ink-3">
-										아직 생성된 공용 에피소드가 없어요.
-									</li>
-								{/each}
-							</ol>
-						</Card>
-
-						<Card variant="bordered" class="rounded-panel p-5 sm:px-7">
-							<h3 class="mb-3 flex items-center gap-2 text-base font-bold text-ink-1">
-								<Sparkles size={18} class="text-accent" aria-hidden="true" />
-								<span>추천받은 작품·행사</span>
-							</h3>
-							<div class="grid gap-2">
-								{#each person.events ?? [] as ev, idx (`${ev.workId}-${ev.kind}-${idx}`)}
-									<div class="flex flex-wrap items-center justify-between gap-2 rounded-tile bg-tile px-3 py-2 text-caption">
-										<span class="font-bold text-ink-1 [overflow-wrap:anywhere]">{ev.workId}</span>
-										<span class="flex items-center gap-1.5 text-micro text-ink-3 tnum">
-											<Badge tone="outline" class="text-micro">{eventKindLabel(ev.kind)}</Badge>
-											<span>{ev.date}</span>
-										</span>
-									</div>
-								{:else}
-									<p class="rounded-tile bg-tile px-3 py-4 text-center text-caption text-ink-3">
-										아직 기록된 작품·행사가 없어요.
-									</p>
-								{/each}
-							</div>
-						</Card>
-
-						<p class="flex items-start gap-2 rounded-panel border border-hairline bg-tile p-4 text-caption leading-relaxed text-ink-2">
-							<ShieldCheck size={16} class="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
-							<span>
-								이 화면은 모든 사용자에게 공통으로 보이는 펜팔의 일상 기록(일상 단서, 에피소드, 추천받은 작품·행사)만 표시해요.
-								개인 편지 본문, 표현 노트, 관계 기억, 사용자 첨부 사진, 추천인 정보는 표시하지 않아요.
-							</span>
-						</p>
-					</section>
-				</div>
-			{/if}
+			<p class="flex items-start gap-2 rounded-panel border border-hairline bg-tile p-4 text-caption leading-relaxed text-ink-2">
+				<ShieldCheck size={16} class="mt-0.5 shrink-0 text-accent" aria-hidden="true" />
+				<span>
+					이 화면은 모든 사용자에게 공통으로 적용되는 캐릭터의 공용 일정과 상태만 표시해요.
+					개인 편지 본문, 표현 노트, 관계 기억 원문, 사용자 첨부 사진은 표시하지 않아요.
+				</span>
+			</p>
 		{:else if !ctrl.error}
 			<p class="py-16 text-center text-caption text-ink-3">펜팔 일상을 불러오는 중…</p>
 		{/if}

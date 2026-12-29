@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	type AdminCall,
+	type AdminPersonaDetail,
+	buildPersonaYamlSnippet,
+	buildPromptPreview,
 	callPurposeLabel,
 	callReasonLabel,
 	callStatusLabel,
@@ -13,8 +16,12 @@ import {
 	formatUsd,
 	jobStatusLabel,
 	projectBudgetGauge,
+	registerLabel,
 	schedulerLabel,
-	summarizeCalls
+	summarizeCalls,
+	TRAIT_EDITOR_OPTIONS,
+	tickFailureReasonLabel,
+	varietyLabel
 } from './operator.ts';
 
 const baseCalls: AdminCall[] = [
@@ -127,5 +134,87 @@ describe('domain/operator', () => {
 		expect(callStatusLabel('settled')).toBe('정산 완료');
 		expect(callStatusLabel('released')).toBe('예약 해제');
 		expect(eventKindLabel('watched')).toBe('감상 완료');
+		expect(callPurposeLabel('admin_dry_run')).toBe('답장 테스트');
+		expect(callReasonLabel('admin_dry_run')).toBe('답장 테스트');
+		expect(varietyLabel('ja_kansai')).toBe('간사이벤');
+		expect(registerLabel('refined_keigo')).toBe('정중한 경어');
+		expect(tickFailureReasonLabel('retrying')).toContain('백오프 해제');
+		expect(tickFailureReasonLabel('paused')).toContain('정지');
+		expect(TRAIT_EDITOR_OPTIONS).toEqual(['이모지 적음', '담백함', '장난기', '답장 며칠', '반말']);
+	});
+
+	it('builds prompt preview by relationship stage and serializes YAML snippet', () => {
+		const sample: AdminPersonaDetail = {
+			id: 'aoi',
+			version: 1,
+			asOf: '2026-12-01',
+			profile: {
+				name: 'あおい',
+				handle: '@aoi',
+				language: 'ja',
+				languageVariety: 'ja_kansai',
+				voiceRegister: 'casual',
+				gender: 'female',
+				birthDate: '2000-04-12',
+				age: 26,
+				hometown: '교토',
+				city: '교토',
+				country: '일본',
+				zone: 'Asia/Tokyo',
+				distanceKm: 830,
+				replyTempo: 'half_day_to_day',
+				scheduleProfile: 'weekend_retail',
+				photoCadence: 'frequent',
+				paceLabel: '반나절~하루',
+				traits: ['장난기'],
+				interests: ['동네 맛집'],
+				dislikes: ['장편 영화'],
+				quote: '今日もいい日',
+				aboutNative: '京都の書店です。',
+				about: '교토 서점 직원',
+				hometownNote: '시장 입구 근처',
+				avatarPhotoId: 'aoi-avatar',
+				visualBrief: '자연광'
+			},
+			initialWorldState: {
+				currentStatus: '책 정리 중',
+				activeGoalNote: '계란말이',
+				anchors: { meal: '빵', commute: '도보', detail: '앞치마' }
+			},
+			base: {
+				upbringingAndHabit: '일찍 일어남',
+				educationAndWork: '독립 서점',
+				weekdayAndWeekendRoutine: '주말 근무',
+				moneyContradiction: { usual: '절약', exception: '책' },
+				people: [{ id: 'p1', relationship: '친구', history: '단골' }],
+				voice: {
+					register: '편한 말투',
+					lengthRhythm: '짧게',
+					humorEmoji: '적게',
+					avoids: ['과장'],
+					sampleLetters: {
+						ordinaryDay: 'こんにちは',
+						afterLongSilence: '久しぶり',
+						disagreementOrBoundary: 'ゆっくり話そう'
+					}
+				}
+			},
+			trusted: [
+				{ key: 'k2', minToneStage: 2, detail: 'SECRET_2' },
+				{ key: 'k3', minToneStage: 3, detail: 'SECRET_3' }
+			],
+			boundaries: ['억지 공감 금지'],
+			photoCatalog: [{ id: 'ph1', tags: ['daily'], caption: '사진' }]
+		};
+
+		expect(buildPromptPreview(sample, null, 'world')).not.toContain('언어 변종');
+		expect(buildPromptPreview(sample, null, '1')).not.toContain('SECRET_2');
+		expect(buildPromptPreview(sample, null, '2')).toContain('SECRET_2');
+		expect(buildPromptPreview(sample, null, '2')).not.toContain('SECRET_3');
+		expect(buildPromptPreview(sample, null, '3')).toContain('SECRET_3');
+		expect(buildPromptPreview(sample, { languageVariety: 'ja_kyushu' }, '1')).toContain(
+			'ja_kyushu'
+		);
+		expect(buildPersonaYamlSnippet(sample)).toContain('language_variety: ja_kansai');
 	});
 });
