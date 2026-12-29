@@ -1435,24 +1435,58 @@ def check_desktop_user_layout(browser, base: str) -> None:
     assert send_btn.is_disabled()
     assert_no_horizontal_overflow(page, "desktop /threads/haruka")
 
-    # Typing saves draft and enables send; expand toggles textarea height
+    # Typing saves draft and enables send; expand toggles textarea height without inverted aria-pressed
     compact_box = composer.bounding_box()
     assert compact_box is not None
     composer.fill("인라인 테스트 답장")
     page.get_by_text("임시 저장됨", exact=True).wait_for()
     assert send_btn.is_enabled()
-    page.get_by_role("button", name="크게 쓰기", exact=True).click()
-    page.get_by_role("button", name="기본 크기", exact=True).wait_for()
+    expand_btn = page.get_by_role("button", name="크게 쓰기", exact=True)
+    assert expand_btn.get_attribute("aria-pressed") is None
+    expand_btn.click()
+    collapse_btn = page.get_by_role("button", name="기본 크기", exact=True)
+    collapse_btn.wait_for()
+    assert collapse_btn.get_attribute("aria-pressed") is None
     expanded_box = composer.bounding_box()
     assert expanded_box is not None and expanded_box["height"] > compact_box["height"] + 60, (
         f"expanded textarea should grow visibly: {compact_box} -> {expanded_box}"
     )
     assert_no_horizontal_overflow(page, "desktop /threads/haruka expanded")
-    page.get_by_role("button", name="기본 크기", exact=True).click()
+    collapse_btn.click()
     page.get_by_role("button", name="크게 쓰기", exact=True).wait_for()
 
-    # Sending keeps UI modal-free, posts once, and clears input
-    send_btn.click()
+    # Attach and remove a photo inline
+    import base64
+
+    jpg = page.evaluate(
+        """()=>{let c=document.createElement('canvas'); c.width=400; c.height=300; return c.toDataURL('image/jpeg').split(',')[1]}"""
+    )
+    page.locator("input[type=file]").set_input_files(
+        [{"name": "desktop.jpg", "mimeType": "image/jpeg", "buffer": base64.b64decode(jpg)}]
+    )
+    page.get_by_label("1번째 사진 삭제").wait_for()
+    assert page.get_by_text("사진 첨부 (1/2)", exact=True).is_visible()
+    page.get_by_label("1번째 사진 삭제").click()
+    page.get_by_text("사진 첨부 (0/2)", exact=True).wait_for()
+
+    # IME composing Ctrl/Meta+Enter does not submit; non-composing shortcut submits once
+    dispatch_cmd_enter = """(el, isComposing) => {
+        const ev = new KeyboardEvent('keydown', {
+            key: 'Enter',
+            ctrlKey: true,
+            isComposing,
+            bubbles: true,
+            cancelable: true,
+        });
+        if (isComposing) {
+            Object.defineProperty(ev, 'keyCode', { value: 229 });
+        }
+        el.dispatchEvent(ev);
+    }"""
+    composer.evaluate(dispatch_cmd_enter, True)
+    page.wait_for_timeout(150)
+    assert len(posted_letters) == 0, "IME composing Ctrl+Enter must not submit"
+    composer.evaluate(dispatch_cmd_enter, False)
     page.get_by_text("인라인 테스트 답장", exact=True).wait_for()
     assert len(posted_letters) == 1
     assert composer.input_value() == ""

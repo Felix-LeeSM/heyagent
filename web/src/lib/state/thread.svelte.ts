@@ -120,6 +120,12 @@ export function createThreadState(deps: Partial<ThreadDeps> = {}) {
 		version++;
 	}
 
+	function reset(): void {
+		version++;
+		thread = undefined;
+		error = '';
+	}
+
 	return {
 		get thread() {
 			return thread;
@@ -149,6 +155,7 @@ export function createThreadState(deps: Partial<ThreadDeps> = {}) {
 		partnerLocalLabel,
 		load,
 		sendLetter,
-		cancelPending
+		cancelPending,
+		reset
 	};
 }

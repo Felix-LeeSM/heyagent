@@ -58,7 +58,13 @@ const compose = createComposeState({
 	onSent: () => onSent()
 });
 
+let lastId = '';
+
 $effect(() => {
+	if (id !== lastId) {
+		lastId = id;
+		expanded = false;
+	}
 	compose.syncTarget(accountId, id);
 });
 
@@ -96,7 +102,6 @@ function handleKeydown(event: KeyboardEvent): void {
 				variant="ghost"
 				size="sm"
 				class="-mr-2.5 shrink-0 gap-1.5 px-2.5 text-micro font-semibold text-ink-2 hover:text-ink-1"
-				aria-pressed={expanded}
 				onclick={() => {
 					expanded = !expanded;
 				}}

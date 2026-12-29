@@ -80,10 +80,14 @@ $effect(() => {
 $effect(() => {
 	if (id !== loadedId) {
 		loadedId = id;
+		ctrl.reset();
 		viewing = '';
 		selectedNoteId = undefined;
 		noteSheetOpen = false;
 		writing = false;
+		tappedTimeId = null;
+		hoveredTimeId = null;
+		focusedTimeId = null;
 		void reload();
 	}
 });

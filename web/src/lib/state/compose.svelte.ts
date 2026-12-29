@@ -35,6 +35,8 @@ export function createComposeState(deps: ComposeDeps) {
 
 	let text = $state('');
 	let loadedKey = '';
+	let targetEpoch = 0;
+	let disposed = false;
 	let draftSaved = $state(false);
 	let photos = $state<ComposePhoto[]>([]);
 	let error = $state('');
@@ -58,9 +60,14 @@ export function createComposeState(deps: ComposeDeps) {
 	}
 
 	function syncTarget(accountId: number, personaId: string): void {
+		if (disposed) {
+			return;
+		}
 		const nextKey = `${accountId}:${personaId}`;
 		if (nextKey !== loadedKey) {
 			loadedKey = nextKey;
+			targetEpoch += 1;
+			busy = false;
 			clearPhotos();
 			error = '';
 			const loaded = deps.loadDraft(accountId, personaId);
@@ -81,25 +88,46 @@ export function createComposeState(deps: ComposeDeps) {
 	}
 
 	function dispose(): void {
+		disposed = true;
+		targetEpoch += 1;
 		clearPhotos();
 	}
 
+	function isStale(epoch: number): boolean {
+		return disposed || epoch !== targetEpoch;
+	}
+
+	async function resizeAndAppend(files: File[], epoch: number): Promise<void> {
+		for (const file of files) {
+			const blob = await deps.resizeImage(file);
+			if (isStale(epoch)) {
+				return;
+			}
+			photos.push({ blob, src: createUrl(blob) });
+		}
+	}
+
 	async function addFiles(files: File[]): Promise<void> {
+		if (busy || disposed) {
+			return;
+		}
 		if (files.length + photos.length > COMPOSE_MAX_PHOTOS) {
 			error = '사진은 두 장까지 첨부할 수 있어요.';
 			return;
 		}
+		const epoch = targetEpoch;
 		busy = true;
 		error = '';
 		try {
-			for (const file of files) {
-				const blob = await deps.resizeImage(file);
-				photos.push({ blob, src: createUrl(blob) });
-			}
+			await resizeAndAppend(files, epoch);
 		} catch {
-			error = '사진을 열지 못했어요. 20MB 이하, 가로세로 비율 4대1 이내의 사진을 골라 주세요.';
+			if (!isStale(epoch)) {
+				error = '사진을 열지 못했어요. 20MB 이하, 가로세로 비율 4대1 이내의 사진을 골라 주세요.';
+			}
 		} finally {
-			busy = false;
+			if (!isStale(epoch)) {
+				busy = false;
+			}
 		}
 	}
 
@@ -108,9 +136,10 @@ export function createComposeState(deps: ComposeDeps) {
 		personaId: string,
 		recipientName: string
 	): Promise<boolean> {
-		if (!canSend) {
+		if (!canSend || disposed) {
 			return false;
 		}
+		const epoch = targetEpoch;
 		busy = true;
 		error = '';
 		try {
@@ -120,9 +149,17 @@ export function createComposeState(deps: ComposeDeps) {
 				text,
 				photos.map((p) => p.blob)
 			);
+			const stale = isStale(epoch);
 			if (!res.ok) {
-				error = res.error;
+				if (!stale) {
+					error = res.error;
+				}
 				return false;
+			}
+			if (stale) {
+				deps.onDraftChange?.(false);
+				deps.notify(`${recipientName}님에게 편지를 보냈어요`);
+				return true;
 			}
 			clearPhotos();
 			text = '';
@@ -133,7 +170,9 @@ export function createComposeState(deps: ComposeDeps) {
 			await deps.onSent();
 			return true;
 		} finally {
-			busy = false;
+			if (!isStale(epoch)) {
+				busy = false;
+			}
 		}
 	}
 

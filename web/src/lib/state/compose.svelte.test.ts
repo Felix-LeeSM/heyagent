@@ -150,4 +150,75 @@ describe('state/compose', () => {
 		expect(ctx.afterSendCalls).toBe(1);
 		expect(ctx.sentCalls).toBe(1);
 	});
+
+	it('isolates in-flight send when target changes mid-flight', async () => {
+		let resolveSend!: (value: { ok: boolean; error: string }) => void;
+		const ctx = setup({
+			sendLetter: () =>
+				new Promise((resolve) => {
+					resolveSend = resolve;
+				})
+		});
+		ctx.drafts.set('1:ben', 'Ben draft');
+		ctx.state.syncTarget(1, 'haruka');
+		ctx.state.updateText(1, 'haruka', 'Haruka draft');
+		await ctx.state.addFiles([createFakeFile('h.jpg')]);
+
+		const sending = ctx.state.send(1, 'haruka', 'はるか');
+		expect(ctx.state.busy).toBe(true);
+
+		ctx.state.syncTarget(1, 'ben');
+		expect(ctx.state.busy).toBe(false);
+		expect(ctx.state.text).toBe('Ben draft');
+		expect(ctx.state.photos).toHaveLength(0);
+
+		resolveSend({ ok: true, error: '' });
+		await sending;
+
+		expect(ctx.state.text).toBe('Ben draft');
+		expect(ctx.state.draftSaved).toBe(true);
+		expect(ctx.state.error).toBe('');
+		expect(ctx.sentCalls).toBe(0);
+		expect(ctx.afterSendCalls).toBe(0);
+		expect(ctx.notifications).toEqual(['はるか님에게 편지를 보냈어요']);
+
+		// 실패 응답도 새 대상 composer에 에러를 띄우지 않아야 한다.
+		ctx.state.syncTarget(1, 'haruka');
+		ctx.state.updateText(1, 'haruka', 'Retry');
+		const failing = ctx.state.send(1, 'haruka', 'はるか');
+		ctx.state.syncTarget(1, 'ben');
+		resolveSend({ ok: false, error: '하루카 에러' });
+		expect(await failing).toBe(false);
+		expect(ctx.state.error).toBe('');
+		expect(ctx.state.text).toBe('Ben draft');
+	});
+
+	it('ignores stale resize results on target switch and dispose without creating object URLs', async () => {
+		let resolveResize!: (blob: Blob) => void;
+		let createdUrls = 0;
+		const ctx = setup({
+			resizeImage: () =>
+				new Promise((resolve) => {
+					resolveResize = resolve;
+				}),
+			createObjectUrl: () => `blob:late-${++createdUrls}`
+		});
+		ctx.state.syncTarget(1, 'haruka');
+		const adding = ctx.state.addFiles([createFakeFile('h.jpg')]);
+		ctx.state.syncTarget(1, 'ben');
+		resolveResize(new Blob(['img'], { type: 'image/jpeg' }));
+		await adding;
+
+		expect(ctx.state.photos).toHaveLength(0);
+		expect(ctx.state.busy).toBe(false);
+		expect(createdUrls).toBe(0);
+
+		const addingBeforeDispose = ctx.state.addFiles([createFakeFile('b.jpg')]);
+		ctx.state.dispose();
+		resolveResize(new Blob(['img2'], { type: 'image/jpeg' }));
+		await addingBeforeDispose;
+
+		expect(ctx.state.photos).toHaveLength(0);
+		expect(createdUrls).toBe(0);
+	});
 });
