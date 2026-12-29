@@ -215,6 +215,10 @@ func (s Store) EffectiveSheet(ctx context.Context, base persona.Sheet) (persona.
 	return effectiveSheetWith(ctx, s.Pool, base)
 }
 
+func EffectiveSheetTx(ctx context.Context, tx pgx.Tx, base persona.Sheet) (persona.Sheet, bool, error) {
+	return effectiveSheetWith(ctx, tx, base)
+}
+
 func effectiveSheetWith(ctx context.Context, q queryRower, base persona.Sheet) (persona.Sheet, bool, error) {
 	patch, ok, err := getOverride(ctx, q, base.PersonaID)
 	if err != nil || !ok {

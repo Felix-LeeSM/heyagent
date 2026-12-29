@@ -101,6 +101,20 @@ func (r Rates) AllowsWithExtraInput(available int64, model string, world bool, p
 	return true
 }
 
+func (r Rates) AllowsDryRun(available int64, model string) bool {
+	cost, err := r[model].Maximum(false, 0)
+	if err != nil || available < cost {
+		return false
+	}
+	for _, p := range r {
+		reserve, err := p.Maximum(false, 4)
+		if err != nil || available-cost < reserve {
+			return false
+		}
+	}
+	return true
+}
+
 type Waiting struct {
 	ID            int64
 	Status, Model string

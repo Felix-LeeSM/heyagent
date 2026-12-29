@@ -321,7 +321,7 @@ func (s Store) AdminTransitionJob(ctx context.Context, id int64, action string, 
 		}
 		for _, sheet := range roster {
 			if person == sheet.PersonaID {
-				eff, _, e := (public.Store{Pool: s.Pool}).EffectiveSheet(ctx, sheet)
+				eff, _, e := public.EffectiveSheetTx(ctx, tx, sheet)
 				if e != nil {
 					return e
 				}

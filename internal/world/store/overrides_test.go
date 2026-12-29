@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -85,6 +86,19 @@ VALUES($1,1,'2026-12-28','goal_progress_or_hiccup','initial episode','first mile
 		t.Fatalf("expected ErrNotFound after delete, got %v", err)
 	}
 
+	if _, err := p.Exec(ctx, `INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,keywords)
+SELECT $1, g, DATE '2026-12-01' + (g - 1), 'routine_variation', 'ep ' || g, ARRAY['k']
+FROM generate_series(2, 23) AS g`, base.PersonaID); err != nil {
+		t.Fatal(err)
+	}
+	states, err = s.ListAdminStates(ctx)
+	if err != nil {
+		t.Fatalf("ListAdminStates after bulk insert: %v", err)
+	}
+	if len(states[0].Episodes) != 20 || states[0].Episodes[0].Seq != 23 || states[0].Episodes[19].Seq != 4 {
+		t.Fatalf("expected latest 20 episodes (seq 23..4), got len=%d", len(states[0].Episodes))
+	}
+
 	quote := "overridden quote"
 	merged, err := s.UpsertOverride(ctx, base, persona.OverridePatch{Quote: &quote})
 	if err != nil {
@@ -159,5 +173,133 @@ func TestManualForceTickClearsRetryingBackoff(t *testing.T) {
 	}
 	if status != "ok" || attempts != 0 {
 		t.Fatalf("expected ok/0 after manual_force, got status=%s attempts=%d", status, attempts)
+	}
+}
+
+func TestManualForceTickConcurrentBarrier(t *testing.T) {
+	p := dbtest.Open(t)
+	ctx := t.Context()
+	sheets, err := personas.All()
+	if err != nil || len(sheets) == 0 {
+		t.Fatal(err)
+	}
+	base := sheets[0]
+	now := time.Date(2026, 12, 29, 4, 0, 0, 0, time.UTC)
+	if err := SeedWorld(ctx, p, now, []persona.Sheet{base}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, `UPDATE app_settings SET world_scheduler_state='active', last_user_active_at=$1, monthly_limit_micros=1000000, allowed_models=ARRAY['gemini-test'], ai_calls_paused=false`, now); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Exec(ctx, `UPDATE persona_world_state SET status='retrying', attempt_count=2, next_attempt_at=$2, next_tick_at=$2, last_interaction_at=$1 WHERE persona_id=$3`, now, now.Add(2*time.Hour), base.PersonaID); err != nil {
+		t.Fatal(err)
+	}
+
+	var calls atomic.Int32
+	inFlight := make(chan struct{}, 1)
+	release := make(chan struct{})
+	released := false
+	closeRelease := func() {
+		if !released {
+			released = true
+			close(release)
+		}
+	}
+	defer closeRelease()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 1 {
+			inFlight <- struct{}{}
+			select {
+			case <-release:
+			case <-r.Context().Done():
+			}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{\"current_status\":\"맑은 아침 산책\",\"active_goal_note\":\"차 우려 마시기\",\"episode_summary\":\"따뜻한 차를 마시며 아침을 보냈다.\",\"daily_anchors\":{\"meal_note\":\"토스트\",\"commute_note\":\"도보\",\"small_detail\":\"노트\"},\"photo_tag\":null,\"milestone_note\":null,\"keywords\":[\"아침\",\"차\",\"산책\"]}"}]}}],"usageMetadata":{"promptTokenCount":10,"candidatesTokenCount":10,"totalTokenCount":20,"serviceTier":"flex"}}`))
+	}))
+	defer srv.Close()
+
+	dest, err := url.Parse(srv.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := http.DefaultTransport
+	http.DefaultTransport = localOnly{dest, srv.Client().Transport}
+	defer func() { http.DefaultTransport = old }()
+
+	l := billing.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000, Output: 1000}}}
+	worker := Worker{Pool: p, Client: gemini.New(l, "synthetic"), Model: "gemini-test", Roster: []persona.Sheet{base}, Clock: func() time.Time { return now }}
+
+	errs := make(chan error, 2)
+	go func() {
+		errs <- worker.Tick(ctx, 0, "manual_force")
+	}()
+	select {
+	case <-inFlight:
+	case <-time.After(5 * time.Second):
+		t.Fatal("first manual_force tick did not reach HTTP handler")
+	}
+	secondErr := worker.Tick(ctx, 0, "manual_force")
+	errs <- secondErr
+	closeRelease()
+
+	var okCount, unavailableCount int
+	for range 2 {
+		e := <-errs
+		switch {
+		case e == nil:
+			okCount++
+		case errors.Is(e, ErrUnavailable):
+			unavailableCount++
+		default:
+			t.Fatalf("unexpected concurrent tick error: %v", e)
+		}
+	}
+	if okCount != 1 || unavailableCount != 1 || calls.Load() != 1 {
+		t.Fatalf("expected 1 ok / 1 unavailable / 1 HTTP call, got ok=%d unavail=%d calls=%d", okCount, unavailableCount, calls.Load())
+	}
+
+	var status string
+	var attempts int
+	var leaseCleared bool
+	var ledgerCount int
+	if err := p.QueryRow(ctx, `SELECT status, attempt_count, lease_until IS NULL FROM persona_world_state WHERE persona_id=$1`, base.PersonaID).Scan(&status, &attempts, &leaseCleared); err != nil {
+		t.Fatal(err)
+	}
+	if status != "ok" || attempts != 0 || !leaseCleared {
+		t.Fatalf("unexpected final persona_world_state: status=%s attempts=%d leaseCleared=%v", status, attempts, leaseCleared)
+	}
+	if err := p.QueryRow(ctx, `SELECT count(*) FROM ai_budget_ledger WHERE persona_id=$1`, base.PersonaID).Scan(&ledgerCount); err != nil || ledgerCount != 1 {
+		t.Fatalf("expected 1 ledger row, got %d err=%v", ledgerCount, err)
+	}
+}
+
+func TestDryRunReserveRespectsFourPhotoHeadroom(t *testing.T) {
+	p := dbtest.Open(t)
+	ctx := t.Context()
+	sheets, err := personas.All()
+	if err != nil || len(sheets) == 0 {
+		t.Fatal(err)
+	}
+	base := sheets[0]
+	l := billing.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000, Output: 1000}}}
+	// Maximum(false,0) = 15, Maximum(false,4) = 23 => required headroom = 38.
+	if _, err := p.Exec(ctx, `UPDATE app_settings SET monthly_limit_micros=37, allowed_models=ARRAY['gemini-test'], ai_calls_paused=false`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := l.ReserveWith(ctx, billing.Call{Persona: base.PersonaID, Model: "gemini-test", DryRun: true}, nil); !errors.Is(err, budget.ErrLimit) {
+		t.Fatalf("expected ErrLimit at limit=37, got %v", err)
+	}
+	if _, err := p.Exec(ctx, `UPDATE app_settings SET monthly_limit_micros=38`); err != nil {
+		t.Fatal(err)
+	}
+	callID, err := l.ReserveWith(ctx, billing.Call{Persona: base.PersonaID, Model: "gemini-test", DryRun: true}, nil)
+	if err != nil || callID == "" {
+		t.Fatalf("expected dry-run reserve to succeed at limit=38, got id=%q err=%v", callID, err)
+	}
+	var purpose string
+	if err := p.QueryRow(ctx, `SELECT purpose FROM ai_budget_ledger WHERE call_id=$1::uuid`, callID).Scan(&purpose); err != nil || purpose != "admin_dry_run" {
+		t.Fatalf("expected admin_dry_run ledger row, got purpose=%q err=%v", purpose, err)
 	}
 }

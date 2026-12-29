@@ -122,7 +122,7 @@ WHERE id=$3 AND thread_id=$4 AND sender='user' AND EXISTS(SELECT 1 FROM reply_jo
 			return err
 		}
 		s := w.World.Roster[i]
-		if eff, _, e := (public.Store{Pool: w.World.Pool}).EffectiveSheet(ctx, s); e == nil {
+		if eff, _, e := public.EffectiveSheetTx(ctx, tx, s); e == nil {
 			s = eff
 		} else {
 			return e
