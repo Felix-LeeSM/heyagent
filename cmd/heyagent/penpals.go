@@ -93,10 +93,33 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		languages[s.PersonaID] = s.Profile.PrimaryLanguage
 	}
 	var availableModels []string
+	var flexRates budget.Rates
+	var flexModel, flexKey string
 	if os.Getenv("HEYAGENT_PAID_FLEX") == "1" {
-		if m := os.Getenv("HEYAGENT_MODEL"); m != "" {
-			availableModels = append(availableModels, m)
+		if os.Getenv("HEYAGENT_LOCAL_QWEN_MODEL") != "" || os.Getenv("HEYAGENT_LOCAL_QWEN_URL") != "" {
+			return errSettings
 		}
+		flexModel, flexKey = os.Getenv("HEYAGENT_MODEL"), os.Getenv("GEMINI_API_KEY")
+		if flexKey == "" || flexModel == "" || json.Unmarshal([]byte(os.Getenv("HEYAGENT_RATES_JSON")), &flexRates) != nil {
+			return errSettings
+		}
+		if _, ok := flexRates[flexModel]; !ok {
+			return errSettings
+		}
+		extra := make([]string, 0, len(flexRates))
+		for name, p := range flexRates {
+			if name == "" {
+				return errSettings
+			}
+			if _, err = p.Maximum(false, 4); err != nil {
+				return errSettings
+			}
+			if name != flexModel {
+				extra = append(extra, name)
+			}
+		}
+		slices.Sort(extra)
+		availableModels = append([]string{flexModel}, extra...)
 	} else if localQwenEnabled() {
 		if m := os.Getenv("HEYAGENT_LOCAL_QWEN_MODEL"); m != "" {
 			availableModels = append(availableModels, m)
@@ -130,23 +153,12 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		httpapi.Controls{API: api, Ledger: billing.Ledger{Pool: accounts.Pool}, Worker: worker}.Register(mux)
 		return nil
 	}
-	if os.Getenv("HEYAGENT_LOCAL_QWEN_MODEL") != "" || os.Getenv("HEYAGENT_LOCAL_QWEN_URL") != "" {
-		return errSettings
-	}
-	model, key := os.Getenv("HEYAGENT_MODEL"), os.Getenv("GEMINI_API_KEY")
-	var rates budget.Rates
-	if key == "" || model == "" || json.Unmarshal([]byte(os.Getenv("HEYAGENT_RATES_JSON")), &rates) != nil {
-		return errSettings
-	}
-	if _, err = rates[model].Maximum(false, 4); err != nil {
-		return errSettings
-	}
-	worker.World.Model = model
-	ledger := billing.Ledger{Pool: accounts.Pool, Rates: rates, Reevaluate: worker.ReevaluateBudgetHolds}
-	provider := gemini.New(ledger, key)
+	worker.World.Model = flexModel
+	ledger := billing.Ledger{Pool: accounts.Pool, Rates: flexRates, Reevaluate: worker.ReevaluateBudgetHolds}
+	provider := gemini.New(ledger, flexKey)
 	worker.World.Client = provider
 	worker.Commentary = provider
-	api.RegisterSearch(mux, provider, model)
+	api.RegisterSearch(mux, provider, flexModel)
 	httpapi.Controls{API: api, Ledger: ledger, Worker: worker}.Register(mux)
 	go ledger.Maintain(ctx)
 	go worker.World.Run(ctx)

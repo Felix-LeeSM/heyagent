@@ -157,6 +157,7 @@ func (c Client) GenerateWith(ctx context.Context, r Request, claim func(pgx.Tx) 
 		}
 		roundClaim := claim
 		roundCall := r.Call
+		roundCall.ToolRound = round
 		if round > 0 {
 			roundClaim = nil
 			roundCall.ExtraInput = extraToolRoundInput
@@ -167,8 +168,15 @@ func (c Client) GenerateWith(ctx context.Context, r Request, claim func(pgx.Tx) 
 		}
 		res := send(httpClient, req, includeTools, false)
 		errCode := failureCode(r.Call.World, ctx, res.timedOut, res.err)
+		var toolNames []string
+		for _, call := range res.calls {
+			toolNames = append(toolNames, call.Name)
+		}
 		settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-		settleErr := c.ledger.Settle(settle, id, res.usage, errCode)
+		settleErr := c.ledger.SettleWithMeta(settle, id, res.usage, errCode, store.SettleMeta{
+			ToolCalls:    toolNames,
+			FinishReason: res.finishReason,
+		})
 		cancel()
 		if settleErr != nil {
 			return nil, ErrTemporary
@@ -240,6 +248,7 @@ type SearchResult struct {
 
 func (c Client) Search(ctx context.Context, call store.Call, prompt string, claim func(pgx.Tx) error) (SearchResult, error) {
 	var empty SearchResult
+	call.Model = c.ledger.ActiveModel(ctx, call.Model)
 	if call.Reason != "work_search" || call.World || call.DryRun || !searchModel.MatchString(call.Model) {
 		return empty, ErrConfig
 	}
@@ -259,7 +268,7 @@ func (c Client) Search(ctx context.Context, call store.Call, prompt string, clai
 	res := send(c.httpClient, req, false, true)
 	settle, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	if err = c.ledger.SettleSearch(settle, id, res.usage, failureCode(false, ctx, res.timedOut, res.err), res.queries); err != nil {
+	if err = c.ledger.SettleWithMeta(settle, id, res.usage, failureCode(false, ctx, res.timedOut, res.err), store.SettleMeta{SearchQueries: res.queries, FinishReason: res.finishReason}); err != nil {
 		return empty, ErrTemporary
 	}
 	if res.err != nil {
@@ -269,14 +278,15 @@ func (c Client) Search(ctx context.Context, call store.Call, prompt string, clai
 }
 
 type sendResult struct {
-	queries     *int
-	suggestions string
-	text        []byte
-	content     json.RawMessage
-	calls       []toolCall
-	usage       *budget.Usage
-	timedOut    bool
-	err         error
+	finishReason string
+	queries      *int
+	suggestions  string
+	text         []byte
+	content      json.RawMessage
+	calls        []toolCall
+	usage        *budget.Usage
+	timedOut     bool
+	err          error
 }
 
 func send(client *http.Client, req *http.Request, allowTools, search bool) (out sendResult) {
@@ -330,8 +340,12 @@ func send(client *http.Client, req *http.Request, allowTools, search bool) (out 
 		return sendResult{err: ErrResponse}
 	}
 	usage := &budget.Usage{Input: m.PromptTokenCount, Cached: m.CachedContentTokenCount, Output: m.CandidatesTokenCount, Thinking: m.ThoughtsTokenCount}
-	if len(result.Candidates) != 1 || result.Candidates[0].FinishReason != "STOP" {
-		return sendResult{usage: usage, err: ErrResponse}
+	var finishReason string
+	if len(result.Candidates) > 0 {
+		finishReason = result.Candidates[0].FinishReason
+	}
+	if len(result.Candidates) != 1 || finishReason != "STOP" {
+		return sendResult{usage: usage, finishReason: finishReason, err: ErrResponse}
 	}
 	var parsedContent struct {
 		Parts []struct {
@@ -341,7 +355,7 @@ func send(client *http.Client, req *http.Request, allowTools, search bool) (out 
 		}
 	}
 	if json.Unmarshal(result.Candidates[0].Content, &parsedContent) != nil {
-		return sendResult{usage: usage, err: ErrResponse}
+		return sendResult{usage: usage, finishReason: finishReason, err: ErrResponse}
 	}
 	var text []byte
 	var calls []toolCall
@@ -356,19 +370,19 @@ func send(client *http.Client, req *http.Request, allowTools, search bool) (out 
 	}
 	if len(calls) > 0 {
 		if !allowTools {
-			return sendResult{usage: usage, err: ErrResponse}
+			return sendResult{usage: usage, finishReason: finishReason, err: ErrResponse}
 		}
-		return sendResult{content: result.Candidates[0].Content, calls: calls, usage: usage}
+		return sendResult{content: result.Candidates[0].Content, calls: calls, usage: usage, finishReason: finishReason}
 	}
 	if search {
 		m := result.Candidates[0].GroundingMetadata
 		if len(m.WebSearchQueries) == 0 || len(text) == 0 || m.SearchEntryPoint.RenderedContent == "" {
 			return sendResult{usage: usage, err: ErrResponse}
 		}
-		return sendResult{usage: usage, text: text, suggestions: m.SearchEntryPoint.RenderedContent}
+		return sendResult{usage: usage, text: text, finishReason: finishReason, suggestions: m.SearchEntryPoint.RenderedContent}
 	}
 	if !json.Valid(text) {
-		return sendResult{usage: usage, err: ErrResponse}
+		return sendResult{usage: usage, finishReason: finishReason, err: ErrResponse}
 	}
-	return sendResult{text: text, usage: usage}
+	return sendResult{text: text, usage: usage, finishReason: finishReason}
 }

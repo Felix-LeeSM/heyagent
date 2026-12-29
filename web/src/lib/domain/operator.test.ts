@@ -21,9 +21,11 @@ import {
 	projectBudgetGauge,
 	registerLabel,
 	schedulerLabel,
+	summarizeCacheSavings,
 	summarizeCalls,
 	TRAIT_EDITOR_OPTIONS,
 	tickFailureReasonLabel,
+	toolCallLabel,
 	varietyLabel,
 	workCategoryLabel,
 	workSourceLabel,
@@ -139,6 +141,20 @@ describe('domain/operator', () => {
 		expect(callReasonLabel('world_tick_regular')).toBe('정기 일상 갱신');
 		expect(callStatusLabel('settled')).toBe('정산 완료');
 		expect(callStatusLabel('released')).toBe('예약 해제');
+		expect(toolCallLabel('recall_world_history')).toBe('공용 과거 회상');
+		expect(toolCallLabel('recall_our_letters')).toBe('이전 편지 회상');
+		expect(toolCallLabel('custom_tool')).toBe('custom_tool');
+		expect(
+			summarizeCacheSavings([
+				{ ...baseCalls[0], input: 2000, cached: 1500, savedMicros: 1012 },
+				{ ...baseCalls[1], input: 1000, cached: 0, savedMicros: 0 }
+			])
+		).toEqual({
+			cachedTokens: 1500,
+			totalInput: 3000,
+			savedMicros: 1012,
+			hitPct: 50
+		});
 		expect(eventKindLabel('watched')).toBe('감상 완료');
 		expect(workCategoryLabel('film')).toBe('영화');
 		expect(workCategoryLabel('book')).toBe('책 · 소설');

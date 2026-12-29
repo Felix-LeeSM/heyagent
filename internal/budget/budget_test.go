@@ -32,6 +32,13 @@ func TestLimits(t *testing.T) {
 	if n, err := discounted.Cost(Usage{Input: 1000, Cached: 600}); err != nil || n != 46 {
 		t.Fatalf("discounted cached cost: got %d err=%v", n, err)
 	}
+	// CachedSavings: ((100000 - 10000) * 600) / 1000000 = 54.
+	if saved := discounted.CachedSavings(Usage{Input: 1000, Cached: 600}); saved != 54 {
+		t.Fatalf("cached savings: got %d, want 54", saved)
+	}
+	if saved := rates["a"].CachedSavings(Usage{Input: 1000, Cached: 600}); saved != 0 {
+		t.Fatalf("expected 0 savings without CachedInput, got %d", saved)
+	}
 	pending := []Waiting{{ID: 1, Status: "failed_hold"}, {ID: 2, Status: "budget_hold", Photos: 2}, {ID: 3, Status: "budget_hold", Photos: 4}}
 	for i := range pending {
 		pending[i].Model = "a"
@@ -117,5 +124,8 @@ func TestValidateSettings(t *testing.T) {
 				t.Errorf("%s: returned slice aliased caller input", tc.name)
 			}
 		}
+	}
+	if got, err := ValidateSettings(&limit, []string{"gemini-neon"}, &active, "gemini-helium", "gemini-neon"); err != nil || got.Models[0] != "gemini-neon" {
+		t.Fatalf("expected multi-model selection allowed, got %+v err=%v", got, err)
 	}
 }

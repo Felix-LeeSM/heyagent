@@ -126,6 +126,22 @@ func (c Controls) code(w http.ResponseWriter, r *http.Request, _ auth.Account) {
 	respond(w, map[string]string{"code": token})
 }
 
+func (c Controls) allowedModels() []string {
+	if len(c.Ledger.Rates) > 0 {
+		out := make([]string, 0, len(c.Ledger.Rates))
+		for name := range c.Ledger.Rates {
+			if name != "" {
+				out = append(out, name)
+			}
+		}
+		return out
+	}
+	if c.Worker.World.Model != "" {
+		return []string{c.Worker.World.Model}
+	}
+	return nil
+}
+
 func (c Controls) settings(w http.ResponseWriter, r *http.Request, _ auth.Account) {
 	var body struct {
 		Limit  *int64
@@ -135,7 +151,7 @@ func (c Controls) settings(w http.ResponseWriter, r *http.Request, _ auth.Accoun
 	if !decodeAdmin(w, r, &body) {
 		return
 	}
-	valid, err := budget.ValidateSettings(body.Limit, body.Models, body.Paused, c.Worker.World.Model)
+	valid, err := budget.ValidateSettings(body.Limit, body.Models, body.Paused, c.allowedModels()...)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -435,6 +451,7 @@ func (c Controls) dryRun(w http.ResponseWriter, r *http.Request, _ auth.Account)
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	activeModel := c.Ledger.ActiveModel(r.Context(), c.Worker.World.Model)
 	bounded, cancel := context.WithTimeout(r.Context(), 130*time.Second)
 	defer cancel()
 	data, err := c.Worker.World.Client.GenerateWith(bounded, genai.Request{
@@ -442,7 +459,7 @@ func (c Controls) dryRun(w http.ResponseWriter, r *http.Request, _ auth.Account)
 		Call: billing.Call{
 			DryRun:  true,
 			Persona: sheet.PersonaID,
-			Model:   c.Worker.World.Model,
+			Model:   activeModel,
 			Reason:  "admin_dry_run",
 			Attempt: 1,
 		},
@@ -467,7 +484,7 @@ func (c Controls) dryRun(w http.ResponseWriter, r *http.Request, _ auth.Account)
 	}
 	respond(w, map[string]string{
 		"reply":  strings.TrimSpace(parsed.Reply),
-		"model":  c.Worker.World.Model,
+		"model":  activeModel,
 		"prompt": sheet.Prompt(body.Stage),
 	})
 }

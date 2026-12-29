@@ -15,6 +15,7 @@ export type AdminCall = {
 	name: string | null;
 	handle: string | null;
 	model: string;
+	tier?: string;
 	ref: number;
 	error: string | null;
 	input: number | null;
@@ -26,6 +27,10 @@ export type AdminCall = {
 	latency: number | null;
 	attempt: number;
 	photos: number | null;
+	toolRound?: number;
+	toolCalls?: string[];
+	finishReason?: string | null;
+	savedMicros?: number | null;
 };
 
 export type WorldAnchors = {
@@ -395,6 +400,35 @@ export function cacheHitLabel(input?: number | null, cached?: number | null): st
 		return '캐시 0';
 	}
 	return `캐시 ${cached} (${Math.round((cached / input) * 100)}%)`;
+}
+
+export function toolCallLabel(name: string): string {
+	switch (name) {
+		case 'recall_world_history':
+			return '공용 과거 회상';
+		case 'recall_our_letters':
+			return '이전 편지 회상';
+		default:
+			return name;
+	}
+}
+
+export function summarizeCacheSavings(calls: AdminCall[]): {
+	cachedTokens: number;
+	totalInput: number;
+	savedMicros: number;
+	hitPct: number;
+} {
+	let cachedTokens = 0;
+	let totalInput = 0;
+	let savedMicros = 0;
+	for (const c of calls) {
+		totalInput += c.input ?? 0;
+		cachedTokens += c.cached ?? 0;
+		savedMicros += c.savedMicros ?? 0;
+	}
+	const hitPct = totalInput > 0 ? Math.round((cachedTokens / totalInput) * 100) : 0;
+	return { cachedTokens, totalInput, savedMicros, hitPct };
 }
 
 export function replyTempoLabel(tempo: string): string {
