@@ -16,16 +16,21 @@ import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
 import { Input } from '#lib/components/ui/input/index.ts';
+import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
 import { Textarea } from '#lib/components/ui/textarea/index.ts';
 import {
 	cyclePercent,
+	dedupeWorldEvents,
 	densityMeta,
-	eventKindLabel,
+	filterWorldEvents,
 	formatDateTime,
 	type SeasonDigest,
+	WORK_CATEGORY_OPTIONS,
 	type WorldAnchors,
 	type WorldEpisode,
-	type WorldPerson
+	type WorldPerson,
+	workCategoryLabel,
+	workStatusOf
 } from '#lib/domain/operator.ts';
 
 interface Props {
@@ -58,6 +63,13 @@ let {
 const cyclePct = $derived(cyclePercent(person, now));
 const isPhotoGoal = $derived(/렌즈|전시|사진|카메라/.test(person.goal || ''));
 const seasonDigests = $derived(person.seasonDigests ?? []);
+const dedupedEvents = $derived(dedupeWorldEvents(person.events ?? []));
+
+let workCategoryFilter = $state('all');
+let workStatusFilter = $state('all');
+const visibleEvents = $derived(
+	filterWorldEvents(dedupedEvents, workCategoryFilter, workStatusFilter)
+);
 
 let editingScene = $state(false);
 let sceneDraft = $state({ headline: '', goal: '', meal: '', commute: '', detail: '' });
@@ -77,6 +89,8 @@ $effect(() => {
 		addingSeason = false;
 		editingSeasonIdx = null;
 		editingEpisodeSeq = null;
+		workCategoryFilter = 'all';
+		workStatusFilter = 'all';
 	}
 });
 
@@ -447,25 +461,88 @@ async function saveEpisode(seq: number): Promise<void> {
 			</ol>
 		</Card>
 
-		<Card variant="bordered" class="rounded-panel p-5 sm:px-7">
-			<h3 class="mb-3 flex items-center gap-2 text-base font-bold text-ink-1">
-				<Sparkles size={18} class="text-accent" aria-hidden="true" />
-				<span>추천받은 작품·행사</span>
-			</h3>
-			<div class="grid gap-2">
-				{#each person.events ?? [] as ev, idx (`${ev.workId}-${ev.kind}-${idx}`)}
-					<div class="flex flex-wrap items-center justify-between gap-2 rounded-tile bg-tile px-3 py-2 text-caption">
-						<span class="font-bold text-ink-1 [overflow-wrap:anywhere]">{ev.workId}</span>
-						<span class="flex items-center gap-1.5 text-micro text-ink-3 tnum">
-							<Badge tone="outline" class="text-micro">{eventKindLabel(ev.kind)}</Badge>
-							<span>{ev.date}</span>
-						</span>
+		<Card variant="bordered" class="gap-3 rounded-panel p-5 sm:px-7">
+			<div class="flex flex-wrap items-center justify-between gap-2">
+				<h3 class="flex items-center gap-2 text-base font-bold text-ink-1">
+					<Sparkles size={18} class="text-accent" aria-hidden="true" />
+					<span>추천받은 작품·행사</span>
+					<Badge tone="neutral" class="text-micro tnum">{dedupedEvents.length}건</Badge>
+				</h3>
+				<div class="flex flex-wrap items-center gap-2">
+					<div class="flex flex-wrap gap-1" role="group" aria-label="매체 분류 필터">
+						{#each [{ id: 'all', label: '전체' }, ...WORK_CATEGORY_OPTIONS] as chip (chip.id)}
+							<Button
+								variant="outline"
+								size="sm"
+								class="min-h-8 cursor-pointer rounded-full px-2.5 text-micro {workCategoryFilter === chip.id
+									? 'border-accent bg-accent-soft text-accent'
+									: 'bg-tile text-ink-2'}"
+								onclick={() => {
+									workCategoryFilter = chip.id;
+								}}
+							>
+								{chip.label}
+							</Button>
+						{/each}
 					</div>
-				{:else}
-					<p class="rounded-tile bg-tile px-3 py-4 text-center text-caption text-ink-3">
-						아직 기록된 작품·행사가 없어요.
-					</p>
-				{/each}
+					<div class="w-28">
+						<NativeSelect
+							aria-label="감상 상태 필터"
+							class="min-h-8 bg-tile text-micro font-semibold"
+							bind:value={workStatusFilter}
+						>
+							<option value="all">상태 전체</option>
+							<option value="scheduled">감상 예정</option>
+							<option value="watched">감상 완료</option>
+						</NativeSelect>
+					</div>
+				</div>
+			</div>
+
+			<div class="overflow-x-auto">
+				<table class="w-full min-w-[34rem] border-collapse text-left text-caption">
+					<thead>
+						<tr class="border-b border-hairline text-micro font-bold text-ink-3">
+							<th class="py-2 pr-3 whitespace-nowrap">분류</th>
+							<th class="px-2 py-2">작품</th>
+							<th class="px-2 py-2 whitespace-nowrap">상태</th>
+							<th class="px-2 py-2 whitespace-nowrap">출처</th>
+							<th class="py-2 pl-3 text-right whitespace-nowrap">날짜</th>
+						</tr>
+					</thead>
+					<tbody>
+						{#each visibleEvents as ev (ev.workId)}
+							{@const done = workStatusOf(ev.kind) === 'watched'}
+							<tr class="border-b border-hairline last:border-b-0 hover:bg-tile/50">
+								<td class="py-2.5 pr-3 text-micro font-semibold text-accent whitespace-nowrap">
+									{workCategoryLabel(ev.category)}
+								</td>
+								<td class="px-2 py-2.5 font-bold text-ink-1 [overflow-wrap:anywhere]">
+									{ev.title || ev.workId}
+								</td>
+								<td class="px-2 py-2.5 whitespace-nowrap">
+									<Badge tone={done ? 'ok' : 'info'} class="px-1.5 text-micro">
+										{done ? '감상 완료' : '감상 예정'}
+									</Badge>
+								</td>
+								<td class="px-2 py-2.5 text-micro text-ink-3 whitespace-nowrap">
+									{ev.source === 'web' ? '웹 검색' : '카탈로그'}
+								</td>
+								<td class="py-2.5 pl-3 text-right text-micro text-ink-3 whitespace-nowrap tnum">
+									{ev.date}
+								</td>
+							</tr>
+						{:else}
+							<tr>
+								<td colspan={5} class="py-6 text-center text-caption text-ink-3">
+									{dedupedEvents.length === 0
+										? '아직 기록된 작품·행사가 없어요.'
+										: '조건에 맞는 추천 작품이 없어요.'}
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
 			</div>
 		</Card>
 

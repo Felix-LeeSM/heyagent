@@ -858,13 +858,14 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
     assert main_box and main_box["width"] >= 900, f"/admin/world too narrow: {main_box}"
     assert page.locator("table").is_visible(), "world timeline table missing"
     assert page.get_by_label("이름 또는 도시 검색").is_visible(), "search input missing"
-    for text in ("평온", "진전", "해프닝", "빠른 작업", "활성 전체 틱"):
+    assert page.locator("th", has_text="빠른 작업").count() == 0, "빠른 작업 column must be removed (A1)"
+    for text in ("평온", "진전", "해프닝", "활성 전체 하루 갱신"):
         page.get_by_text(text, exact=False).first.wait_for()
     assert "`" not in page.locator("main").inner_text(), "literal backtick in world view"
     assert not errors, errors
     page.close()
 
-    # /admin/world budget-exhausted check: inline tick button must be disabled when limit == 0
+    # /admin/world budget-exhausted check: bulk tick button must be disabled when limit == 0
     page = browser.new_page(viewport={"width": 1280, "height": 800})
     page.set_default_timeout(5000)
     errors = []
@@ -882,9 +883,9 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
         ),
     )
     page.goto(base.rstrip("/") + "/admin/world", wait_until="networkidle")
-    manual_btn = page.get_by_role("button", name=re.compile(r"지금 하루 갱신")).first
+    manual_btn = page.get_by_role("button", name=re.compile(r"활성 전체 하루 갱신")).first
     manual_btn.wait_for(state="visible")
-    assert manual_btn.is_disabled(), "지금 하루 갱신 button must be disabled when budget limit is 0"
+    assert manual_btn.is_disabled(), "활성 전체 하루 갱신 button must be disabled when budget limit is 0"
     assert not errors, errors
     page.close()
 
@@ -1032,7 +1033,24 @@ def check_admin_persona_edit_flows(browser, base: str) -> None:
             "completed": 1,
             "seasonDigests": [],
             "episodes": [],
-            "events": [],
+            "events": [
+                {
+                    "date": "2026-12-20",
+                    "workId": "perfect_days",
+                    "kind": "watched",
+                    "title": "Perfect Days",
+                    "category": "film",
+                    "source": "catalog",
+                },
+                {
+                    "date": "2026-12-22",
+                    "workId": "kitchen",
+                    "kind": "recommended",
+                    "title": "Kitchen (Banana Yoshimoto)",
+                    "category": "book",
+                    "source": "catalog",
+                },
+            ],
         }
 
     def make_detail(pid: str, name: str, quote: str, overridden: bool) -> dict:
@@ -1171,6 +1189,18 @@ def check_admin_persona_edit_flows(browser, base: str) -> None:
 
     page.goto(base.rstrip("/") + "/admin/persona?id=p1", wait_until="networkidle")
     page.get_by_text("p1 오늘 산책", exact=True).wait_for()
+
+    # Verify W4 5-column recommended works table and category/status filters.
+    for col in ("분류", "작품", "상태", "출처", "날짜"):
+        assert page.locator("th", has_text=col).count() == 1, f"W4 column {col} missing"
+    assert page.get_by_text("Perfect Days", exact=True).count() == 1
+    page.get_by_role("button", name="영화", exact=True).click()
+    assert page.get_by_text("Perfect Days", exact=True).count() == 1
+    assert page.get_by_text("Kitchen (Banana Yoshimoto)", exact=True).count() == 0
+    page.get_by_role("combobox", name="감상 상태 필터").select_option("scheduled")
+    assert page.get_by_text("조건에 맞는 추천 작품이 없어요.", exact=True).count() == 1
+    page.get_by_role("button", name="전체", exact=True).click()
+    page.get_by_role("combobox", name="감상 상태 필터").select_option("all")
 
     # Open scene edit, mutate draft, switch to next persona -> edit form must reset.
     page.get_by_role("button", name="편집", exact=True).first.click()

@@ -10,9 +10,11 @@ import {
 	callsInMonth,
 	computeDailyCounts,
 	cyclePercent,
+	dedupeWorldEvents,
 	densityMeta,
 	eventKindLabel,
 	filterAuditCalls,
+	filterWorldEvents,
 	formatUsd,
 	jobStatusLabel,
 	projectBudgetGauge,
@@ -21,7 +23,9 @@ import {
 	summarizeCalls,
 	TRAIT_EDITOR_OPTIONS,
 	tickFailureReasonLabel,
-	varietyLabel
+	varietyLabel,
+	workCategoryLabel,
+	workStatusOf
 } from './operator.ts';
 
 const baseCalls: AdminCall[] = [
@@ -134,6 +138,41 @@ describe('domain/operator', () => {
 		expect(callStatusLabel('settled')).toBe('정산 완료');
 		expect(callStatusLabel('released')).toBe('예약 해제');
 		expect(eventKindLabel('watched')).toBe('감상 완료');
+		expect(workCategoryLabel('film')).toBe('영화');
+		expect(workCategoryLabel('book')).toBe('책 · 소설');
+		expect(workCategoryLabel('music')).toBe('음악 · 앨범');
+		expect(workCategoryLabel('event')).toBe('전시 · 행사');
+		expect(workCategoryLabel('unknown')).toBe('기타');
+		expect(workStatusOf('watched')).toBe('watched');
+		expect(workStatusOf('recommended')).toBe('scheduled');
+		const deduped = dedupeWorldEvents([
+			{
+				date: '2026-12-20',
+				workId: 'perfect_days',
+				kind: 'recommended',
+				title: 'Perfect Days',
+				category: 'film'
+			},
+			{
+				date: '2026-12-21',
+				workId: 'perfect_days',
+				kind: 'watched',
+				title: 'Perfect Days',
+				category: 'film'
+			},
+			{
+				date: '2026-12-22',
+				workId: 'kitchen',
+				kind: 'recommended',
+				title: 'Kitchen',
+				category: 'book'
+			}
+		]);
+		expect(deduped).toHaveLength(2);
+		expect(deduped[0].kind).toBe('watched');
+		expect(filterWorldEvents(deduped, 'film', 'all')).toHaveLength(1);
+		expect(filterWorldEvents(deduped, 'all', 'scheduled')).toHaveLength(1);
+		expect(filterWorldEvents(deduped, 'music', 'all')).toHaveLength(0);
 		expect(callPurposeLabel('admin_dry_run')).toBe('답장 테스트');
 		expect(callReasonLabel('admin_dry_run')).toBe('답장 테스트');
 		expect(varietyLabel('ja_kansai')).toBe('간사이벤');
