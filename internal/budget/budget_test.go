@@ -18,6 +18,10 @@ func TestLimits(t *testing.T) {
 	if n, err := rates["a"].Cost(rates["a"].Limits("note_explain", false, 0, 0)); err != nil || n != 620 {
 		t.Fatalf("note_explain cost: got %d err=%v", n, err)
 	}
+	levelPrice := Price{Input: 100000, Output: 400000, Thinking: 400000, Cap: 512, Level: "low"}
+	if got := levelPrice.Limits("note_explain", false, 0, 0); got != (Usage{Input: 2000, Output: 4096, Thinking: 0}) {
+		t.Fatalf("note_explain level limits: got %+v", got)
+	}
 	if _, err := rates["a"].Maximum(false, 5); err == nil {
 		t.Fatal("excess photos")
 	}

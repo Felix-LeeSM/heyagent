@@ -213,3 +213,68 @@ INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,no
 		t.Fatalf("unexpected local failed row: %v %v", ok, err)
 	}
 }
+
+func TestNoteExplainReservations(t *testing.T) {
+	ctx := t.Context()
+	p := database(t)
+	if err := Migrate(ctx, p); err != nil {
+		t.Fatal(err)
+	}
+	execute(t, p, `INSERT INTO users(id) VALUES(1); INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a');
+UPDATE app_settings SET ai_calls_paused=true,monthly_limit_micros=1000,allowed_models='{main}'`)
+	// lite is absent from allowed_models; max cost = (6196*100000+999999)/1000000 = 620.
+	l := store.Ledger{Pool: p, Rates: budget.Rates{"main": {Input: 1000000, Output: 2000000, Thinking: 2000000, Cap: 200}, "lite": {Input: 100000, Output: 100000, Thinking: 100000, Cap: 100}}}
+	standalone := store.Call{Reason: "note_explain", Model: "lite", User: 1, Ref: 10, Attempt: 1}
+	linked := store.Call{Reason: "note_explain", Model: "lite", User: 1, Thread: 1, Persona: "a", Ref: 11, Attempt: 1}
+	assertLimit := func(label string, fn func() (string, error)) {
+		t.Helper()
+		if _, err := fn(); !errors.Is(err, budget.ErrLimit) {
+			t.Fatalf("%s: want ErrLimit, got %v", label, err)
+		}
+	}
+	assertLimit("paused", func() (string, error) { return l.Reserve(ctx, standalone) })
+	execute(t, p, `UPDATE app_settings SET ai_calls_paused=false,monthly_limit_micros=0`)
+	assertLimit("zero limit", func() (string, error) { return l.Reserve(ctx, standalone) })
+	execute(t, p, `UPDATE app_settings SET monthly_limit_micros=619`)
+	assertLimit("insufficient", func() (string, error) { return l.Reserve(ctx, standalone) })
+	execute(t, p, `UPDATE app_settings SET monthly_limit_micros=1240`)
+	assertLimit("missing rate", func() (string, error) {
+		return l.Reserve(ctx, store.Call{Reason: "note_explain", Model: "x", User: 1, Ref: 10})
+	})
+	for _, bad := range []store.Call{
+		{Reason: "note_explain", Model: "lite", User: 1, Ref: 10, World: true},
+		{Reason: "note_explain", Model: "lite", User: 1, Ref: 10, Photos: 1},
+		{Reason: "note_explain", Model: "lite", User: 1, Ref: 10, ExtraInput: 1},
+		{Reason: "note_explain", Model: "lite", User: 0, Ref: 10},
+		{Reason: "note_explain", Model: "lite", User: 1, Ref: 10, Persona: "a"},
+		{Reason: "note_explain", Model: "lite", User: 1, Ref: 10, Thread: 1},
+	} {
+		assertLimit("reserve bad shape", func() (string, error) { return l.Reserve(ctx, bad) })
+		assertLimit("local bad shape", func() (string, error) { return l.ReserveLocalWith(ctx, bad, nil) })
+	}
+	id, err := l.Reserve(ctx, standalone)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Settle(ctx, id, &budget.Usage{Input: 100, Output: 50}, ""); err != nil {
+		t.Fatal(err)
+	}
+	linkedID, err := l.Reserve(ctx, linked)
+	if err != nil {
+		t.Fatal(err)
+	}
+	localID, err := l.ReserveLocalWith(ctx, standalone, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ok bool
+	for _, q := range []struct{ id, sql string }{
+		{id, `SELECT purpose='note_explain' AND trigger_reason='note_explain' AND model='lite' AND thread_id IS NULL AND persona_id IS NULL AND reserved_micros=620 AND settled_micros=15 FROM ai_budget_ledger WHERE call_id=$1`},
+		{linkedID, `SELECT purpose='note_explain' AND thread_id=1 AND persona_id='a' AND reserved_micros=620 FROM ai_budget_ledger WHERE call_id=$1`},
+		{localID, `SELECT tier='local' AND purpose='note_explain' AND thread_id IS NULL AND persona_id IS NULL FROM ai_budget_ledger WHERE call_id=$1`},
+	} {
+		if err := p.QueryRow(ctx, q.sql, q.id).Scan(&ok); err != nil || !ok {
+			t.Fatalf("unexpected row for %s: ok=%v err=%v", q.id, ok, err)
+		}
+	}
+}

@@ -103,11 +103,14 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 				return err
 			}
 		case c.Reason == "note_explain":
+			if c.World || c.Photos != 0 || c.ExtraInput != 0 || c.User == 0 || (c.Thread == 0) != (c.Persona == "") {
+				return budget.ErrLimit
+			}
 			price, ok := l.Rates[c.Model]
 			if !ok {
 				return budget.ErrLimit
 			}
-			maxCost, err = price.Cost(price.Limits(c.Reason, c.World, c.Photos, c.ExtraInput))
+			maxCost, err = price.Cost(price.Limits(c.Reason, false, 0, 0))
 			if err != nil || maxCost > free {
 				return budget.ErrLimit
 			}
@@ -198,6 +201,9 @@ func (l Ledger) ReserveLocalWith(ctx context.Context, c Call, claim func(pgx.Tx)
 			return budget.ErrLimit
 		}
 		if c.DryRun && (c.World || c.Photos != 0 || c.ExtraInput != 0 || c.Thread != 0 || c.User != 0 || c.Persona == "") {
+			return budget.ErrLimit
+		}
+		if c.Reason == "note_explain" && (c.World || c.Photos != 0 || c.ExtraInput != 0 || c.User == 0 || (c.Thread == 0) != (c.Persona == "")) {
 			return budget.ErrLimit
 		}
 		if claim != nil {

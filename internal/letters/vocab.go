@@ -10,14 +10,7 @@ import (
 	"unicode/utf8"
 )
 
-const (
-	MaxVocabRunes       = 120
-	maxVocabMeaning     = 160
-	maxVocabExample     = 300
-	maxVocabAlternative = 160
-	maxVocabTone        = 40
-	maxVocabExplanation = 500
-)
+const MaxVocabRunes = 120
 
 var ErrInvalidVocabExplain = errors.New("invalid vocab explanation")
 
@@ -52,10 +45,7 @@ func NormalizeVocabSelection(sentence, selected string) (string, bool) {
 
 func validVocabField(value string, maxRunes int, required bool) (string, bool) {
 	trimmed := strings.TrimSpace(value)
-	if required && trimmed == "" {
-		return "", false
-	}
-	if !utf8.ValidString(trimmed) || strings.ContainsRune(trimmed, 0) || utf8.RuneCountInString(trimmed) > maxRunes {
+	if (required && trimmed == "") || !utf8.ValidString(trimmed) || strings.ContainsRune(trimmed, 0) || utf8.RuneCountInString(trimmed) > maxRunes {
 		return "", false
 	}
 	return trimmed, true
@@ -64,38 +54,17 @@ func validVocabField(value string, maxRunes int, required bool) (string, bool) {
 func ParseVocabExplain(raw []byte) (VocabExplain, error) {
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	var parsed VocabExplain
-	if err := dec.Decode(&parsed); err != nil {
+	var p VocabExplain
+	if err := dec.Decode(&p); err != nil || dec.Decode(&struct{}{}) != io.EOF {
 		return VocabExplain{}, ErrInvalidVocabExplain
 	}
-	if err := dec.Decode(&struct{}{}); err != io.EOF {
+	meaning, ok1 := validVocabField(p.Meaning, 160, true)
+	example, ok2 := validVocabField(p.Example, 300, true)
+	explanation, ok3 := validVocabField(p.Explanation, 500, true)
+	alternative, ok4 := validVocabField(p.Alternative, 160, false)
+	tone, ok5 := validVocabField(p.Tone, 40, false)
+	if !ok1 || !ok2 || !ok3 || !ok4 || !ok5 {
 		return VocabExplain{}, ErrInvalidVocabExplain
 	}
-	meaning, ok := validVocabField(parsed.Meaning, maxVocabMeaning, true)
-	if !ok {
-		return VocabExplain{}, ErrInvalidVocabExplain
-	}
-	example, ok := validVocabField(parsed.Example, maxVocabExample, true)
-	if !ok {
-		return VocabExplain{}, ErrInvalidVocabExplain
-	}
-	explanation, ok := validVocabField(parsed.Explanation, maxVocabExplanation, true)
-	if !ok {
-		return VocabExplain{}, ErrInvalidVocabExplain
-	}
-	alternative, ok := validVocabField(parsed.Alternative, maxVocabAlternative, false)
-	if !ok {
-		return VocabExplain{}, ErrInvalidVocabExplain
-	}
-	tone, ok := validVocabField(parsed.Tone, maxVocabTone, false)
-	if !ok {
-		return VocabExplain{}, ErrInvalidVocabExplain
-	}
-	return VocabExplain{
-		Meaning:     meaning,
-		Example:     example,
-		Alternative: alternative,
-		Tone:        tone,
-		Explanation: explanation,
-	}, nil
+	return VocabExplain{Meaning: meaning, Example: example, Alternative: alternative, Tone: tone, Explanation: explanation}, nil
 }
