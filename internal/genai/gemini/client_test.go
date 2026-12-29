@@ -324,3 +324,67 @@ func TestToolCallingLoopPrefixAndCaps(t *testing.T) {
 		t.Fatalf("world call with tools must fail closed: %v", err)
 	}
 }
+
+func TestSearchLimit(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	const model = "gemini-helium"
+	l := store.Ledger{Pool: p, Rates: budget.Rates{model: {Input: 10000, Output: 10000, Thinking: 10000, Cap: 64, Level: "low"}}}
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1); INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a'); INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Configure(ctx, 1000000, []string{model}, false); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 2 {
+			_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"MAX_TOKENS","groundingMetadata":{"webSearchQueries":["a","b"]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"totalTokenCount":50,"serviceTier":"flex"}}`))
+			return
+		}
+		var body struct {
+			ServiceTier      string
+			Tools            []struct{ GoogleSearch json.RawMessage }
+			GenerationConfig struct{ ResponseMimeType string }
+		}
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body.ServiceTier != "flex" || len(body.Tools) != 1 || body.Tools[0].GoogleSearch == nil || body.GenerationConfig.ResponseMimeType == "application/json" {
+			t.Error("missing grounded Flex request")
+		}
+		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"Film"}]},"groundingMetadata":{"webSearchQueries":["a","b"],"searchEntryPoint":{"renderedContent":"<div>suggestions</div>"}}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"toolUsePromptTokenCount":4,"totalTokenCount":54,"serviceTier":"flex"}}`))
+	}))
+	defer srv.Close()
+	c := New(l, "synthetic")
+	c.endpoint = srv.URL + "/"
+	call := store.Call{Model: model, Ref: 1, Thread: 1, Persona: "a", User: 1, Attempt: 1, Reason: "work_search"}
+	got, err := c.Search(ctx, call, "synthetic", nil)
+	if err != nil || got.Text != "Film" || got.Suggestions == "" {
+		t.Fatal(err, got)
+	}
+	s, err := l.GetSettings(ctx)
+	if err != nil || s.SearchQueries != 2 || s.SearchPending != 0 {
+		t.Fatal(err, s)
+	}
+	if _, err = c.Search(ctx, call, "synthetic", nil); !errors.Is(err, ErrResponse) {
+		t.Fatal(err)
+	}
+	s, err = l.GetSettings(ctx)
+	if err != nil || s.SearchQueries != 4 || s.SearchPending != 0 {
+		t.Fatal("lost known search count", s, err)
+	}
+	if _, err = p.Exec(ctx, "UPDATE ai_budget_ledger SET search_queries=1500"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Search(ctx, call, "synthetic", nil); !errors.Is(err, budget.ErrLimit) || calls.Load() != 2 {
+		t.Fatal("cap bypassed", err)
+	}
+
+	if _, err = p.Exec(ctx, "UPDATE ai_budget_ledger SET started_at=date_trunc('month',now(),'UTC')-interval '1 day'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = l.Reserve(ctx, call); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = c.Search(ctx, call, "synthetic", nil); !errors.Is(err, budget.ErrLimit) || calls.Load() != 2 {
+		t.Fatal("unsettled request did not block", err)
+	}
+}

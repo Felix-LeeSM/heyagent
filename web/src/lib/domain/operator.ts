@@ -54,6 +54,7 @@ export type SeasonDigest = {
 };
 
 export type WorldEvent = {
+	review?: string;
 	date: string;
 	workId: string;
 	kind: string;
@@ -77,6 +78,9 @@ export function workCategoryLabel(category?: string): string {
 }
 
 export function workSourceLabel(source?: string): string {
+	if (source === 'ai') {
+		return 'AI 해설';
+	}
 	if (source === 'tmdb' || source === 'books' || source === 'itunes' || source === 'web') {
 		return '웹 검색';
 	}
@@ -155,6 +159,9 @@ export type QueueJob = {
 };
 
 export type AdminReport = {
+	searchQueries?: number;
+	searchLimit?: number;
+	searchPending?: number;
 	languages: Record<string, string>;
 	workerEnabled?: boolean;
 	time: string;
@@ -339,6 +346,10 @@ export function callPurposeLabel(purpose: string): string {
 
 export function callReasonLabel(reason: string): string {
 	switch (reason) {
+		case 'work_search':
+			return 'Google 검색';
+		case 'work_commentary':
+			return 'AI 작품 해설';
 		case 'user_letter_reply':
 			return '편지 답장';
 		case 'user_letter_reply_retry':

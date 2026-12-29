@@ -12,11 +12,13 @@ import (
 	"github.com/Felix-LeeSM/heyagent/internal/genai"
 	"github.com/Felix-LeeSM/heyagent/internal/letters"
 	"github.com/Felix-LeeSM/heyagent/internal/world"
+	"github.com/Felix-LeeSM/heyagent/internal/world/catalog"
 	public "github.com/Felix-LeeSM/heyagent/internal/world/store"
 	"github.com/jackc/pgx/v5"
 )
 
 type Worker struct {
+	Commentary     genai.Client
 	CatchupTimeout time.Duration
 	World          public.Worker
 	Catalog        public.Catalog
@@ -161,9 +163,10 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 	if err != nil {
 		return err
 	}
+	reply.Candidates = publicCandidates(reply.Candidates)
 	if w.CatalogStore != nil && len(reply.Candidates) > 0 && len(reply.Works) < 2 {
 		// Best-effort lookup: skip if <5s remain so final scheduled save keeps deadline headroom.
-		lookupLimit := 10 * time.Second
+		lookupLimit := 45 * time.Second
 		if dl, ok := ctx.Deadline(); ok {
 			headroom := dl.Sub(w.World.Clock()) - 5*time.Second
 			if headroom <= 0 {
@@ -174,11 +177,25 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 		}
 		if lookupLimit > 0 {
 			lookupCtx, stopLookup := context.WithTimeout(ctx, lookupLimit)
+			resolver := *w.CatalogStore
+			if w.Commentary != nil {
+				var missing []catalog.Work
+				for _, cand := range reply.Candidates {
+					if cand.Category == "event" {
+						continue
+					}
+					if _, hit, e := resolver.ResolveCandidate(lookupCtx, cand.Title, cand.Category, ""); e == nil && !hit {
+						missing = append(missing, catalog.Work{Title: cand.Title, Category: cand.Category})
+					}
+				}
+				client := catalog.Client{Model: w.Commentary, Call: billing.Call{Reason: "work_commentary", Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: activeModel, Attempt: 1}, Claim: func(tx pgx.Tx) error { return j.lock(lookupCtx, tx) }}
+				resolver.Lookup = client.Describe(lookupCtx, missing)
+			}
 			for _, cand := range reply.Candidates {
 				if len(reply.Works) >= 2 {
 					break
 				}
-				entry, found, lookupErr := w.CatalogStore.ResolveCandidate(lookupCtx, cand.Title, cand.Category, cand.City)
+				entry, found, lookupErr := resolver.ResolveCandidate(lookupCtx, cand.Title, cand.Category, cand.City)
 				if lookupErr != nil || !found {
 					continue
 				}

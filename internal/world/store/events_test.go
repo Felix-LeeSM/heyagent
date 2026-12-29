@@ -137,6 +137,10 @@ func TestPublication(t *testing.T) {
 	if err := (Population{"a"}).Sync(ctx, p, at, true); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := p.Exec(ctx, `INSERT INTO works_catalog(work_id,title,category,source) VALUES('book','Cloud','book','seed');
+INSERT INTO persona_events(persona_id,occurred_at,kind,work_id) VALUES('a','2025-12-31','watched','book'),('a','2025-12-30','recommended','book')`); err != nil {
+		t.Fatal(err)
+	}
 	var calls atomic.Int32
 	started := make(chan int32, 2)
 	resume := make(chan struct{})
@@ -164,7 +168,7 @@ func TestPublication(t *testing.T) {
 		case 3:
 			status = strings.Repeat("가", 26)
 		}
-		text, _ := json.Marshal(map[string]any{"current_status": status, "active_goal_note": "목표", "daily_anchors": map[string]string{"meal_note": "밥", "commute_note": "버스", "small_detail": "꽃"}, "episode_summary": strings.Repeat("가", 150), "photo_tag": tag})
+		text, _ := json.Marshal(map[string]any{"work_review": fmt.Sprintf("내 감상 %d", n), "current_status": status, "active_goal_note": "목표", "daily_anchors": map[string]string{"meal_note": "밥", "commute_note": "버스", "small_detail": "꽃"}, "episode_summary": strings.Repeat("가", 150), "photo_tag": tag})
 		_, _ = fmt.Fprintf(w, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":%q}]}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"totalTokenCount":50,"serviceTier":"flex"}}`, text)
 	}))
 	defer srv.Close()
@@ -203,6 +207,9 @@ func TestPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	var tagged bool
+	if err = p.QueryRow(ctx, `SELECT count(*)=1 AND max(review)='내 감상 1' FROM persona_events WHERE review IS NOT NULL AND kind='watched'`).Scan(&tagged); err != nil || !tagged {
+		t.Fatal("missing stable review", err)
+	}
 	if err = p.QueryRow(ctx, `SELECT count(*)=2 AND count(*) FILTER(WHERE trigger_meta->>'catchup'='true')=1 FROM ai_budget_ledger WHERE trigger_reason='world_tick_manual' AND involved_user_id IS NULL`).Scan(&tagged); err != nil || !tagged {
 		t.Fatal("manual catchup audit", err)
 	}

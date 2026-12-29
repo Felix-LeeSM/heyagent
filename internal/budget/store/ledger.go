@@ -28,8 +28,9 @@ type Call struct {
 
 // SettleMeta carries non-sensitive telemetry merged into ai_budget_ledger.trigger_meta.
 type SettleMeta struct {
-	ToolCalls    []string
-	FinishReason string
+	SearchQueries *int
+	ToolCalls     []string
+	FinishReason  string
 }
 
 func (l Ledger) ActiveModel(ctx context.Context, fallback string) string {
@@ -121,6 +122,17 @@ func (l Ledger) ReserveWith(ctx context.Context, c Call, claim func(pgx.Tx) erro
 			}
 			purpose = "world_tick"
 			thread, user = nil, nil
+		case c.Reason == "work_commentary":
+			c.Attempt = 1
+		case c.Reason == "work_search":
+			// Keep one search in flight. Missing usage blocks further requests until the UTC reset.
+			var count, pending int
+			if err = tx.QueryRow(ctx, searchTotals).Scan(&count, &pending); err != nil {
+				return err
+			}
+			if pending != 0 || count >= MonthlySearchLimit {
+				return budget.ErrLimit
+			}
 		default:
 			var previous int
 			if err = tx.QueryRow(ctx, "SELECT coalesce(max(attempt_no),0) FROM ai_budget_ledger WHERE purpose='reply' AND ref_id=$1", c.Ref).Scan(&previous); err != nil {
@@ -300,8 +312,8 @@ func (l Ledger) finish(ctx context.Context, id string, unsent bool, usage *budge
 			}
 		}
 		_, err = tx.Exec(ctx, `UPDATE ai_budget_ledger SET status=$2,settled_micros=$3,input_tokens=$4,cached_tokens=$5,output_tokens=$6,thinking_tokens=$7,error_code=$8,
- trigger_meta=trigger_meta || $9::jsonb,
- finished_at=clock_timestamp(),latency_ms=GREATEST(0,extract(epoch FROM clock_timestamp()-started_at)*1000)::bigint WHERE call_id=$1`, id, state, cost, input, cached, output, thinking, code, safeMetaJSON(meta, savedMicros))
+ trigger_meta=trigger_meta || $9::jsonb,search_queries=$10,
+ finished_at=clock_timestamp(),latency_ms=GREATEST(0,extract(epoch FROM clock_timestamp()-started_at)*1000)::bigint WHERE call_id=$1`, id, state, cost, input, cached, output, thinking, code, safeMetaJSON(meta, savedMicros), meta.SearchQueries)
 		return err
 	})
 	if result == nil && l.Reevaluate != nil {

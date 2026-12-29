@@ -75,7 +75,7 @@ func Snapshot(ctx context.Context, tx pgx.Tx, id string, at time.Time) ([]Event,
 	if err := Settle(ctx, tx, id, at); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(ctx, `SELECT work_id,kind,coalesce(reaction_id,''),prompted_by_recommendation FROM persona_events WHERE persona_id=$1 AND occurred_at<=$2 ORDER BY occurred_at DESC,event_id DESC`, id, at)
+	rows, err := tx.Query(ctx, `SELECT work_id,kind,coalesce(review,reaction_id,''),prompted_by_recommendation FROM persona_events WHERE persona_id=$1 AND occurred_at<=$2 ORDER BY occurred_at DESC,event_id DESC`, id, at)
 	if err != nil {
 		return nil, err
 	}

@@ -22,7 +22,7 @@ func ValidWorkCategory(category string) bool {
 
 func ValidWorkSource(source string) bool {
 	switch source {
-	case "seed", "tmdb", "books", "itunes", "web":
+	case "ai", "seed", "tmdb", "books", "itunes", "web":
 		return true
 	default:
 		return false
