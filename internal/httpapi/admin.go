@@ -142,6 +142,12 @@ func (a API) calls(w http.ResponseWriter, r *http.Request, _ auth.Account) {
 	respond(w, result)
 }
 
+type adminModelRate struct {
+	Input       int64 `json:"input"`
+	CachedInput int64 `json:"cachedInput"`
+	Output      int64 `json:"output"`
+}
+
 type adminPersonaView struct {
 	public.AdminPersona
 	Name     string `json:"name,omitempty"`
@@ -244,12 +250,24 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 	if queue == nil {
 		queue = []mail.AdminJob{}
 	}
+	modelRates := make(map[string]adminModelRate, len(a.Budget.Rates))
+	for name, p := range a.Budget.Rates {
+		if name == "" {
+			continue
+		}
+		modelRates[name] = adminModelRate{
+			Input:       p.Input,
+			CachedInput: p.CachedInput,
+			Output:      p.Output,
+		}
+	}
 	respond(w, map[string]any{
 		"searchQueries": settings.SearchQueries, "searchPending": settings.SearchPending, "searchLimit": billing.MonthlySearchLimit,
 		"limit":           settings.Limit,
 		"paused":          settings.Paused,
 		"models":          settings.Models,
 		"availableModels": availableModels,
+		"modelRates":      modelRates,
 		"scheduler":       settings.Scheduler,
 		"lastActive":      settings.LastActive,
 		"time":            settings.Time,

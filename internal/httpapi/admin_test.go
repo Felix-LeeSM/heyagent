@@ -11,6 +11,7 @@ import (
 
 	"github.com/Felix-LeeSM/heyagent/internal/auth"
 	"github.com/Felix-LeeSM/heyagent/internal/auth/store"
+	"github.com/Felix-LeeSM/heyagent/internal/budget"
 	billing "github.com/Felix-LeeSM/heyagent/internal/budget/store"
 	"github.com/Felix-LeeSM/heyagent/internal/db/dbtest"
 	mail "github.com/Felix-LeeSM/heyagent/internal/letters/store"
@@ -50,8 +51,12 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET","tool_round":1,"too
 	a := API{Accounts: store.Store{Pool: p}, Mail: mail.Store{Pool: p}, World: public.Store{Pool: p}, Budget: billing.Ledger{Pool: p}}
 	mux := http.NewServeMux()
 	a.RegisterAudit(mux, roster, false)
+	aEnabled := a
+	aEnabled.Budget.Rates = budget.Rates{
+		"gemini-helium": {Input: 750000, CachedInput: 75000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "low"},
+	}
 	muxEnabled := http.NewServeMux()
-	a.RegisterAudit(muxEnabled, roster, true, "gemini-helium")
+	aEnabled.RegisterAudit(muxEnabled, roster, true, "gemini-helium")
 	for _, id := range []int{1, 2} {
 		token := base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{byte(id & 255)}, 32))
 		if _, err := p.Exec(ctx, "INSERT INTO sessions VALUES($1,$2,now(),now()+interval '1 hour')", auth.Digest(token), id); err != nil {
@@ -116,8 +121,8 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET","tool_round":1,"too
 			req.Header.Set("Cookie", sessionCookie+"="+token)
 			res := httptest.NewRecorder()
 			muxEnabled.ServeHTTP(res, req)
-			if res.Code != 200 || !strings.Contains(res.Body.String(), `"workerEnabled":true`) || !strings.Contains(res.Body.String(), `"availableModels":["gemini-helium"]`) {
-				t.Fatalf("workerEnabled=true or availableModels missing: %d %s", res.Code, res.Body.String())
+			if res.Code != 200 || !strings.Contains(res.Body.String(), `"workerEnabled":true`) || !strings.Contains(res.Body.String(), `"availableModels":["gemini-helium"]`) || !strings.Contains(res.Body.String(), `"modelRates":{"gemini-helium":{"input":750000,"cachedInput":75000,"output":3750000}}`) {
+				t.Fatalf("workerEnabled=true, availableModels, or modelRates missing: %d %s", res.Code, res.Body.String())
 			}
 		}
 	}

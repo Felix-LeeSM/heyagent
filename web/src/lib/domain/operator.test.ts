@@ -16,6 +16,8 @@ import {
 	eventKindLabel,
 	filterAuditCalls,
 	filterWorldEvents,
+	formatModelOption,
+	formatRateUsd,
 	formatUsd,
 	jobStatusLabel,
 	projectBudgetGauge,
@@ -157,6 +159,17 @@ describe('domain/operator', () => {
 			hitPct: 50
 		});
 		expect(eventKindLabel('watched')).toBe('감상 완료');
+		expect(formatRateUsd(750_000)).toBe('$0.75');
+		expect(formatRateUsd(75_000)).toBe('$0.075');
+		expect(formatRateUsd(125_000)).toBe('$0.125');
+		expect(formatRateUsd(10_000_000)).toBe('$10');
+		expect(formatModelOption('gemini-helium')).toBe('gemini-helium');
+		expect(
+			formatModelOption('gemini-helium', { input: 750_000, cachedInput: 75_000, output: 3_750_000 })
+		).toBe('gemini-helium (입력 $0.75 · 캐시 $0.075 · 출력 $3.75 / 1M)');
+		expect(
+			formatModelOption('gemini-legacy', { input: 500_000, cachedInput: 0, output: 2_000_000 })
+		).toBe('gemini-legacy (입력 $0.5 · 출력 $2 / 1M)');
 		expect(workCategoryLabel('film')).toBe('영화');
 		expect(workCategoryLabel('book')).toBe('책 · 소설');
 		expect(workCategoryLabel('music')).toBe('음악 · 앨범');

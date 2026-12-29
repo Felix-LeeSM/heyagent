@@ -159,6 +159,12 @@ export type QueueJob = {
 	attempt: number;
 };
 
+export type ModelRate = {
+	input: number;
+	cachedInput: number;
+	output: number;
+};
+
 export type AdminReport = {
 	searchQueries?: number;
 	searchLimit?: number;
@@ -170,12 +176,30 @@ export type AdminReport = {
 	paused: boolean;
 	models: string[];
 	availableModels?: string[];
+	modelRates?: Record<string, ModelRate>;
 	scheduler: string;
 	lastActive: string | null;
 	people: WorldPerson[];
 	users: { id: string; name: string | null; handle: string | null }[];
 	queue: QueueJob[];
 };
+
+export function formatRateUsd(micros: number): string {
+	const formatted = (micros / 1_000_000).toFixed(4).replace(/\.?0+$/, '');
+	return `$${formatted}`;
+}
+
+export function formatModelOption(model: string, rate?: ModelRate): string {
+	if (!rate) {
+		return model;
+	}
+	const parts = [`입력 ${formatRateUsd(rate.input)}`];
+	if (rate.cachedInput > 0) {
+		parts.push(`캐시 ${formatRateUsd(rate.cachedInput)}`);
+	}
+	parts.push(`출력 ${formatRateUsd(rate.output)}`);
+	return `${model} (${parts.join(' · ')} / 1M)`;
+}
 
 export type AuditFilters = {
 	user: string;
