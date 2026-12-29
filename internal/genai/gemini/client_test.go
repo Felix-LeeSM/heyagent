@@ -328,8 +328,8 @@ func TestToolCallingLoopPrefixAndCaps(t *testing.T) {
 func TestSearchLimit(t *testing.T) {
 	ctx := t.Context()
 	p := dbtest.Open(t)
-	const model = "gemini-3-test"
-	l := store.Ledger{Pool: p, Rates: budget.Rates{model: {Input: 10000, Output: 10000, Thinking: 10000, Cap: 64}}}
+	const model = "gemini-helium"
+	l := store.Ledger{Pool: p, Rates: budget.Rates{model: {Input: 10000, Output: 10000, Thinking: 10000, Cap: 64, Level: "low"}}}
 	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1); INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a'); INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now())`); err != nil {
 		t.Fatal(err)
 	}

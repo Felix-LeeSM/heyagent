@@ -27,7 +27,7 @@ var (
 	ErrConfig    = genai.ErrConfig
 	ErrTemporary = genai.ErrTemporary
 	keyValue     = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
-	searchModel  = regexp.MustCompile(`^gemini-[3-9][.-]`)
+	searchModel  = regexp.MustCompile(`^gemini-(helium$|[3-9][.-])`)
 	modelID      = regexp.MustCompile(`^gemini-[a-z0-9.-]+$`)
 )
 
