@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -100,16 +101,61 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		languages[s.PersonaID] = s.Profile.PrimaryLanguage
 	}
 	var availableModels []string
-	if os.Getenv("HEYAGENT_PAID_FLEX") == "1" {
-		if m := os.Getenv("HEYAGENT_MODEL"); m != "" {
-			availableModels = append(availableModels, m)
+	var flexLedger billing.Ledger
+	paidFlex := os.Getenv("HEYAGENT_PAID_FLEX") == "1"
+	if paidFlex {
+		if os.Getenv("HEYAGENT_LOCAL_QWEN_MODEL") != "" || os.Getenv("HEYAGENT_LOCAL_QWEN_URL") != "" {
+			return errSettings
 		}
+		model, key := os.Getenv("HEYAGENT_MODEL"), os.Getenv("GEMINI_API_KEY")
+		var rates budget.Rates
+		if key == "" || model == "" || json.Unmarshal([]byte(os.Getenv("HEYAGENT_RATES_JSON")), &rates) != nil {
+			return errSettings
+		}
+		if _, ok := rates[model]; !ok {
+			return errSettings
+		}
+		type rankedModel struct {
+			id       string
+			replyMax int64
+		}
+		others := make([]rankedModel, 0, len(rates))
+		for name, price := range rates {
+			if name == "" {
+				return errSettings
+			}
+			if _, err = price.Maximum(false, 4); err != nil {
+				return errSettings
+			}
+			if name == model {
+				continue
+			}
+			replyMax, err := price.Maximum(false, 0)
+			if err != nil {
+				return errSettings
+			}
+			others = append(others, rankedModel{id: name, replyMax: replyMax})
+		}
+		slices.SortFunc(others, func(a, b rankedModel) int {
+			if c := cmp.Compare(a.replyMax, b.replyMax); c != 0 {
+				return c
+			}
+			return cmp.Compare(a.id, b.id)
+		})
+		availableModels = append(availableModels, model)
+		for _, item := range others {
+			availableModels = append(availableModels, item.id)
+		}
+		api.Budget.Rates = rates
+		worker.World.Model = model
+		flexLedger = billing.Ledger{Pool: accounts.Pool, Rates: rates, Reevaluate: worker.ReevaluateBudgetHolds}
+		worker.World.Client = gemini.New(flexLedger, key)
 	} else if localQwenEnabled() {
 		if m := os.Getenv("HEYAGENT_LOCAL_QWEN_MODEL"); m != "" {
 			availableModels = append(availableModels, m)
 		}
 	}
-	api.RegisterAudit(mux, sheets, os.Getenv("HEYAGENT_PAID_FLEX") == "1" || localQwenEnabled(), availableModels...)
+	api.RegisterAudit(mux, sheets, paidFlex || localQwenEnabled(), availableModels...)
 	api.RegisterAlerts(mux)
 	api.RegisterNotes(mux, languages)
 	httpapi.Media{API: api, Avatars: avatars, Get: worker.Get}.Register(mux)
@@ -126,7 +172,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 			}
 		}
 	}(worker)
-	if os.Getenv("HEYAGENT_PAID_FLEX") != "1" {
+	if !paidFlex {
 		started, err := startLocalQwen(ctx, mux, api, billing.Ledger{Pool: accounts.Pool}, worker)
 		if err != nil {
 			return err
@@ -137,22 +183,8 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		httpapi.Controls{API: api, Ledger: billing.Ledger{Pool: accounts.Pool}, Worker: worker}.Register(mux)
 		return nil
 	}
-	if os.Getenv("HEYAGENT_LOCAL_QWEN_MODEL") != "" || os.Getenv("HEYAGENT_LOCAL_QWEN_URL") != "" {
-		return errSettings
-	}
-	model, key := os.Getenv("HEYAGENT_MODEL"), os.Getenv("GEMINI_API_KEY")
-	var rates budget.Rates
-	if key == "" || model == "" || json.Unmarshal([]byte(os.Getenv("HEYAGENT_RATES_JSON")), &rates) != nil {
-		return errSettings
-	}
-	if _, err = rates[model].Maximum(false, 4); err != nil {
-		return errSettings
-	}
-	worker.World.Model = model
-	ledger := billing.Ledger{Pool: accounts.Pool, Rates: rates, Reevaluate: worker.ReevaluateBudgetHolds}
-	worker.World.Client = gemini.New(ledger, key)
-	httpapi.Controls{API: api, Ledger: ledger, Worker: worker}.Register(mux)
-	go ledger.Maintain(ctx)
+	httpapi.Controls{API: api, Ledger: flexLedger, Worker: worker}.Register(mux)
+	go flexLedger.Maintain(ctx)
 	go worker.World.Run(ctx)
 	for range 2 {
 		go worker.Run(ctx)

@@ -60,8 +60,12 @@ func (w Worker) SelectInput(ctx context.Context, tx pgx.Tx, id int64) (string, i
 	if err != nil {
 		return "", 0, err
 	}
+	model, err := w.World.ActiveModelTx(ctx, tx)
+	if err != nil {
+		return "", 0, err
+	}
 	b, err := j.build(ctx, tx, w.World.Roster[i], effCatalog)
-	return w.World.Model, len(b.Keys), err
+	return model, len(b.Keys), err
 }
 
 func (w Worker) Once(ctx context.Context) error {
@@ -105,6 +109,7 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 	s = eff
 	var effCatalog public.Catalog
 	var b bundle
+	var model string
 	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		if err := public.Settle(ctx, tx, j.Persona, w.World.Clock()); err != nil {
 			return err
@@ -118,6 +123,10 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 		}
 		var e error
 		effCatalog, e = w.effectiveCatalogTx(ctx, tx)
+		if e != nil {
+			return e
+		}
+		model, e = w.World.ActiveModelTx(ctx, tx)
 		if e != nil {
 			return e
 		}
@@ -136,7 +145,7 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 		Tools:         RecallToolDefs(),
 		HandleTool:    j.RecallHandler(p, zone),
 		MaxToolRounds: 2,
-		Call:          billing.Call{Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: w.World.Model, Attempt: j.Attempt + 1, Photos: len(b.Keys), Reason: "user_letter_reply"},
+		Call:          billing.Call{Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: model, Attempt: j.Attempt + 1, Photos: len(b.Keys), Reason: "user_letter_reply"},
 	}
 	if j.Attempt > 0 {
 		req.Call.Reason = "user_letter_reply_retry"

@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
 	type AdminCall,
+	type AdminModelOption,
 	type AdminPersonaDetail,
+	buildModelOptions,
 	buildPersonaYamlSnippet,
 	buildPromptPreview,
 	cacheHitLabel,
@@ -16,6 +18,8 @@ import {
 	eventKindLabel,
 	filterAuditCalls,
 	filterWorldEvents,
+	formatModelCallEstimate,
+	formatModelRateSummary,
 	formatUsd,
 	jobStatusLabel,
 	projectBudgetGauge,
@@ -288,5 +292,51 @@ describe('domain/operator', () => {
 			'ja_kyushu'
 		);
 		expect(buildPersonaYamlSnippet(sample)).toContain('language_variety: ja_kansai');
+	});
+
+	it('builds deduplicated model options and formats rates and call estimates', () => {
+		const helium: AdminModelOption = {
+			id: 'gemini-helium',
+			inputMicros: 750_000,
+			outputMicros: 3_750_000,
+			thinkingMicros: 3_750_000,
+			cap: 2048,
+			level: 'low',
+			replyMaxMicros: 24_360,
+			worldMaxMicros: 13_680,
+			isDefault: true
+		};
+		const lite: AdminModelOption = {
+			id: 'gemini-3.1-flash-lite-preview-2026-06',
+			inputMicros: 100_000,
+			outputMicros: 400_000,
+			thinkingMicros: 800_000,
+			cap: 512,
+			replyMaxMicros: 2429,
+			worldMaxMicros: 1130
+		};
+
+		const catalogOptions = buildModelOptions({
+			models: ['gemini-helium', 'saved-legacy-model'],
+			availableModels: ['gemini-helium', 'gemini-3.1-flash-lite-preview-2026-06'],
+			modelCatalog: [helium, lite]
+		});
+		expect(catalogOptions.map((o) => o.id)).toEqual([
+			'gemini-helium',
+			'gemini-3.1-flash-lite-preview-2026-06',
+			'saved-legacy-model'
+		]);
+
+		const fallbackOptions = buildModelOptions({
+			models: ['local-model'],
+			availableModels: ['local-model', 'available-two', 'available-two']
+		});
+		expect(fallbackOptions.map((o) => o.id)).toEqual(['local-model', 'available-two']);
+
+		expect(formatModelRateSummary(helium)).toBe('입력 $0.75 · 출력 $3.75 / 1M');
+		expect(formatModelRateSummary(lite)).toBe('입력 $0.10 · 출력 $0.40 / 1M · 사고 $0.80 / 1M');
+		expect(formatModelRateSummary(fallbackOptions[0])).toBe('단가 미등록');
+		expect(formatModelCallEstimate(helium)).toBe('답장 최대 $0.0244 · 일상 최대 $0.0137');
+		expect(formatModelCallEstimate(fallbackOptions[0])).toBe('');
 	});
 });
