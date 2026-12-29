@@ -55,7 +55,7 @@ DB의 `world_scheduler_state` 값(`active`)만 단독으로 표시하면 서버 
   - 단기 기억(`오늘의 장면`: `current_status`, `active_goal_note`, `식사`·`출근길`·`일상 단서`) 인라인 편집(`PATCH /api/admin/world/{id}/scene`).
   - 장기 기억(`계절별 연대기`: `season_digests` 최대 4개) 조회·추가·수정·삭제(`PUT /api/admin/world/{id}/seasons`).
   - 단기·중기 회상(`지나온 시간`: `persona_episodes`의 `중요 사건`·`#키워드` 표시) 인라인 수정·삭제(`PATCH`/`DELETE /api/admin/world/{id}/episodes/{seq}`).
-  - 추천받은 작품·행사(`persona_events`) 5열 운영 테이블(`분류` / `작품` / `상태` / `출처` / `날짜`, 매체 필터 칩 + 상태 드롭다운, 동일 작품 중복 시 `감상 완료` 우선)과 공용 기억 프라이버시 경계 안내.
+  - 추천받은 작품·행사(`persona_events`) 5열 운영 테이블(`분류` / `작품` / `상태` / `출처` / `날짜`, 매체 필터 칩 + 상태 드롭다운, 동일 작품 중복 시 `감상 완료` 우선, `works_catalog`의 `summary`·`eventPeriod` 최대 2줄 보조 표기 및 `웹 검색`/`카탈로그`/`미등록` 출처 구분)과 공용 기억 프라이버시 경계 안내.
 - **`페르소나 설정` 탭**:
   - 상단 액션 바(`기본 YAML`/`YAML 오버라이드됨` 배지, `YAML 복사`, `기본값으로 되돌리기`, `편집`/`저장`/`취소`)로 `PUT`/`DELETE /api/admin/personas/{id}/override`를 호출한다.
   - **친밀도 1 · 2 · 3단계 레일**: `1단계 · 첫인사`(기본 상태), `2단계 · 친숙`(4회 왕복 · 7일 경과), `3단계 · 깊은 신뢰`(10회 왕복 · 21일 경과) 3열 카드로 해금 규칙을 시각화하고 2·3단계 속내(`trusted`)를 직접 추가·수정·단계 이동·삭제한다.
@@ -65,6 +65,6 @@ DB의 `world_scheduler_state` 값(`active`)만 단독으로 표시하면 서버 
 
 ## API·프라이버시 격리 경계 <a id="api-privacy"></a>
 
-- `GET /api/admin/world-status`는 `workerEnabled`, 캐릭터 공개 메타(`name`, `city`, `country`, `language`, `job`, `zone`), `daily_anchors`(`meal`, `commute`, `detail`), 공용 `persona_episodes`(최신 20건), 공개 `persona_events`(최신 20건, `date`, `workId`, `kind`, `title`, `category`, `source`)를 반환한다.
+- `GET /api/admin/world-status`는 `workerEnabled`, 캐릭터 공개 메타(`name`, `city`, `country`, `language`, `job`, `zone`), `daily_anchors`(`meal`, `commute`, `detail`), 공용 `persona_episodes`(최신 20건), 공개 `persona_events`(최신 20건, `date`, `workId`, `kind`, `title`, `category`, `summary`, `eventPeriod`, `source`)를 반환한다.
 - 개인 편지 본문, 사용자 첨부 사진, 표현 노트, `relationship_memory` 원문, 프로필 `bio`, `persona_events.prompted_by_recommendation`, `reaction_id`, 추천인 신원은 API와 화면에서 제외한다.
 - `+7일/+30일/+1년` 시뮬레이션 점프, 개인 편지 테스트 작성 폼, 시안 전용 미사용 지표(`표준 폴백 9%`, `이미지 생성` 런타임 호출, `14일 재연락 Cron`)는 정식 운영 화면에서 제외한다.

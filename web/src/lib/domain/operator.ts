@@ -54,6 +54,8 @@ export type WorldEvent = {
 	kind: string;
 	title?: string;
 	category?: string;
+	summary?: string;
+	eventPeriod?: string;
 	source?: string;
 };
 
@@ -67,6 +69,16 @@ export const WORK_CATEGORY_OPTIONS = [
 export function workCategoryLabel(category?: string): string {
 	const found = WORK_CATEGORY_OPTIONS.find((item) => item.id === category);
 	return found ? found.label : '기타';
+}
+
+export function workSourceLabel(source?: string): string {
+	if (source === 'tmdb' || source === 'books' || source === 'itunes' || source === 'web') {
+		return '웹 검색';
+	}
+	if (source === 'catalog' || source === 'seed') {
+		return '카탈로그';
+	}
+	return '미등록';
 }
 
 export function workStatusOf(kind: string): 'scheduled' | 'watched' {

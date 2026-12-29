@@ -27,7 +27,8 @@ INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a');
 INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at,delivered_at) VALUES(1,1,1,'user','[["SECRET"]]','SECRET',now(),now());
 INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at,draft_payload) VALUES(1,1,now(),now(),'"SECRET"');
 INSERT INTO persona_world_state(persona_id,local_date,daily_anchors,next_tick_at) VALUES('a',current_date,'{"meal_note":"카레","commute_note":"자전거","small_detail":"노을"}',now()),('b',current_date,'[]',now());
-INSERT INTO persona_events(persona_id,occurred_at,kind,work_id,reaction_id,prompted_by_recommendation) VALUES('a',now(),'watched','work-1','SECRET_REACTION',true),('a',now(),'recommended','perfect_days','SECRET_REACTION',true);
+INSERT INTO works_catalog(work_id,title,category,summary,event_period,source) VALUES('film_past_lives','Past Lives','film','Two childhood friends reunite.','','tmdb');
+INSERT INTO persona_events(persona_id,occurred_at,kind,work_id,reaction_id,prompted_by_recommendation) VALUES('a',now(),'watched','work-1','SECRET_REACTION',true),('a',now(),'recommended','perfect_days','SECRET_REACTION',true),('a',now(),'recommended','film_past_lives','SECRET_REACTION',true);
 INSERT INTO ai_budget_ledger(purpose,trigger_reason,trigger_meta,persona_id,ref_id,attempt_no,model,tier,reserved_micros)
 VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','flex',12)`); err != nil {
 		t.Fatal(err)
@@ -96,6 +97,9 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET"}','a',1,1,'test','f
 					`"title":"Perfect Days"`,
 					`"category":"film"`,
 					`"source":"catalog"`,
+					`"title":"Past Lives"`,
+					`"summary":"Two childhood friends reunite."`,
+					`"source":"tmdb"`,
 				} {
 					if !strings.Contains(body, want) {
 						t.Fatalf("world-status missing %s in %s", want, body)

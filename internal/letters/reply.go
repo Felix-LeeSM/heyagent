@@ -34,10 +34,17 @@ type Note struct {
 	Original    string `json:"-"`
 }
 
+type WorkCandidate struct {
+	Title    string `json:"title"`
+	Category string `json:"category"`
+	City     string `json:"city,omitempty"`
+}
+
 type Reply struct {
 	Body               Paragraphs
 	Correction, Nuance *Note
 	Works              []string
+	Candidates         []WorkCandidate
 	Photo              string
 	Memory             memory.Change
 	Index              LetterIndex
@@ -128,6 +135,24 @@ func (s Scope) Parse(raw []byte) (Reply, error) {
 			r.Works = append(r.Works, work)
 		}
 		if len(r.Works) == 2 {
+			break
+		}
+	}
+	seenCand := map[string]bool{}
+	for _, cand := range list[WorkCandidate](fields["recommended_work_candidates"]) {
+		cat := strings.ToLower(strings.TrimSpace(cand.Category))
+		title := strings.TrimSpace(cand.Title)
+		city := strings.TrimSpace(cand.City)
+		if (cat != "film" && cat != "book" && cat != "music" && cat != "event") || !text(title) || strings.ContainsRune(city, 0) {
+			continue
+		}
+		key := cat + "\x00" + strings.ToLower(title)
+		if seenCand[key] {
+			continue
+		}
+		seenCand[key] = true
+		r.Candidates = append(r.Candidates, WorkCandidate{Title: title, Category: cat, City: city})
+		if len(r.Candidates) == 2 {
 			break
 		}
 	}

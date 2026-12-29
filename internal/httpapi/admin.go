@@ -169,6 +169,11 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 		languages[s.PersonaID] = s.Profile.PrimaryLanguage
 	}
 	catalog := personas.WorkCatalog()
+	dbCatalog, err := a.World.LoadWorksCatalog(ctx)
+	if err != nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		return
+	}
 	people := make([]adminPersonaView, 0, len(states))
 	for _, st := range states {
 		if st.SeasonDigests == nil {
@@ -187,7 +192,17 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 		}
 		for i := range st.Events {
 			ev := &st.Events[i]
-			if w, ok := catalog[ev.WorkID]; ok {
+			if entry, ok := dbCatalog[ev.WorkID]; ok {
+				ev.Title = entry.Title
+				ev.Category = entry.Category
+				ev.Summary = entry.Summary
+				ev.EventPeriod = entry.EventPeriod
+				if entry.Source == "seed" {
+					ev.Source = "catalog"
+				} else {
+					ev.Source = entry.Source
+				}
+			} else if w, ok := catalog[ev.WorkID]; ok {
 				ev.Title = w.Title
 				ev.Category = w.Category
 				ev.Source = "catalog"

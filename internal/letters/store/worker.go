@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"time"
 
 	billing "github.com/Felix-LeeSM/heyagent/internal/budget/store"
@@ -18,7 +20,21 @@ type Worker struct {
 	CatchupTimeout time.Duration
 	World          public.Worker
 	Catalog        public.Catalog
+	CatalogStore   *public.CatalogStore
 	Get            func(context.Context, string) ([]byte, error)
+}
+
+func (w Worker) effectiveCatalogTx(ctx context.Context, tx pgx.Tx) (public.Catalog, error) {
+	out := make(public.Catalog, len(w.Catalog))
+	maps.Copy(out, w.Catalog)
+	if w.CatalogStore != nil {
+		dbCat, err := w.CatalogStore.LoadPromptCatalogTx(ctx, tx)
+		if err != nil {
+			return nil, err
+		}
+		maps.Copy(out, dbCat)
+	}
+	return out, nil
 }
 
 func (w Worker) index(id string) int {
@@ -40,7 +56,11 @@ func (w Worker) SelectInput(ctx context.Context, tx pgx.Tx, id int64) (string, i
 	if i < 0 {
 		return "", 0, letters.ErrOverflow
 	}
-	b, err := j.build(ctx, tx, w.World.Roster[i], w.Catalog)
+	effCatalog, err := w.effectiveCatalogTx(ctx, tx)
+	if err != nil {
+		return "", 0, err
+	}
+	b, err := j.build(ctx, tx, w.World.Roster[i], effCatalog)
 	return w.World.Model, len(b.Keys), err
 }
 
@@ -83,6 +103,7 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 		return err
 	}
 	s = eff
+	var effCatalog public.Catalog
 	var b bundle
 	err = pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		if err := public.Settle(ctx, tx, j.Persona, w.World.Clock()); err != nil {
@@ -96,7 +117,11 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 			return err
 		}
 		var e error
-		b, e = j.build(ctx, tx, s, w.Catalog)
+		effCatalog, e = w.effectiveCatalogTx(ctx, tx)
+		if e != nil {
+			return e
+		}
+		b, e = j.build(ctx, tx, s, effCatalog)
 		return e
 	})
 	if err != nil {
@@ -134,8 +159,37 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 	if err != nil {
 		return err
 	}
+	if w.CatalogStore != nil && len(reply.Candidates) > 0 && len(reply.Works) < 2 {
+		// Best-effort lookup: skip if <5s remain so final scheduled save keeps deadline headroom.
+		lookupLimit := 10 * time.Second
+		if dl, ok := ctx.Deadline(); ok {
+			headroom := dl.Sub(w.World.Clock()) - 5*time.Second
+			if headroom <= 0 {
+				lookupLimit = 0
+			} else if headroom < lookupLimit {
+				lookupLimit = headroom
+			}
+		}
+		if lookupLimit > 0 {
+			lookupCtx, stopLookup := context.WithTimeout(ctx, lookupLimit)
+			for _, cand := range reply.Candidates {
+				if len(reply.Works) >= 2 {
+					break
+				}
+				entry, found, lookupErr := w.CatalogStore.ResolveCandidate(lookupCtx, cand.Title, cand.Category, cand.City)
+				if lookupErr != nil || !found {
+					continue
+				}
+				effCatalog[entry.ID] = entry.Title + " · " + entry.Category
+				if !slices.Contains(reply.Works, entry.ID) {
+					reply.Works = append(reply.Works, entry.ID)
+				}
+			}
+			stopLookup()
+		}
+	}
 	return pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
-		if err := w.Catalog.Recommend(ctx, tx, j.Persona, reply.Works, j.Written); err != nil {
+		if err := effCatalog.Recommend(ctx, tx, j.Persona, reply.Works, j.Written); err != nil {
 			return err
 		}
 		if err := j.lock(ctx, tx); err != nil {
