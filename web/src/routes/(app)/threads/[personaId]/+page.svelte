@@ -21,6 +21,10 @@ const person = $derived(mail.findPerson(page.params.personaId ?? ''));
 		pace={person.pace}
 		language={person.language}
 		onDraftChange={() => mail.refreshDrafts()}
+		onSent={() => {
+			mail.refreshDrafts();
+			void mail.load();
+		}}
 		onOpenProfile={() => void goto(partnerPath(person.id))}
 		close={() => {
 			mail.refreshDrafts();

@@ -182,7 +182,7 @@ describe('state/compose', () => {
 		expect(ctx.afterSendCalls).toBe(0);
 		expect(ctx.notifications).toEqual(['はるか님에게 편지를 보냈어요']);
 
-		// 실패 응답도 새 대상 composer에 에러를 띄우지 않아야 한다.
+		// 실패 응답도 새 대상 composer에 에러를 띄우지 않고 토스트로만 알린다.
 		ctx.state.syncTarget(1, 'haruka');
 		ctx.state.updateText(1, 'haruka', 'Retry');
 		const failing = ctx.state.send(1, 'haruka', 'はるか');
@@ -191,6 +191,10 @@ describe('state/compose', () => {
 		expect(await failing).toBe(false);
 		expect(ctx.state.error).toBe('');
 		expect(ctx.state.text).toBe('Ben draft');
+		expect(ctx.notifications).toEqual([
+			'はるか님에게 편지를 보냈어요',
+			'はるか님에게 편지를 보내지 못했어요. 다시 확인해 주세요.'
+		]);
 	});
 
 	it('ignores stale resize results on target switch and dispose without creating object URLs', async () => {

@@ -1,6 +1,5 @@
 <script lang="ts">
 import { Image as ImageIcon, Mail, Maximize2, Minimize2, Send, X } from '@lucide/svelte';
-import { onDestroy } from 'svelte';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { FileTrigger } from '#lib/components/ui/file-trigger/index.ts';
 import { Label } from '#lib/components/ui/label/index.ts';
@@ -10,54 +9,21 @@ import { langAttr } from '#lib/domain/mail.ts';
 import {
 	COMPOSE_MAX_CHARS,
 	COMPOSE_MAX_PHOTOS,
-	createComposeState
+	type ComposeState
 } from '#lib/state/compose.svelte.ts';
-import { toast } from '#lib/ui/toast.svelte.ts';
 
 interface Props {
 	id: string;
 	name: string;
 	accountId?: number;
 	language?: string;
-	loadDraft: (accountId: number, personaId: string) => string;
-	saveDraft: (accountId: number, personaId: string, text: string) => boolean;
-	resizeImage: (file: File) => Promise<Blob>;
-	sendLetter: (
-		accountId: number,
-		personaId: string,
-		text: string,
-		blobs: Blob[]
-	) => Promise<{ ok: boolean; error: string }>;
-	onSent: () => Promise<void>;
-	onDraftChange?: (saved: boolean) => void;
+	compose: ComposeState;
 }
 
-let {
-	id,
-	name,
-	accountId = 0,
-	language = '',
-	loadDraft,
-	saveDraft,
-	resizeImage,
-	sendLetter,
-	onSent,
-	onDraftChange
-}: Props = $props();
+let { id, name, accountId = 0, language = '', compose }: Props = $props();
 
 const textareaId = $props.id();
 let expanded = $state(false);
-
-const compose = createComposeState({
-	loadDraft: (acc, persona) => loadDraft(acc, persona),
-	saveDraft: (acc, persona, text) => saveDraft(acc, persona, text),
-	resizeImage: (file) => resizeImage(file),
-	sendLetter: (acc, persona, text, blobs) => sendLetter(acc, persona, text, blobs),
-	notify: (message) => toast.show(message),
-	onDraftChange: (saved) => onDraftChange?.(saved),
-	onSent: () => onSent()
-});
-
 let lastId = '';
 
 $effect(() => {
@@ -65,11 +31,6 @@ $effect(() => {
 		lastId = id;
 		expanded = false;
 	}
-	compose.syncTarget(accountId, id);
-});
-
-onDestroy(() => {
-	compose.dispose();
 });
 
 function handleKeydown(event: KeyboardEvent): void {

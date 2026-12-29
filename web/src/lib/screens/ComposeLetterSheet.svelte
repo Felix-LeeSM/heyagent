@@ -1,6 +1,5 @@
 <script lang="ts">
 import { Image as ImageIcon, Send, X } from '@lucide/svelte';
-import { onDestroy } from 'svelte';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { FileTrigger } from '#lib/components/ui/file-trigger/index.ts';
 import { Label } from '#lib/components/ui/label/index.ts';
@@ -11,9 +10,8 @@ import { langAttr } from '#lib/domain/mail.ts';
 import {
 	COMPOSE_MAX_CHARS,
 	COMPOSE_MAX_PHOTOS,
-	createComposeState
+	type ComposeState
 } from '#lib/state/compose.svelte.ts';
-import { toast } from '#lib/ui/toast.svelte.ts';
 
 interface Props {
 	open: boolean;
@@ -22,18 +20,8 @@ interface Props {
 	accountId?: number;
 	subtitle?: string;
 	language?: string;
-	loadDraft: (accountId: number, personaId: string) => string;
-	saveDraft: (accountId: number, personaId: string, text: string) => boolean;
-	resizeImage: (file: File) => Promise<Blob>;
-	sendLetter: (
-		accountId: number,
-		personaId: string,
-		text: string,
-		blobs: Blob[]
-	) => Promise<{ ok: boolean; error: string }>;
+	compose: ComposeState;
 	onClose: () => void;
-	onSent: () => Promise<void>;
-	onDraftChange?: (saved: boolean) => void;
 }
 
 let {
@@ -43,35 +31,11 @@ let {
 	accountId = 0,
 	subtitle = '',
 	language = '',
-	loadDraft,
-	saveDraft,
-	resizeImage,
-	sendLetter,
-	onClose,
-	onSent,
-	onDraftChange
+	compose,
+	onClose
 }: Props = $props();
 
 const textareaId = $props.id();
-
-const compose = createComposeState({
-	loadDraft: (acc, persona) => loadDraft(acc, persona),
-	saveDraft: (acc, persona, text) => saveDraft(acc, persona, text),
-	resizeImage: (file) => resizeImage(file),
-	sendLetter: (acc, persona, text, blobs) => sendLetter(acc, persona, text, blobs),
-	notify: (message) => toast.show(message),
-	onDraftChange: (saved) => onDraftChange?.(saved),
-	onAfterSend: () => onClose(),
-	onSent: () => onSent()
-});
-
-$effect(() => {
-	compose.syncTarget(accountId, id);
-});
-
-onDestroy(() => {
-	compose.dispose();
-});
 
 function handleClose(): void {
 	if (compose.busy) {

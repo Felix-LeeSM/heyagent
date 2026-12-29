@@ -29,6 +29,8 @@ export type ComposeDeps = {
 export const COMPOSE_MAX_CHARS = 2000;
 export const COMPOSE_MAX_PHOTOS = 2;
 
+export type ComposeState = ReturnType<typeof createComposeState>;
+
 export function createComposeState(deps: ComposeDeps) {
 	const createUrl = deps.createObjectUrl ?? ((blob: Blob) => URL.createObjectURL(blob));
 	const revokeUrl = deps.revokeObjectUrl ?? ((url: string) => URL.revokeObjectURL(url));
@@ -151,7 +153,9 @@ export function createComposeState(deps: ComposeDeps) {
 			);
 			const stale = isStale(epoch);
 			if (!res.ok) {
-				if (!stale) {
+				if (stale) {
+					deps.notify(`${recipientName}님에게 편지를 보내지 못했어요. 다시 확인해 주세요.`);
+				} else {
 					error = res.error;
 				}
 				return false;

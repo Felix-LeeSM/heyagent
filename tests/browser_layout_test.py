@@ -1380,6 +1380,8 @@ def check_desktop_user_layout(browser, base: str) -> None:
         elif path == "threads/haruka":
             if route.request.method == "POST":
                 posted_letters.append(path)
+                inbox_row["preview"] = "인라인 테스트 답장"
+                inbox_row["unread"] = 0
                 thread_data["letters"].append(
                     {
                         "id": str(len(thread_data["letters"]) + 1),
@@ -1455,7 +1457,7 @@ def check_desktop_user_layout(browser, base: str) -> None:
     collapse_btn.click()
     page.get_by_role("button", name="크게 쓰기", exact=True).wait_for()
 
-    # Attach and remove a photo inline
+    # Attach photo, resize across 1024px to mobile sheet (photo preserved), then return to desktop
     import base64
 
     jpg = page.evaluate(
@@ -1466,10 +1468,18 @@ def check_desktop_user_layout(browser, base: str) -> None:
     )
     page.get_by_label("1번째 사진 삭제").wait_for()
     assert page.get_by_text("사진 첨부 (1/2)", exact=True).is_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.get_by_role("button", name="편지 쓰기", exact=True).click()
+    page.get_by_label("1번째 사진 삭제").wait_for()
+    assert page.get_by_text("사진 첨부 (1/2)", exact=True).is_visible()
+    page.keyboard.press("Escape")
+    page.locator("[data-slot='sheet']").wait_for(state="detached")
+    page.set_viewport_size({"width": 1280, "height": 800})
+    page.get_by_label("1번째 사진 삭제").wait_for()
     page.get_by_label("1번째 사진 삭제").click()
     page.get_by_text("사진 첨부 (0/2)", exact=True).wait_for()
 
-    # IME composing Ctrl/Meta+Enter does not submit; non-composing shortcut submits once
+    # IME composing Ctrl/Meta+Enter does not submit; non-composing shortcut submits once and refreshes inbox pane
     dispatch_cmd_enter = """(el, isComposing) => {
         const ev = new KeyboardEvent('keydown', {
             key: 'Enter',
@@ -1487,9 +1497,10 @@ def check_desktop_user_layout(browser, base: str) -> None:
     page.wait_for_timeout(150)
     assert len(posted_letters) == 0, "IME composing Ctrl+Enter must not submit"
     composer.evaluate(dispatch_cmd_enter, False)
-    page.get_by_text("인라인 테스트 답장", exact=True).wait_for()
+    page.get_by_text("인라인 테스트 답장", exact=True).first.wait_for()
     assert len(posted_letters) == 1
     assert composer.input_value() == ""
+    page.get_by_role("complementary", name="우편함 목록").get_by_text("인라인 테스트 답장", exact=True).wait_for()
     assert page.locator("[data-slot='sheet']").count() == 0
     assert page.get_by_role("dialog").count() == 0
 
