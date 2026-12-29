@@ -70,6 +70,16 @@ let seasonDraft = $state({ season: '', summary: '' });
 let editingEpisodeSeq = $state<number | null>(null);
 let episodeDraft = $state({ text: '', milestone: '', keywords: '' });
 
+$effect(() => {
+	// Reset inline edit drafts when navigating to a different persona.
+	if (person.id) {
+		editingScene = false;
+		addingSeason = false;
+		editingSeasonIdx = null;
+		editingEpisodeSeq = null;
+	}
+});
+
 function parseKeywords(raw: string): string[] {
 	return raw
 		.split(',')

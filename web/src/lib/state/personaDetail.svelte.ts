@@ -1,8 +1,11 @@
 import {
+	type AdminCall,
 	type AdminPersonaDetail,
 	type AdminReport,
+	callsInMonth,
 	type DryRunResult,
 	type PersonaOverridePatch,
+	projectBudgetGauge,
 	type SeasonDigest,
 	tickFailureReasonLabel,
 	type WorldAnchors,
@@ -20,6 +23,7 @@ export function createPersonaDetailState(deps: Partial<PersonaDetailDeps> = {}) 
 	const notify = deps.notify ?? (() => undefined);
 
 	let report = $state<AdminReport | null>(null);
+	let calls = $state<AdminCall[]>([]);
 	let people = $state<WorldPerson[]>([]);
 	let selectedId = $state('');
 	let detail = $state<AdminPersonaDetail | null>(null);
@@ -29,6 +33,9 @@ export function createPersonaDetailState(deps: Partial<PersonaDetailDeps> = {}) 
 	let requestSeq = 0;
 
 	const worldPerson = $derived(people.find((p) => p.id === selectedId) ?? null);
+	const gauge = $derived(
+		projectBudgetGauge(report ? callsInMonth(calls, report.time) : [], report?.limit ?? 0)
+	);
 	const selectedIndex = $derived(people.findIndex((p) => p.id === selectedId));
 	const prevPerson = $derived(selectedIndex > 0 ? people[selectedIndex - 1] : null);
 	const nextPerson = $derived(
@@ -40,11 +47,15 @@ export function createPersonaDetailState(deps: Partial<PersonaDetailDeps> = {}) 
 		busy = true;
 		error = '';
 		try {
-			const nextReport = await client.admin.getWorldStatus();
+			const [nextReport, nextCalls] = await Promise.all([
+				client.admin.getWorldStatus(),
+				client.admin.listLlmCalls().catch(() => [] as AdminCall[])
+			]);
 			if (seq !== requestSeq) {
 				return;
 			}
 			report = nextReport;
+			calls = nextCalls ?? [];
 			people = nextReport.people;
 			const target = preferredId || nextReport.people[0]?.id || '';
 			if (target) {
@@ -64,8 +75,12 @@ export function createPersonaDetailState(deps: Partial<PersonaDetailDeps> = {}) 
 
 	async function refreshRoster(): Promise<void> {
 		try {
-			const nextReport = await client.admin.getWorldStatus();
+			const [nextReport, nextCalls] = await Promise.all([
+				client.admin.getWorldStatus(),
+				client.admin.listLlmCalls().catch(() => calls)
+			]);
 			report = nextReport;
+			calls = nextCalls ?? calls;
 			people = nextReport.people;
 		} catch {
 			// Keep current state when background refresh fails.
@@ -295,6 +310,9 @@ export function createPersonaDetailState(deps: Partial<PersonaDetailDeps> = {}) 
 	return {
 		get report() {
 			return report;
+		},
+		get gauge() {
+			return gauge;
 		},
 		get people() {
 			return people;

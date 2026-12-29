@@ -85,7 +85,7 @@ const allFilteredSelected = $derived(
 
 const selectedEligibleIds = $derived(
 	selectedIds.filter((id) => {
-		const p = ctrl.report?.people.find((item) => item.id === id);
+		const p = ctrl.filteredPeople.find((item) => item.id === id);
 		if (!p) {
 			return false;
 		}

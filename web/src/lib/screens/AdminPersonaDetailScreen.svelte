@@ -41,7 +41,13 @@ const now = $derived(ctrl.report ? Date.parse(ctrl.report.time) : 0);
 const personStage = $derived(ctrl.worldPerson ? stageOf(ctrl.worldPerson, now) : '');
 const needsRetry = $derived(personStage === '재시도' || personStage === '오류');
 const canRunAi = $derived(
-	Boolean(ctrl.report && !ctrl.report.paused && ctrl.report.workerEnabled && ctrl.report.limit > 0)
+	Boolean(
+		ctrl.report &&
+			!ctrl.report.paused &&
+			ctrl.report.workerEnabled &&
+			ctrl.report.limit > 0 &&
+			ctrl.gauge.spent + ctrl.gauge.held < ctrl.report.limit
+	)
 );
 
 function stageTone(phase: string): 'ok' | 'warn' | 'danger' | 'neutral' | 'info' {
@@ -257,16 +263,22 @@ onMount(() => {
 				</div>
 			</section>
 
-			{#if activeTab === 'world' && wp}
-				<AdminPersonaWorldTab
-					person={wp}
-					{now}
-					actionBusy={ctrl.actionBusy}
-					onUpdateScene={(input) => ctrl.updateScene(input)}
-					onUpdateSeasons={(digests) => ctrl.updateSeasons(digests)}
-					onUpdateEpisode={(seq, input) => ctrl.updateEpisode(seq, input)}
-					onDeleteEpisode={(seq) => ctrl.deleteEpisode(seq)}
-				/>
+			{#if activeTab === 'world'}
+				{#if wp}
+					<AdminPersonaWorldTab
+						person={wp}
+						{now}
+						actionBusy={ctrl.actionBusy}
+						onUpdateScene={(input) => ctrl.updateScene(input)}
+						onUpdateSeasons={(digests) => ctrl.updateSeasons(digests)}
+						onUpdateEpisode={(seq, input) => ctrl.updateEpisode(seq, input)}
+						onDeleteEpisode={(seq) => ctrl.deleteEpisode(seq)}
+					/>
+				{:else}
+					<p class="rounded-panel border border-hairline bg-card px-4 py-10 text-center text-caption text-ink-3">
+						이 캐릭터의 공용 일상 상태를 불러오지 못했어요.
+					</p>
+				{/if}
 			{:else}
 				<AdminPersonaSheetTab
 					detail={d}

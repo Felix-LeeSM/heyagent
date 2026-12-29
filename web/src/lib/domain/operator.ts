@@ -500,6 +500,7 @@ function resolvePromptFields(detail: AdminPersonaDetail, override: PersonaOverri
 	if (!override) {
 		return base;
 	}
+	const sample = override.sampleLetters;
 	return {
 		...base,
 		...override,
@@ -508,7 +509,9 @@ function resolvePromptFields(detail: AdminPersonaDetail, override: PersonaOverri
 		usual: override.moneyUsual ?? base.usual,
 		exception: override.moneyException ?? base.exception,
 		registerNote: override.voiceRegisterNote ?? base.registerNote,
-		...override.sampleLetters
+		ordinaryDay: sample?.ordinaryDay ?? base.ordinaryDay,
+		afterLongSilence: sample?.afterLongSilence ?? base.afterLongSilence,
+		disagreementOrBoundary: sample?.disagreementOrBoundary ?? base.disagreementOrBoundary
 	};
 }
 

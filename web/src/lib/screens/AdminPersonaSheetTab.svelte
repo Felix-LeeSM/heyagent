@@ -194,6 +194,10 @@ function startEdit(): void {
 }
 
 function currentPatch(): PersonaOverridePatch {
+	// Preserve any non-editor traits stored on the sheet while keeping them hidden from the UI.
+	const preservedTraits = detail.profile.traits.filter(
+		(t) => !(TRAIT_EDITOR_OPTIONS as readonly string[]).includes(t)
+	);
 	return {
 		quote: draft.quote.trim(),
 		aboutNative: draft.aboutNative.trim(),
@@ -201,7 +205,7 @@ function currentPatch(): PersonaOverridePatch {
 		hometownNote: draft.hometownNote.trim(),
 		languageVariety: draft.languageVariety,
 		voiceRegister: draft.voiceRegister,
-		traits: [...draft.traits],
+		traits: [...new Set([...draft.traits, ...preservedTraits])],
 		replyTempo: draft.replyTempo,
 		scheduleProfile: draft.scheduleProfile,
 		photoCadence: draft.photoCadence,
@@ -241,6 +245,16 @@ function toggleTrait(tag: string): void {
 	}
 }
 
+const IDENTIFIER_PATTERN = /^[a-zA-Z0-9][a-zA-Z0-9_-]*$/;
+
+function nextUniqueId(prefix: string, existing: Set<string>): string {
+	let n = existing.size + 1;
+	while (existing.has(`${prefix}_${n}`)) {
+		n += 1;
+	}
+	return `${prefix}_${n}`;
+}
+
 function addTrusted(): void {
 	if (!addingTrustedStage) {
 		return;
@@ -250,7 +264,20 @@ function addTrusted(): void {
 		toast.show('공개할 속내 내용을 입력해 주세요');
 		return;
 	}
-	const key = newTrusted.key.trim() || `note_${detail.trusted.length + draft.trusted.length + 1}`;
+	const existingKeys = new Set([
+		...detail.trusted.map((t) => t.key),
+		...draft.trusted.map((t) => t.key)
+	]);
+	const rawKey = newTrusted.key.trim();
+	const key = rawKey || nextUniqueId('note', existingKeys);
+	if (!IDENTIFIER_PATTERN.test(key)) {
+		toast.show('키는 영문·숫자로 시작하고 영문·숫자·밑줄·하이픈만 쓸 수 있어요');
+		return;
+	}
+	if (existingKeys.has(key)) {
+		toast.show('이미 사용 중인 속내 키예요');
+		return;
+	}
 	draft.trusted = [...draft.trusted, { key, minToneStage: addingTrustedStage, detail: detailText }];
 	newTrusted = { key: '', detail: '' };
 	addingTrustedStage = null;
@@ -277,9 +304,10 @@ function addPerson(): void {
 		toast.show('주변 인물은 최대 5명까지 등록할 수 있어요');
 		return;
 	}
+	const existingIds = new Set(draft.people.map((rel) => rel.id));
 	draft.people = [
 		...draft.people,
-		{ id: `person_${draft.people.length + 1}`, relationship, history }
+		{ id: nextUniqueId('person', existingIds), relationship, history }
 	];
 	newPerson = { relationship: '', history: '' };
 	addingPerson = false;
@@ -627,7 +655,7 @@ async function runDryRun(): Promise<void> {
 						<div class="grid gap-1.5">
 							<p class="text-micro font-bold text-ink-3">관심사</p>
 							<div class="flex flex-wrap gap-1.5">
-								{#each p.interests as item (item)}
+								{#each p.interests as item, idx (`${item}-${idx}`)}
 									<Badge tone="ok" class="text-micro">{item}</Badge>
 								{/each}
 							</div>
@@ -635,7 +663,7 @@ async function runDryRun(): Promise<void> {
 						<div class="grid gap-1.5">
 							<p class="text-micro font-bold text-ink-3">비관심사</p>
 							<div class="flex flex-wrap gap-1.5">
-								{#each p.dislikes as item (item)}
+								{#each p.dislikes as item, idx (`${item}-${idx}`)}
 									<Badge tone="outline" class="text-micro">{item}</Badge>
 								{/each}
 							</div>
@@ -843,7 +871,7 @@ async function runDryRun(): Promise<void> {
 						<div>
 							<dt class="text-micro font-bold text-ink-3">피하는 표현</dt>
 							<dd class="mt-1 flex flex-wrap gap-1.5">
-								{#each detail.base.voice.avoids as avoid (avoid)}
+								{#each detail.base.voice.avoids as avoid, idx (`${avoid}-${idx}`)}
 									<Badge tone="outline" class="text-micro">{avoid}</Badge>
 								{/each}
 							</dd>
@@ -851,7 +879,7 @@ async function runDryRun(): Promise<void> {
 						<div>
 							<dt class="text-micro font-bold text-ink-3">대화 원칙 · 거절 스타일</dt>
 							<dd class="mt-1 grid gap-1.5">
-								{#each detail.boundaries as boundary (boundary)}
+								{#each detail.boundaries as boundary, idx (`${boundary}-${idx}`)}
 									<p class="rounded-tile bg-tile px-3 py-2 text-ink-2 [overflow-wrap:anywhere]">{boundary}</p>
 								{/each}
 							</dd>
