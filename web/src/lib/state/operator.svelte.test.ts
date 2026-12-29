@@ -77,4 +77,82 @@ describe('state/operator', () => {
 		expect(state.runtime?.autoTickRunning).toBe(true);
 		expect(notices).toEqual([]);
 	});
+
+	it('runs triggerBulkTick with max concurrency 4 and supports cancelBulkTick', async () => {
+		const notices: string[] = [];
+		let inFlight = 0;
+		let maxInFlight = 0;
+		const called: string[] = [];
+		const resolvers: (() => void)[] = [];
+		let cancelAfterFirst = false;
+
+		const client = createApiClient(<T>(path: string): Promise<T> => {
+			if (path === 'admin/world-status') {
+				return Promise.resolve({
+					languages: {},
+					workerEnabled: true,
+					time: '2026-12-02T12:00:00Z',
+					limit: 1_000_000,
+					paused: false,
+					models: ['gemini-helium'],
+					scheduler: 'active',
+					lastActive: '2026-12-02T11:00:00Z',
+					people: [],
+					users: [],
+					queue: []
+				} as T);
+			}
+			if (path.startsWith('admin/world/') && path.endsWith('/tick')) {
+				const id = path.split('/')[2];
+				called.push(id);
+				inFlight += 1;
+				maxInFlight = Math.max(maxInFlight, inFlight);
+				return new Promise<T>((resolve) => {
+					resolvers.push(() => {
+						inFlight -= 1;
+						resolve(undefined as T);
+					});
+					if (cancelAfterFirst && resolvers.length === 1) {
+						state.cancelBulkTick();
+					}
+				});
+			}
+			return Promise.resolve([] as T);
+		});
+		const state = createOperatorState({
+			client,
+			notify: (msg) => notices.push(msg)
+		});
+
+		const ids = ['p1', 'p2', 'p3', 'p4', 'p5', 'p6'];
+		const runAll = state.triggerBulkTick(ids, '전체 테스트');
+		await Promise.resolve();
+		expect(maxInFlight).toBe(4);
+		expect(state.bulkProgress?.total).toBe(6);
+		while (resolvers.length > 0) {
+			const done = resolvers.shift();
+			done?.();
+			await Promise.resolve();
+		}
+		await runAll;
+		expect(called).toEqual(ids);
+		expect(state.bulkProgress).toBeNull();
+		expect(state.actionBusy).toBe(false);
+		expect(notices).toEqual(['전체 테스트: 6명 하루 갱신 완료']);
+
+		called.length = 0;
+		notices.length = 0;
+		cancelAfterFirst = true;
+		const runCancelled = state.triggerBulkTick(ids, '중단 테스트');
+		await Promise.resolve();
+		while (resolvers.length > 0) {
+			const done = resolvers.shift();
+			done?.();
+			await Promise.resolve();
+		}
+		await runCancelled;
+		expect(called.length).toBeLessThan(ids.length);
+		expect(state.bulkProgress).toBeNull();
+		expect(notices[0]).toContain('(중단됨)');
+	});
 });

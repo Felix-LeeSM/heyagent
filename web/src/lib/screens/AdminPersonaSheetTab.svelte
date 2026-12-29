@@ -20,6 +20,7 @@ import { Badge } from '#lib/components/ui/badge/index.ts';
 import { Button } from '#lib/components/ui/button/index.ts';
 import { Card } from '#lib/components/ui/card/index.ts';
 import { Input } from '#lib/components/ui/input/index.ts';
+import ModalDialog from '#lib/components/ui/ModalDialog.svelte';
 import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
 import { Textarea } from '#lib/components/ui/textarea/index.ts';
 import { langAttr, languageName } from '#lib/domain/mail.ts';
@@ -70,6 +71,7 @@ const DRY_RUN_PRESETS = {
 } as const;
 
 let editing = $state(false);
+let confirmResetOpen = $state(false);
 let draft = $state<{
 	quote: string;
 	aboutNative: string;
@@ -264,10 +266,7 @@ function addTrusted(): void {
 		toast.show('공개할 속내 내용을 입력해 주세요');
 		return;
 	}
-	const existingKeys = new Set([
-		...detail.trusted.map((t) => t.key),
-		...draft.trusted.map((t) => t.key)
-	]);
+	const existingKeys = new Set(draft.trusted.map((t) => t.key));
 	const rawKey = newTrusted.key.trim();
 	const key = rawKey || nextUniqueId('note', existingKeys);
 	if (!IDENTIFIER_PATTERN.test(key)) {
@@ -393,7 +392,9 @@ async function runDryRun(): Promise<void> {
 						size="sm"
 						disabled={actionBusy}
 						class="min-h-9 cursor-pointer rounded-tile text-confirm-ink hover:bg-confirm-bg"
-						onclick={() => void onResetOverride()}
+						onclick={() => {
+							confirmResetOpen = true;
+						}}
 					>
 						<RotateCcw size={13} aria-hidden="true" />
 						<span>기본값으로 되돌리기</span>
@@ -1046,3 +1047,44 @@ async function runDryRun(): Promise<void> {
 		</Card>
 	</div>
 </div>
+
+<ModalDialog
+	open={confirmResetOpen}
+	placement="center"
+	label="기본 YAML로 되돌리기 확인"
+	onClose={() => {
+		confirmResetOpen = false;
+	}}
+>
+	<div class="grid w-full max-w-sm gap-4 rounded-panel border border-hairline bg-card p-5 text-ink-1 shadow-lg">
+		<div class="grid gap-1.5">
+			<h3 class="text-base font-bold text-ink-1">기본 YAML로 되돌리기</h3>
+			<p class="text-caption leading-relaxed text-ink-2">
+				DB 오버라이드를 삭제하고 기본 YAML 값으로 되돌릴까요?
+			</p>
+		</div>
+		<div class="flex flex-wrap justify-end gap-2">
+			<Button
+				variant="outline"
+				size="sm"
+				class="min-h-9 cursor-pointer rounded-tile"
+				onclick={() => {
+					confirmResetOpen = false;
+				}}
+			>
+				취소
+			</Button>
+			<Button
+				size="sm"
+				disabled={actionBusy}
+				class="min-h-9 cursor-pointer rounded-tile bg-confirm-bg text-confirm-ink hover:opacity-90"
+				onclick={() => {
+					confirmResetOpen = false;
+					void onResetOverride();
+				}}
+			>
+				되돌리기
+			</Button>
+		</div>
+	</div>
+</ModalDialog>
