@@ -31,17 +31,20 @@ export function createThreadState(deps: Partial<ThreadDeps> = {}) {
 	let thread = $state<ThreadDetail>();
 	let error = $state('');
 	let hasDraft = $state(false);
+	let activeDraftKey = '';
 	let clockIso = $state(resolved.nowIso());
 	let version = 0;
 
 	const isWaiting = $derived(thread?.state === 'scheduled' || thread?.state === 'sending');
 
 	function syncDraft(accountId: number, personaId: string): boolean {
+		activeDraftKey = `${accountId}:${personaId}`;
 		hasDraft = Boolean(readDraft(accountId, personaId, resolved.storage));
 		return hasDraft;
 	}
 
 	function loadDraft(accountId: number, personaId: string): string {
+		activeDraftKey = `${accountId}:${personaId}`;
 		const saved = readDraft(accountId, personaId, resolved.storage);
 		hasDraft = Boolean(saved);
 		return saved;
@@ -49,13 +52,17 @@ export function createThreadState(deps: Partial<ThreadDeps> = {}) {
 
 	function saveDraft(accountId: number, personaId: string, text: string): boolean {
 		const saved = writeDraft(accountId, personaId, text, resolved.storage);
-		hasDraft = saved;
+		if (!activeDraftKey || activeDraftKey === `${accountId}:${personaId}`) {
+			hasDraft = saved;
+		}
 		return saved;
 	}
 
 	function removeDraft(accountId: number, personaId: string): void {
 		clearDraft(accountId, personaId, resolved.storage);
-		hasDraft = false;
+		if (!activeDraftKey || activeDraftKey === `${accountId}:${personaId}`) {
+			hasDraft = false;
+		}
 	}
 
 	function metaLine(city: string, distance: number, zone: string): string {

@@ -157,4 +157,68 @@ describe('state/mailbox', () => {
 		expect(peopleCalls).toBe(1);
 		expect(inboxCalls).toBe(1);
 	});
+
+	it('reruns load once after in-flight request when refresh() is called, and cancels on logout', async () => {
+		let peopleCalls = 0;
+		let inboxCalls = 0;
+		let releasePeople!: () => void;
+		const client = createApiClient(<T>(path: string): Promise<T> => {
+			if (path === 'session') {
+				return Promise.resolve({ id: 1, admin: false } as T);
+			}
+			if (path === 'auth/logout') {
+				return Promise.resolve(undefined as T);
+			}
+			if (path === 'people') {
+				peopleCalls++;
+				return new Promise<T>((resolve) => {
+					releasePeople = () => resolve([] as T);
+				});
+			}
+			if (path === 'inbox') {
+				inboxCalls++;
+				return Promise.resolve([] as T);
+			}
+			if (path === 'notifications') {
+				return Promise.resolve({ unread: 0 } as T);
+			}
+			return Promise.resolve({ interests: [] } as T);
+		});
+		const state = createMailboxState({
+			client,
+			passkey: () => Promise.resolve({ id: 1, admin: false }),
+			nowIso: () => '2026-12-02T12:15:00Z',
+			takeInvite: () => '',
+			isFileProtocol: () => false,
+			storage: null,
+			notify: () => undefined
+		});
+
+		const initPromise = state.init();
+		// init()이 getSession() 후 load()에 진입할 때까지 한 번 양보
+		await Promise.resolve();
+		expect(state.loading).toBe(true);
+		await state.refresh();
+		await state.refresh();
+		releasePeople();
+		await initPromise;
+		// 재실행된 두 번째 load()의 people 요청 해제
+		await Promise.resolve();
+		expect(peopleCalls).toBe(2);
+		expect(inboxCalls).toBe(2);
+		releasePeople();
+		await Promise.resolve();
+		await Promise.resolve();
+		expect(state.loading).toBe(false);
+
+		// 진행 중 refresh() 후 logout()이 일어나면 후속 재조회는 실행되지 않아야 한다.
+		const loadPromise = state.load();
+		await state.refresh();
+		expect(await state.logout()).toBe(true);
+		releasePeople();
+		await loadPromise;
+		await Promise.resolve();
+		expect(peopleCalls).toBe(3);
+		expect(inboxCalls).toBe(3);
+	});
 });

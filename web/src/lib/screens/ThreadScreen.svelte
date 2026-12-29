@@ -93,7 +93,6 @@ let scrollEl = $state<HTMLDivElement>();
 
 $effect(() => {
 	compose.syncTarget(accountId, id);
-	ctrl.syncDraft(accountId, id);
 });
 
 $effect(() => {

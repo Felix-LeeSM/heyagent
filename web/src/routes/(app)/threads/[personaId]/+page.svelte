@@ -23,7 +23,7 @@ const person = $derived(mail.findPerson(page.params.personaId ?? ''));
 		onDraftChange={() => mail.refreshDrafts()}
 		onSent={() => {
 			mail.refreshDrafts();
-			void mail.load();
+			void mail.refresh();
 		}}
 		onOpenProfile={() => void goto(partnerPath(person.id))}
 		close={() => {

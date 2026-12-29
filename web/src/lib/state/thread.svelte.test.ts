@@ -64,4 +64,26 @@ describe('state/thread', () => {
 		expect(sent.ok).toBe(true);
 		expect(state.hasDraft).toBe(false);
 	});
+
+	it('preserves active persona hasDraft when removing or saving another persona draft', () => {
+		const storage = memoryStorage();
+		const state = createThreadState({
+			nowIso: () => '2026-12-02T12:15:00Z',
+			storage
+		});
+
+		state.saveDraft(1, 'haruka', '하루카 초안');
+		state.saveDraft(1, 'ben', 'Ben draft');
+		expect(state.loadDraft(1, 'ben')).toBe('Ben draft');
+		expect(state.hasDraft).toBe(true);
+
+		state.removeDraft(1, 'haruka');
+		expect(state.hasDraft).toBe(true);
+		expect(storage.getItem('heyagent:draft:1:haruka')).toBeNull();
+		expect(storage.getItem('heyagent:draft:1:ben')).toBe('Ben draft');
+
+		state.saveDraft(1, 'haruka', '하루카 새 초안');
+		state.removeDraft(1, 'ben');
+		expect(state.hasDraft).toBe(false);
+	});
 });
