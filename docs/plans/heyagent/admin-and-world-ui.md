@@ -63,6 +63,14 @@ DB의 `world_scheduler_state` 값(`active`)만 단독으로 표시하면 서버 
   - **잠금 식별자 · 사진 매니페스트**: `persona_id`, `primary_language`, `avatar_photo_id`, `photo_catalog`는 읽기 전용으로 고정한다.
   - **프롬프트 미리보기 & 한 줄 답장 테스트(드라이런)**: `월드 틱`/`1단계`/`2단계`/`3단계` 전환과 편집 중 실시간 반영·복사를 제공하고, `POST /api/admin/personas/{id}/dry-run`으로 DB에 저장하지 않고 예산 원장(`admin_dry_run`)을 경유해 답장을 시험한다.
 
+## AI 운영 현황 <a id="ai-operations"></a>
+
+관리자 대시보드는 호출 기록 필터와 독립적으로 UTC 오늘과 이번 달의 완료 건수와 성공률을 표시한다.
+정산됐더라도 오류, 진단 코드 또는 STOP 이외의 종료 사유가 있으면 실패로 집계한다. 예약과 미전송은 제외한다.
+모델별 월간 호출량, 실패율, 정산액, 측정된 응답 시간의 평균과 입력(캐시 포함)·출력·사고 토큰을 표시한다.
+Google 검색 잔여 쿼리와 실패한 검색 호출 수를 구분하며 집계 대기 중에는 잔여량을 숨긴다.
+월간 오류를 사유별로 집계하고 최근 5건 중 하나를 선택하면 필터를 초기화해 해당 호출 상세로 이동한다.
+
 ## API·프라이버시 격리 경계 <a id="api-privacy"></a>
 
 - `GET /api/admin/world-status`는 `workerEnabled`, 캐릭터 공개 메타(`name`, `city`, `country`, `language`, `job`, `zone`), `daily_anchors`(`meal`, `commute`, `detail`), 공용 `persona_episodes`(최신 20건), 공개 `persona_events`(최신 20건, `date`, `workId`, `kind`, `title`, `category`, `summary`, `eventPeriod`, `source`)를 반환한다.

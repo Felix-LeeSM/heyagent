@@ -876,3 +876,63 @@ export function computeDailyCounts(
 		heightPct: row.count > 0 ? Math.max(10, Math.round((row.count / maxDaily) * 100)) : 4
 	}));
 }
+
+function failureReason(call: AdminCall): string | null {
+	if (call.finishReason && call.finishReason !== 'STOP') {
+		return call.finishReason;
+	}
+	return call.diagnostic || call.error || (call.status === 'failed' ? 'unknown' : null);
+}
+
+function rate(count: number, total: number): string {
+	return total ? `${Math.round((1000 * count) / total) / 10}%` : '—';
+}
+
+function callTotals(calls: AdminCall[]) {
+	const count = calls.length;
+	return { count, success: rate(calls.filter((c) => !failureReason(c)).length, count) };
+}
+
+export function summarizeOperations(monthCalls: AdminCall[], refIso: string) {
+	const calls = monthCalls.filter((c) => c.status === 'settled' || c.status === 'failed');
+	const day = utcDayOffset(refIso, 0);
+	const errors = new Map<string, number>();
+	const failures = calls.flatMap((call) => {
+		const reason = failureReason(call);
+		if (!reason) {
+			return [];
+		}
+		errors.set(reason, (errors.get(reason) ?? 0) + 1);
+		return [{ call, reason }];
+	});
+	const groups = new Map<string, AdminCall[]>();
+	for (const c of calls) {
+		const group = groups.get(c.model) ?? [];
+		group.push(c);
+		groups.set(c.model, group);
+	}
+	const models = Array.from(groups, ([model, list]) => {
+		const sum = (key: 'cost' | 'input' | 'cached' | 'output' | 'thinking' | 'latency') =>
+			list.reduce((total, c) => total + (c[key] ?? 0), 0);
+		const measured = list.filter((c) => c.latency != null).length;
+		return {
+			model,
+			count: list.length,
+			failure: rate(list.filter((c) => failureReason(c)).length, list.length),
+			cost: sum('cost'),
+			input: sum('input'),
+			cached: sum('cached'),
+			output: sum('output'),
+			thinking: sum('thinking'),
+			latency: measured ? Math.round(sum('latency') / measured) : null
+		};
+	});
+	return {
+		today: callTotals(calls.filter((c) => utcDayOffset(c.time, 0) === day)),
+		month: callTotals(calls),
+		models,
+		errors: Array.from(errors).sort((a, b) => b[1] - a[1]),
+		searchFailures: failures.filter((f) => f.call.reason === 'work_search').length,
+		recent: failures.sort((a, b) => Date.parse(b.call.time) - Date.parse(a.call.time)).slice(0, 5)
+	};
+}

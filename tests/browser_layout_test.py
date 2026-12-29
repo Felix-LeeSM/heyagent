@@ -875,6 +875,9 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
         page.get_by_text("캐시 적중 3,000 (75%)", exact=True).wait_for()
         page.get_by_text("툴 1건", exact=True).wait_for()
         page.get_by_text("실패 · generation_stopped · MAX_TOKENS", exact=True).wait_for()
+        page.get_by_role("button", name="MAX_TOKENS", exact=False).click()
+        assert page.locator("#call-detail-call-1").evaluate("(el) => el === document.activeElement")
+        page.get_by_role("button", name="접기").first.click()
         detail_btn = page.get_by_role("button", name="상세").first
         detail_btn.click()
         page.get_by_text("이전 편지 회상 (recall_our_letters)", exact=False).wait_for()
@@ -882,6 +885,9 @@ def check_admin_and_world_desktop(browser, base: str) -> None:
         assert main_box and main_box["width"] >= 900, f"/admin too narrow: {main_box}"
         assert page.locator("progress").count() <= 2
         assert page.locator("details").count() <= 4
+        page.set_viewport_size({"width": 360, "height": 780})
+        page.evaluate("document.documentElement.style.fontSize = '150%'")
+        assert_no_horizontal_overflow(page, "admin AI operations 360/150")
         assert not errors, errors
         page.close()
 
