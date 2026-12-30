@@ -17,6 +17,7 @@ const person = $derived(mail.findPerson(page.params.personaId ?? ''));
 		zone={person.zone}
 		accountId={mail.account.id}
 		city={person.city}
+		country={person.country}
 		distance={person.distance}
 		pace={person.pace}
 		language={person.language}

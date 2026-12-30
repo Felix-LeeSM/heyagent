@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+	cityTimeLine,
 	filterCities,
 	filterNotifications,
 	filterPoolPeople,
 	formatArrivalLabel,
+	formatCountryCity,
 	formatLocalTime,
+	formatPartnerMeta,
 	formatTimeDiffFromSeoul,
 	joinSentenceSpace,
 	normalizeManualWord,
@@ -12,6 +15,8 @@ import {
 	normalizeSelectedWord,
 	noteKindBadge,
 	type Penpal,
+	POOL_PAGE_SIZE,
+	paginateItems,
 	splitParagraphs,
 	validateProfileInterests
 } from './mail.ts';
@@ -112,5 +117,30 @@ describe('domain/mail', () => {
 				state: 'delayed'
 			})
 		).toBe('답장이 평소보다 조금 늦어지고 있어요');
+	});
+
+	it('formats country with city and paginates pool items cleanly', () => {
+		expect(formatCountryCity('영국', '글래스고')).toBe('영국 글래스고');
+		expect(formatCountryCity('', '도쿄')).toBe('도쿄');
+		expect(formatCountryCity('일본', '')).toBe('일본');
+		expect(cityTimeLine('ja', '아오모리', 'Asia/Tokyo', '2026-12-02T12:15:00Z', '일본')).toBe(
+			'일본어 · 일본 아오모리 21:15'
+		);
+		expect(
+			formatPartnerMeta('글래스고', 8650, 'Europe/London', '2026-12-02T12:15:00Z', '영국')
+		).toBe('영국 글래스고 · 8,650km · 12:15');
+		expect(POOL_PAGE_SIZE).toBe(10);
+		const ids = Array.from({ length: 16 }, (_, i) => i + 1);
+		expect(paginateItems(ids, 1, 10)).toEqual({
+			items: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+			page: 1,
+			totalPages: 2
+		});
+		expect(paginateItems(ids, 9, 10)).toEqual({
+			items: [11, 12, 13, 14, 15, 16],
+			page: 2,
+			totalPages: 2
+		});
+		expect(paginateItems([], 0, 10)).toEqual({ items: [], page: 1, totalPages: 1 });
 	});
 });
