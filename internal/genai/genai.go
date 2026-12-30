@@ -24,12 +24,13 @@ type Tool struct {
 type ToolHandler func(ctx context.Context, name string, args json.RawMessage) (map[string]any, error)
 
 type Request struct {
-	Call          store.Call
-	Text          string
-	Images        [][]byte
-	Tools         []Tool
-	HandleTool    ToolHandler
-	MaxToolRounds int
+	Call           store.Call
+	Text           string
+	Images         [][]byte
+	Tools          []Tool
+	HandleTool     ToolHandler
+	MaxToolRounds  int
+	ResponseSchema map[string]any
 }
 
 type Client interface {

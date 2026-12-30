@@ -92,7 +92,7 @@ func (p Price) CachedSavings(u Usage) int64 {
 
 // Level-based models share one generation ceiling across text and thinking.
 func (p Price) Limits(reason string, world bool, photos, extraInput int) Usage {
-	u := Usage{Input: 12000 + PhotoInputTokens*int64(photos) + int64(extraInput), Output: 2048, Thinking: p.Cap}
+	u := Usage{Input: 20000 + PhotoInputTokens*int64(photos) + int64(extraInput), Output: 2048, Thinking: p.Cap}
 	if world {
 		u.Input, u.Output = 4000, 800
 	} else if reason == "work_search" || reason == "work_commentary" {

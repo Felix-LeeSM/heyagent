@@ -33,10 +33,11 @@ func TestWire(t *testing.T) {
 			GenerationConfig struct {
 				MaxOutputTokens int
 				ThinkingConfig  struct{ ThinkingBudget int }
+				ResponseSchema  map[string]any
 			}
 		}
-		if json.NewDecoder(r.Body).Decode(&body) != nil || body.ServiceTier != "flex" || body.GenerationConfig.MaxOutputTokens != 2048 || body.GenerationConfig.ThinkingConfig.ThinkingBudget != 64 {
-			t.Error("missing limits")
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body.ServiceTier != "flex" || body.GenerationConfig.MaxOutputTokens != 2048 || body.GenerationConfig.ThinkingConfig.ThinkingBudget != 64 || body.GenerationConfig.ResponseSchema["type"] != "OBJECT" {
+			t.Error("missing limits or responseSchema")
 		}
 		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"{}"}]}}],"usageMetadata":{"promptTokenCount":42,"cachedContentTokenCount":30,"candidatesTokenCount":8,"thoughtsTokenCount":6,"totalTokenCount":56,"serviceTier":"flex"}}`))
 	}))
@@ -50,7 +51,7 @@ func TestWire(t *testing.T) {
 	}
 	c := New(l, "bad\nkey")
 	c.endpoint = srv.URL + "/"
-	r := Request{Text: "synthetic", Call: store.Call{Model: "gemini-test", Ref: 1, User: 1, Persona: "a", Thread: 1, Reason: "user_letter_reply", Attempt: 1}}
+	r := Request{Text: "synthetic", ResponseSchema: map[string]any{"type": "OBJECT"}, Call: store.Call{Model: "gemini-test", Ref: 1, User: 1, Persona: "a", Thread: 1, Reason: "user_letter_reply", Attempt: 1}}
 	if _, err := c.Generate(ctx, r); !errors.Is(err, ErrConfig) {
 		t.Fatal("bad key accepted", err)
 	}
@@ -60,7 +61,7 @@ func TestWire(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, bad := range []Request{
-		{Text: strings.Repeat("x", 12001), Call: r.Call},
+		{Text: strings.Repeat("x", 20001), Call: r.Call},
 		{Text: strings.Repeat("x", 4001), Call: store.Call{World: true, Model: "gemini-test"}},
 		{Text: "test", Call: store.Call{Model: "unknown"}},
 		{Text: "test", Call: r.Call, Images: [][]byte{{1}}},
@@ -310,7 +311,7 @@ func TestToolCallingLoopPrefixAndCaps(t *testing.T) {
 		t.Fatalf("claims=%d toolCalls=%d steps=%d", claims.Load(), toolCalls.Load(), step.Load())
 	}
 	var ledgerOK bool
-	if err := p.QueryRow(ctx, "SELECT count(*)=3 AND min(reserved_micros)=16288 AND max(reserved_micros)=20288 FROM ai_budget_ledger WHERE status='settled'").Scan(&ledgerOK); err != nil || !ledgerOK {
+	if err := p.QueryRow(ctx, "SELECT count(*)=3 AND min(reserved_micros)=24288 AND max(reserved_micros)=28288 FROM ai_budget_ledger WHERE status='settled'").Scan(&ledgerOK); err != nil || !ledgerOK {
 		t.Fatalf("expected 3 settled ledger rows with expanded follow-up reservation: %v (%v)", ledgerOK, err)
 	}
 	var metaOK bool
@@ -360,9 +361,10 @@ func TestSearchLimit(t *testing.T) {
 			GenerationConfig struct {
 				ResponseMimeType string
 				MaxOutputTokens  int
+				ResponseSchema   json.RawMessage
 			}
 		}
-		if json.NewDecoder(r.Body).Decode(&body) != nil || body.ServiceTier != "flex" || len(body.Tools) != 1 || body.Tools[0].GoogleSearch == nil || body.GenerationConfig.MaxOutputTokens != 8192 || body.GenerationConfig.ResponseMimeType == "application/json" {
+		if json.NewDecoder(r.Body).Decode(&body) != nil || body.ServiceTier != "flex" || len(body.Tools) != 1 || body.Tools[0].GoogleSearch == nil || body.GenerationConfig.MaxOutputTokens != 8192 || body.GenerationConfig.ResponseMimeType == "application/json" || len(body.GenerationConfig.ResponseSchema) != 0 {
 			t.Error("missing grounded Flex request")
 		}
 		_, _ = w.Write([]byte(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"Film"}]},"groundingMetadata":{"webSearchQueries":["a","b"],"searchEntryPoint":{"renderedContent":"<div>suggestions</div>"}}}],"usageMetadata":{"promptTokenCount":42,"candidatesTokenCount":8,"toolUsePromptTokenCount":4,"totalTokenCount":54,"serviceTier":"flex"}}`))
@@ -371,12 +373,24 @@ func TestSearchLimit(t *testing.T) {
 	c := New(l, "synthetic")
 	c.endpoint = srv.URL + "/"
 	call := store.Call{Model: model, Ref: 1, Thread: 1, Persona: "a", User: 1, Attempt: 1, Reason: "work_search"}
+	if req, err := c.request(ctx, Request{Text: "synthetic", Call: call, ResponseSchema: map[string]any{"type": "OBJECT"}}, []any{}, false, true); err != nil {
+		t.Fatal(err)
+	} else {
+		var body struct {
+			GenerationConfig struct {
+				ResponseSchema json.RawMessage
+			}
+		}
+		if err := json.NewDecoder(req.Body).Decode(&body); err != nil || len(body.GenerationConfig.ResponseSchema) != 0 {
+			t.Fatalf("expected responseSchema omitted on search request, got %s err=%v", body.GenerationConfig.ResponseSchema, err)
+		}
+	}
 	got, err := c.Search(ctx, call, "synthetic", nil)
 	if err != nil || got.Text != "Film" || got.Suggestions == "" {
 		t.Fatal(err, got)
 	}
 	var reserved int
-	if err = p.QueryRow(ctx, "SELECT reserved_micros FROM ai_budget_ledger").Scan(&reserved); err != nil || reserved != 202 {
+	if err = p.QueryRow(ctx, "SELECT reserved_micros FROM ai_budget_ledger").Scan(&reserved); err != nil || reserved != 282 {
 		t.Fatal(reserved, err)
 	}
 	s, err := l.GetSettings(ctx)
@@ -438,7 +452,7 @@ func TestCommentaryDiagnostics(t *testing.T) {
 	c.events = &logs
 	c.endpoint = srv.URL + "/"
 	req := Request{Text: "PRIVATE", Call: store.Call{Reason: "work_commentary", Thread: 1, Ref: 1, User: 1, Persona: "a", Model: model, Attempt: 1}}
-	if err := ledger.Configure(ctx, 20191, []string{model}, false); err != nil {
+	if err := ledger.Configure(ctx, 28191, []string{model}, false); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := c.Generate(ctx, req); !errors.Is(err, budget.ErrLimit) || calls.Load() != 0 {
@@ -454,7 +468,7 @@ func TestCommentaryDiagnostics(t *testing.T) {
 		}
 	}
 	rows, err := ledger.ListCalls(ctx, store.CallFilter{})
-	if err != nil || len(rows) != 3 || rows[2].Diagnostic == nil || *rows[2].Diagnostic != "prompt_blocked" || rows[1].FinishReason == nil || *rows[1].FinishReason != "UNKNOWN" || rows[0].Reserved != 20192 {
+	if err != nil || len(rows) != 3 || rows[2].Diagnostic == nil || *rows[2].Diagnostic != "prompt_blocked" || rows[1].FinishReason == nil || *rows[1].FinishReason != "UNKNOWN" || rows[0].Reserved != 28192 {
 		t.Fatal("unexpected diagnostics", err)
 	}
 	for _, part := range []string{"gemini_call", rows[0].ID, model, "SAFETY", "prompt_blocked", "generation_stopped", "STOP"} {

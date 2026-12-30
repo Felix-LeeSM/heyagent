@@ -136,11 +136,12 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 		zone = "UTC"
 	}
 	req := genai.Request{
-		Text:          b.Text,
-		Tools:         RecallToolDefs(),
-		HandleTool:    j.RecallHandler(p, zone),
-		MaxToolRounds: 2,
-		Call:          billing.Call{Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: activeModel, Attempt: j.Attempt + 1, Photos: len(b.Keys), Reason: "user_letter_reply"},
+		Text:           b.Text,
+		Tools:          RecallToolDefs(),
+		HandleTool:     j.RecallHandler(p, zone),
+		MaxToolRounds:  2,
+		ResponseSchema: letters.ReplyResponseSchema(),
+		Call:           billing.Call{Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: activeModel, Attempt: j.Attempt + 1, Photos: len(b.Keys), Reason: "user_letter_reply"},
 	}
 	if j.Attempt > 0 {
 		req.Call.Reason = "user_letter_reply_retry"

@@ -71,7 +71,8 @@ INSERT INTO letter_photos(letter_id,source,object_key,width,height) SELECT i,'us
 		}
 	}
 	assert("SELECT count(*)=2 AND count(read_at)=0 FROM letters JOIN reply_job_inputs ON id=letter_id")
-	if err = l.Configure(ctx, 18144, []string{"a"}, false); err != nil {
+	// Each letter body is 2000 'あ' (~6000B); under 20000B both letters (4 photos) fit.
+	if err = l.Configure(ctx, 30240, []string{"a"}, false); err != nil {
 		t.Fatal(err)
 	}
 	assert("SELECT status='queued' AND attempt_count=0 FROM reply_jobs")
@@ -151,7 +152,7 @@ INSERT INTO relationship_facts(user_id,persona_id,thread_id,fact_key,value,sourc
 			}
 			return
 		}
-		if e != nil || !strings.Contains(text, "past_reply_10") || !strings.Contains(text, "past_input_3") || strings.Contains(text, "past_reply_2") || !strings.Contains(text, "public_past") || strings.Contains(text, "public_future") || !strings.Contains(text, "recent_memory") || strings.Contains(text, "hidden_memory") || !strings.Contains(text, "old city") || !strings.Contains(text, "corrected city") || !strings.Contains(text, "Facts override conflicting history") || !strings.Contains(text, "Tone stage 1") {
+		if e != nil || !strings.Contains(text, `"responseSchema"`) || !strings.Contains(text, "past_reply_10") || !strings.Contains(text, "past_input_3") || strings.Contains(text, "past_reply_2") || !strings.Contains(text, "public_past") || strings.Contains(text, "public_future") || !strings.Contains(text, "recent_memory") || strings.Contains(text, "hidden_memory") || !strings.Contains(text, "old city") || !strings.Contains(text, "corrected city") || !strings.Contains(text, "Facts override conflicting history") || !strings.Contains(text, "Tone stage 1") {
 			t.Error("incorrect history")
 		}
 		if calls.Add(1) <= 5 {
@@ -173,7 +174,7 @@ INSERT INTO relationship_facts(user_id,persona_id,thread_id,fact_key,value,sourc
 		t.Fatal(err)
 	}
 	l := billing.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000000, Output: 1000000}}}
-	if err = l.Configure(ctx, 100000, []string{"gemini-test"}, false); err != nil {
+	if err = l.Configure(ctx, 200000, []string{"gemini-test"}, false); err != nil {
 		t.Fatal(err)
 	}
 	w := Worker{World: public.Worker{Pool: p, Clock: func() time.Time { return at }, Model: "gemini-test", Client: gemini.New(l, "synthetic"), Roster: make([]persona.Sheet, 1)}, Catalog: public.Catalog{"book": "Book"}}
@@ -237,5 +238,53 @@ func TestSaveUserLetterUpdatesWorldInteraction(t *testing.T) {
 (SELECT last_interaction_at=$1 AND next_tick_at=$1 AND pending_catchup FROM persona_world_state WHERE persona_id='c') AND
 (SELECT last_interaction_at=$1 AND next_tick_at=$2 AND NOT pending_catchup FROM persona_world_state WHERE persona_id='d')`, now, now.Add(48*time.Hour)).Scan(&ok); err != nil || !ok {
 		t.Fatal("SaveUserLetter world interaction update failed", err)
+	}
+}
+
+func TestReplyPromptConversationAndMemoryRules(t *testing.T) {
+	ctx := t.Context()
+	p := dbtest.Open(t)
+	if _, err := p.Exec(ctx, `INSERT INTO users(id) VALUES(1);
+INSERT INTO user_profiles(user_id,display_name,handle,japanese_level,english_level) VALUES(1,'test','test',1,1);
+INSERT INTO persona_world_state(persona_id,local_date,next_tick_at) VALUES('a',current_date,now());
+INSERT INTO threads(id,user_id,persona_id) VALUES(1,1,'a');
+INSERT INTO relationship_state(thread_id,first_letter_at) VALUES(1,now());
+INSERT INTO reply_jobs(id,thread_id,scheduled_write_at,deliver_at) VALUES(1,1,now(),now());
+INSERT INTO letters(id,thread_id,seq,sender,paragraphs,original_text,deliver_at) VALUES(1,1,1,'user','[["Hello!"]]','Hello!',now());
+INSERT INTO reply_job_inputs(job_id,thread_id,letter_id) VALUES(1,1,1);
+INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary) VALUES('a',1,current_date-1,'routine','public_episode_sample');`); err != nil {
+		t.Fatal(err)
+	}
+	tx, err := p.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	var now time.Time
+	if err = p.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now); err != nil {
+		t.Fatal(err)
+	}
+	job := Job{ID: 1, Thread: 1, User: 1, Persona: "a", Written: now}
+	sheet := persona.Sheet{PersonaID: "a", Profile: persona.Profile{PrimaryLanguage: "en", TimeZone: "UTC"}}
+	b, err := job.build(ctx, tx, sheet, public.Catalog{"book": "Book"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(b.Text) > 20000 {
+		t.Fatalf("prompt exceeded 20000 bytes: %d", len(b.Text))
+	}
+	for _, want := range []string{
+		"Write a real personal letter",
+		"no em-dashes or double hyphens",
+		"not a character pitching themselves",
+		"moves past repeated small talk",
+		"on first mention",
+		"fewer than 2 exchanges",
+		"memory_patch",
+		"public_episode_sample",
+	} {
+		if !strings.Contains(b.Text, want) {
+			t.Errorf("prompt missing %q", want)
+		}
 	}
 }

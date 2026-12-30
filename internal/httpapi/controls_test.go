@@ -308,7 +308,7 @@ func TestAdminMemoryOverrideAndDryRun(t *testing.T) {
 	if err := p.QueryRow(ctx, `SELECT count(*) FROM letters`).Scan(&letterCount); err != nil || letterCount != 0 {
 		t.Fatalf("expected dry-run not to insert letters, got %d err=%v", letterCount, err)
 	}
-	req(2, "POST", "personas/"+base.PersonaID+"/dry-run", `{"stage":2,"letter":"`+strings.Repeat("가", 2000)+`","override":{"quote":"`+strings.Repeat("나", 1000)+`"}}`, 400)
+	req(2, "POST", "personas/"+base.PersonaID+"/dry-run", `{"stage":2,"letter":"`+strings.Repeat("가", 2000)+`","override":{"quote":"`+strings.Repeat("나", 1000)+`","routine":"`+strings.Repeat("다", 3000)+`"}}`, 400)
 	req(2, "DELETE", "personas/"+base.PersonaID+"/override", "", 204)
 
 	// Confirm structured conflict reason JSON when paused.

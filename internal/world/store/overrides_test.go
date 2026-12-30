@@ -297,19 +297,19 @@ func TestDryRunReserveRespectsFourPhotoHeadroom(t *testing.T) {
 	}
 	base := sheets[0]
 	l := billing.Ledger{Pool: p, Rates: budget.Rates{"gemini-test": {Input: 1000, Output: 1000}}}
-	// Maximum(false,0) = 15, Maximum(false,4) = 23 => required headroom = 38.
-	if _, err := p.Exec(ctx, `UPDATE app_settings SET monthly_limit_micros=37, allowed_models=ARRAY['gemini-test'], ai_calls_paused=false`); err != nil {
+	// Maximum(false,0) = 23, Maximum(false,4) = 31 => required headroom = 54.
+	if _, err := p.Exec(ctx, `UPDATE app_settings SET monthly_limit_micros=53, allowed_models=ARRAY['gemini-test'], ai_calls_paused=false`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := l.ReserveWith(ctx, billing.Call{Persona: base.PersonaID, Model: "gemini-test", DryRun: true}, nil); !errors.Is(err, budget.ErrLimit) {
-		t.Fatalf("expected ErrLimit at limit=37, got %v", err)
+		t.Fatalf("expected ErrLimit at limit=53, got %v", err)
 	}
-	if _, err := p.Exec(ctx, `UPDATE app_settings SET monthly_limit_micros=38`); err != nil {
+	if _, err := p.Exec(ctx, `UPDATE app_settings SET monthly_limit_micros=54`); err != nil {
 		t.Fatal(err)
 	}
 	callID, err := l.ReserveWith(ctx, billing.Call{Persona: base.PersonaID, Model: "gemini-test", DryRun: true}, nil)
 	if err != nil || callID == "" {
-		t.Fatalf("expected dry-run reserve to succeed at limit=38, got id=%q err=%v", callID, err)
+		t.Fatalf("expected dry-run reserve to succeed at limit=54, got id=%q err=%v", callID, err)
 	}
 	var purpose string
 	if err := p.QueryRow(ctx, `SELECT purpose FROM ai_budget_ledger WHERE call_id=$1::uuid`, callID).Scan(&purpose); err != nil || purpose != "admin_dry_run" {

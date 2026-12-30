@@ -222,7 +222,7 @@ INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,mil
 	sheet.Profile.ScheduleProfile = "weekday_office"
 	j := Job{ID: 1, Thread: 1, User: 1, Persona: "a", Written: now}
 
-	// Normal case: Seasons and Milestones are both emitted under 12,000B.
+	// Normal case: Seasons and Milestones are both emitted under 20,000B.
 	var text string
 	if err := pgx.BeginFunc(ctx, p, func(tx pgx.Tx) error {
 		b, err := j.build(ctx, tx, sheet, nil)
@@ -231,11 +231,11 @@ INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,mil
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if len(text) > 12000 || !strings.Contains(text, "2026년 봄") || !strings.Contains(text, "2025년 겨울") || !strings.Contains(text, "이정표_3") || !strings.Contains(text, "이정표_1") {
-		t.Fatalf("expected full seasons and milestones under 12000B (len=%d)", len(text))
+	if len(text) > 20000 || !strings.Contains(text, "2026년 봄") || !strings.Contains(text, "2025년 겨울") || !strings.Contains(text, "이정표_3") || !strings.Contains(text, "이정표_1") {
+		t.Fatalf("expected full seasons and milestones under 20000B (len=%d)", len(text))
 	}
 
-	// Compute letter length that exceeds 12,000B with both seasons + milestones, yet fits with 0 milestones and 1 newest season.
+	// Compute letter length that exceeds 20,000B with both seasons + milestones, yet fits with 0 milestones and 1 newest season.
 	var fullPayload struct {
 		Milestones []json.RawMessage
 		Seasons    []json.RawMessage
@@ -249,7 +249,7 @@ INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,mil
 	// With letter id=1 ("a"*2000), both seasons and all 3 milestones are present in `text`.
 	// Adding `delta` grows `original_text`/paragraphs by ~`delta` bytes (in `Letters[0].Body`),
 	// so subtracting `len(mRaw)` and `len(oldestSeasonRaw)/2` forces all milestones and the oldest season out while keeping the newest season.
-	delta := 12000 - len(text) + len(mRaw) + len(oldestSeasonRaw)/2
+	delta := 20000 - len(text) + len(mRaw) + len(oldestSeasonRaw)/2
 	huge := strings.Repeat("b", 2000+delta)
 	if _, err := p.Exec(ctx, `UPDATE letters SET paragraphs=jsonb_build_array(jsonb_build_array($1::text)) WHERE id=1`, huge); err != nil {
 		t.Fatal(err)
@@ -261,8 +261,8 @@ INSERT INTO persona_episodes(persona_id,seq,occurred_on,density_kind,summary,mil
 	}); err != nil {
 		t.Fatalf("expected shedding instead of overflow, got %v", err)
 	}
-	if len(text) > 12000 {
-		t.Fatalf("built prompt exceeded 12000B: %d", len(text))
+	if len(text) > 20000 {
+		t.Fatalf("built prompt exceeded 20000B: %d", len(text))
 	}
 	var payload struct {
 		Seasons    []json.RawMessage

@@ -5,7 +5,7 @@ import "testing"
 func TestLimits(t *testing.T) {
 	t.Parallel()
 	rates := Rates{"a": {Input: 100000, Output: 100000, Thinking: 100000, Cap: 100}}
-	if n, err := rates["a"].Maximum(false, 2); err != nil || n != 1825 {
+	if n, err := rates["a"].Maximum(false, 2); err != nil || n != 2625 {
 		t.Fatal(n, err)
 	}
 	if n, err := rates["a"].Maximum(true, 0); err != nil || n != 490 {
@@ -54,18 +54,18 @@ func TestLimits(t *testing.T) {
 	for i := range pending {
 		pending[i].Model = "a"
 	}
-	chosen := rates.Resume(1825, pending)
+	chosen := rates.Resume(2625, pending)
 	if len(chosen) != 1 || chosen[0] != 2 {
 		t.Fatal(chosen)
 	}
-	if rates.Allows(2723, "a", true, 0) || !rates.Allows(2724, "a", true, 0) {
+	if rates.Allows(3523, "a", true, 0) || !rates.Allows(3524, "a", true, 0) {
 		t.Fatal("world reserve")
 	}
-	if rates.AllowsDryRun(3648, "a") || !rates.AllowsDryRun(3649, "a") {
+	if rates.AllowsDryRun(5248, "a") || !rates.AllowsDryRun(5249, "a") {
 		t.Fatal("dry-run reserve")
 	}
 	helium := Price{Input: 750000, Output: 3750000, Thinking: 3750000, Cap: 2048, Level: "low"}
-	if n, err := helium.Maximum(false, 2); err != nil || n != 27432 {
+	if n, err := helium.Maximum(false, 2); err != nil || n != 33432 {
 		t.Fatal("helium reply max", n, err)
 	}
 	if n, err := helium.Maximum(true, 0); err != nil || n != 13680 {
@@ -77,10 +77,10 @@ func TestLimits(t *testing.T) {
 	if _, err := (Price{Input: 750000, Output: 3750000, Thinking: 1000000, Cap: 2048, Level: "low"}).Maximum(false, 0); err == nil {
 		t.Fatal("mismatched thinking/output rate accepted for thinkingLevel")
 	}
-	if n, err := rates["a"].MaximumWithExtraInput(false, 0, 4000); err != nil || n != 1815 {
+	if n, err := rates["a"].MaximumWithExtraInput(false, 0, 4000); err != nil || n != 2615 {
 		t.Fatal("extra input reply max", n, err)
 	}
-	if rates.AllowsWithExtraInput(1814, "a", false, 0, 4000) || !rates.AllowsWithExtraInput(1815, "a", false, 0, 4000) {
+	if rates.AllowsWithExtraInput(2614, "a", false, 0, 4000) || !rates.AllowsWithExtraInput(2615, "a", false, 0, 4000) {
 		t.Fatal("extra input allows boundary")
 	}
 	for _, tc := range []struct {
