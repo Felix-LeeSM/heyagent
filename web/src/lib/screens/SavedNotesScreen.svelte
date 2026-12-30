@@ -60,17 +60,9 @@ function openDetail(note: NoteEntry): void {
 }
 
 function closeSheet(): void {
-	if (notes.busy || notes.explaining) {
-		return;
-	}
-	sheetOpen = false;
-	notes.error = '';
-}
-
-function closeAdd(): void {
-	if (!notes.busy) {
-		addOpen = false;
-		addForm.error = '';
+	if (!notes.busy && !notes.explaining) {
+		sheetOpen = false;
+		notes.error = '';
 	}
 }
 
@@ -186,11 +178,11 @@ async function submitAdd(): Promise<void> {
 	</div>
 </div>
 
-<BottomSheet open={addOpen} busy={notes.busy} title="표현 직접 추가" closeLabel="표현 추가 닫기" fallbackFocus={heading} onClose={closeAdd}>
+<BottomSheet open={addOpen} busy={notes.busy} title="표현 직접 추가" closeLabel="표현 추가 닫기" fallbackFocus={heading} onClose={() => { if (!notes.busy) { addOpen = false; addForm.error = ''; } }}>
 	<div class="grid gap-3">
 		<div class="flex gap-1.5" role="group" aria-label="언어 선택">
 			{#each [{ id: 'ja', label: '일본어' }, { id: 'en', label: '영어' }] as opt (opt.id)}
-				<Button variant="unstyled" size="none" aria-pressed={addForm.lang === opt.id} class="min-h-10 rounded-full px-3.5 text-xs font-bold {addForm.lang === opt.id ? 'bg-day-active-bg text-day-active-fg' : 'bg-tile text-ink-2'}" onclick={() => { addForm.lang = opt.id as 'ja' | 'en'; }}>{opt.label}</Button>
+				<Button variant="unstyled" size="none" aria-pressed={addForm.lang === opt.id} class="min-h-11 rounded-full px-3.5 text-xs font-bold {addForm.lang === opt.id ? 'bg-day-active-bg text-day-active-fg' : 'bg-tile text-ink-2'}" onclick={() => { addForm.lang = opt.id as 'ja' | 'en'; }}>{opt.label}</Button>
 			{/each}
 		</div>
 		<div class="grid gap-1"><Label for="vocab-text">표현 *</Label><Input id="vocab-text" bind:value={addForm.text} maxlength={120} placeholder="예: 木漏れ日 / break a leg" /></div>
@@ -202,7 +194,7 @@ async function submitAdd(): Promise<void> {
 		{/if}
 	</div>
 	{#snippet actions()}
-		<Button variant="secondary" class="min-h-11 rounded-tile border border-hairline px-4 text-sm" disabled={notes.busy} onclick={closeAdd}>닫기</Button>
+		<Button variant="secondary" class="min-h-11 rounded-tile border border-hairline px-4 text-sm" disabled={notes.busy} onclick={() => { if (!notes.busy) { addOpen = false; addForm.error = ''; } }}>닫기</Button>
 		<Button class="min-h-11 flex-1 rounded-tile text-sm" disabled={notes.busy} onclick={() => void submitAdd()}>저장</Button>
 	{/snippet}
 </BottomSheet>
@@ -215,7 +207,7 @@ async function submitAdd(): Promise<void> {
 	explaining={notes.explaining}
 	error={notes.error}
 	fallbackFocus={heading}
-	onToggle={(note) => void notes.toggle(note, true)}
+	onToggle={(note) => { void notes.toggle(note, true).then((ok) => { if (ok && note.kind === 'vocab') sheetOpen = false; }); }}
 	onExplain={(note) => void notes.explain(note)}
 	onClose={closeSheet}
 />

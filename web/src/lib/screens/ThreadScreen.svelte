@@ -182,7 +182,8 @@ function updateSelection(): void {
 		selectionDraft = null;
 		return;
 	}
-	const x = Math.round(Math.min(window.innerWidth - 92, Math.max(92, r.left + r.width / 2)));
+	const pad = Math.min(108, window.innerWidth / 2);
+	const x = Math.round(Math.min(window.innerWidth - pad, Math.max(pad, r.left + r.width / 2)));
 	const y = Math.round(r.top < 72 ? Math.min(window.innerHeight - 56, r.bottom + 8) : r.top - 52);
 	const { letterId = '', paragraph = '0', sentence = '0' } = span.dataset;
 	selectionDraft = { letterId, paragraph: +paragraph, sentence: +sentence, text, x, y };

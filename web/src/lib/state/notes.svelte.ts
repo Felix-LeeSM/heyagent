@@ -96,7 +96,7 @@ export function createNotesState(deps: Partial<NotesDeps> = {}) {
 
 	function replaceSaved(note: NoteEntry, nextSaved: boolean): void {
 		const updated = { ...note, saved: nextSaved };
-		if (entry?.id === note.id) {
+		if (entry?.id === note.id && (nextSaved || note.kind !== 'vocab')) {
 			entry = updated;
 		}
 		saved =
