@@ -366,6 +366,9 @@ export function callPurposeLabel(purpose: string): string {
 	if (purpose === 'admin_dry_run') {
 		return '답장 테스트';
 	}
+	if (purpose === 'note_explain') {
+		return '표현 풀이';
+	}
 	return purpose || '기타';
 }
 
@@ -375,6 +378,8 @@ export function callReasonLabel(reason: string): string {
 			return 'Google 검색';
 		case 'work_commentary':
 			return 'AI 작품 해설';
+		case 'note_explain':
+			return '표현 풀이';
 		case 'user_letter_reply':
 			return '편지 답장';
 		case 'user_letter_reply_retry':

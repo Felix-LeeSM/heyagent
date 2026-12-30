@@ -76,8 +76,8 @@ export function createThreadState(deps: Partial<ThreadDeps> = {}) {
 		}
 	}
 
-	function metaLine(city: string, distance: number, zone: string): string {
-		return formatPartnerMeta(city, distance, zone, clockIso);
+	function metaLine(city: string, distance: number, zone: string, country = ''): string {
+		return formatPartnerMeta(city, distance, zone, clockIso, country);
 	}
 
 	function paceText(pace: string): string {

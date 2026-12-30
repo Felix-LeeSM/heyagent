@@ -7,9 +7,12 @@ import Photo from '#lib/components/ui/Photo.svelte';
 import {
 	avatarPhoto,
 	filterPoolPeople,
+	formatCountryCity,
 	formatLocalTime,
 	langAttr,
-	type Penpal
+	type Penpal,
+	POOL_PAGE_SIZE,
+	paginateItems
 } from '#lib/domain/mail.ts';
 import TabHeader from '#lib/screens/TabHeader.svelte';
 
@@ -33,8 +36,19 @@ let {
 
 let language = $state<'all' | 'ja' | 'en'>('all');
 let layout = $state<'list' | 'grid'>('list');
+let currentPage = $state(1);
+let scrollEl = $state<HTMLDivElement>();
 
 const filtered = $derived(filterPoolPeople(people, language));
+const paged = $derived(paginateItems(filtered, currentPage, POOL_PAGE_SIZE));
+const pageNumbers = $derived(Array.from({ length: paged.totalPages }, (_, i) => i + 1));
+
+function goToPage(page: number): void {
+	currentPage = page;
+	if (scrollEl) {
+		scrollEl.scrollTop = 0;
+	}
+}
 
 const langOptions = [
 	{ id: 'all', label: '전체' },
@@ -46,9 +60,9 @@ const langOptions = [
 <div class="flex min-h-0 flex-1 flex-col overflow-hidden bg-canvas">
 	<TabHeader title="펜팔 찾기" {unreadNotices} {onOpenAlerts} />
 
-	<div class="min-h-0 flex-1 overflow-y-auto">
+	<div bind:this={scrollEl} class="min-h-0 flex-1 overflow-y-auto">
 		<div class="border-b border-hairline bg-card px-3 py-2 lg:px-6">
-			<div class="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2">
+			<div class="mx-auto flex w-full max-w-2xl flex-wrap items-center justify-between gap-2">
 				<div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="언어 필터">
 					{#each langOptions as option (option.id)}
 						<Button
@@ -60,6 +74,7 @@ const langOptions = [
 							aria-pressed={language === option.id}
 							onclick={() => {
 								language = option.id;
+								goToPage(1);
 							}}
 						>
 							{option.label}
@@ -103,7 +118,7 @@ const langOptions = [
 			</div>
 		</div>
 
-		<div class="mx-auto w-full max-w-6xl px-3 pt-3 pb-4 lg:px-6 lg:py-5">
+		<div class="mx-auto w-full max-w-2xl px-3 pt-3 pb-4 lg:px-6 lg:py-5">
 			{#if filtered.length === 0}
 				<Card variant="bordered" class="mx-auto max-w-md px-4 py-10 text-center">
 					<p class="text-sm font-bold text-ink-1">조건에 맞는 펜팔이 없어요.</p>
@@ -114,16 +129,18 @@ const langOptions = [
 						class="mx-auto mt-1"
 						onclick={() => {
 							language = 'all';
+							goToPage(1);
 						}}
 					>
 						전체 보기
 					</Button>
 				</Card>
 			{:else if layout === 'list'}
-				<div class="flex flex-col gap-2.5 lg:grid lg:grid-cols-2 lg:gap-3">
-					{#each filtered as person (person.id)}
+				<div class="flex flex-col gap-2.5">
+					{#each paged.items as person (person.id)}
 						{@const isActive = activeChatIds.has(person.id)}
 						{@const time = formatLocalTime(person.zone, clockIso)}
+						{@const location = formatCountryCity(person.country, person.city)}
 						{@const interests = person.interests ?? []}
 						<Button
 							variant="unstyled"
@@ -146,7 +163,7 @@ const langOptions = [
 										{/if}
 									</div>
 									<span class="shrink-0 text-micro text-ink-3 tnum">
-										{person.city}{time ? ` · ${time}` : ''}
+										{location}{time ? ` · ${time}` : ''}
 									</span>
 								</div>
 
@@ -173,10 +190,11 @@ const langOptions = [
 					{/each}
 				</div>
 			{:else}
-				<div class="grid grid-cols-2 gap-2.5 lg:grid-cols-4 lg:gap-3 xl:grid-cols-5">
-					{#each filtered as person (person.id)}
+				<div class="grid grid-cols-2 gap-2.5 lg:gap-3">
+					{#each paged.items as person (person.id)}
 						{@const isActive = activeChatIds.has(person.id)}
 						{@const time = formatLocalTime(person.zone, clockIso)}
+						{@const location = formatCountryCity(person.country, person.city)}
 						{@const interests = person.interests ?? []}
 						<Button
 							variant="unstyled"
@@ -204,8 +222,8 @@ const langOptions = [
 										<span class="shrink-0 text-micro text-ink-3 tnum">{time}</span>
 									{/if}
 								</div>
-								<p class="truncate text-micro text-ink-3 tnum" title={`${person.city}${person.distance ? ` · ${person.distance.toLocaleString()}km` : ''}`}>
-									{person.city}{person.distance ? ` · ${person.distance.toLocaleString()}km` : ''}
+								<p class="truncate text-micro text-ink-3 tnum" title={`${location}${person.distance ? ` · ${person.distance.toLocaleString()}km` : ''}`}>
+									{location}{person.distance ? ` · ${person.distance.toLocaleString()}km` : ''}
 								</p>
 								{#if interests.length > 0}
 									<div class="flex flex-wrap items-center gap-1 pt-0.5">
@@ -220,6 +238,37 @@ const langOptions = [
 						</Button>
 					{/each}
 				</div>
+			{/if}
+
+			{#if paged.totalPages > 1}
+				<nav aria-label="펜팔 목록 페이지" class="mt-4 flex flex-wrap items-center justify-center gap-1.5">
+					<Button
+						variant="secondary"
+						class="min-h-11 rounded-tile border border-hairline px-3 text-xs font-bold"
+						disabled={paged.page <= 1}
+						onclick={() => goToPage(paged.page - 1)}
+					>
+						이전
+					</Button>
+					{#each pageNumbers as num (num)}
+						<Button
+							variant={paged.page === num ? 'default' : 'secondary'}
+							class="min-h-11 min-w-11 rounded-tile px-3 text-xs font-bold tnum {paged.page === num ? '' : 'border border-hairline'}"
+							aria-current={paged.page === num ? 'page' : undefined}
+							onclick={() => goToPage(num)}
+						>
+							{num}
+						</Button>
+					{/each}
+					<Button
+						variant="secondary"
+						class="min-h-11 rounded-tile border border-hairline px-3 text-xs font-bold"
+						disabled={paged.page >= paged.totalPages}
+						onclick={() => goToPage(paged.page + 1)}
+					>
+						다음
+					</Button>
+				</nav>
 			{/if}
 		</div>
 	</div>

@@ -35,6 +35,7 @@ interface Props {
 	zone: string;
 	accountId?: number;
 	city?: string;
+	country?: string;
 	distance?: number;
 	pace?: string;
 	language?: string;
@@ -50,6 +51,7 @@ let {
 	zone,
 	accountId = 0,
 	city = '',
+	country = '',
 	distance = 0,
 	pace = '',
 	language = '',
@@ -224,7 +226,7 @@ async function handleNoteToggle(note: NoteEntry): Promise<void> {
 	}
 }
 
-const metaLine = $derived(ctrl.metaLine(city, distance, zone));
+const metaLine = $derived(ctrl.metaLine(city, distance, zone, country));
 const paceText = $derived(ctrl.paceText(pace));
 
 function isFinePointer(): boolean {

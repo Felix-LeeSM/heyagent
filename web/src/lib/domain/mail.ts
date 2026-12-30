@@ -33,6 +33,7 @@ export type InboxThread = {
 	unread: number;
 	state: string;
 	city?: string;
+	country?: string;
 	language?: string;
 	zone?: string;
 	distance?: number;
@@ -366,13 +367,35 @@ export function joinSentenceSpace(text: string, language?: string): string {
 	return ' ';
 }
 
+export const POOL_PAGE_SIZE = 10;
+
+export function paginateItems<T>(
+	items: T[],
+	page: number,
+	pageSize: number
+): { items: T[]; page: number; totalPages: number } {
+	const size = Math.max(1, pageSize);
+	const totalPages = Math.max(1, Math.ceil(items.length / size));
+	const current = Math.min(totalPages, Math.max(1, Math.floor(page) || 1));
+	const start = (current - 1) * size;
+	return { items: items.slice(start, start + size), page: current, totalPages };
+}
+
+export function formatCountryCity(country?: string, city?: string): string {
+	return [country?.trim(), city?.trim()].filter(Boolean).join(' ');
+}
+
 export function cityTimeLine(
 	language: string | undefined,
 	city: string | undefined,
 	zone: string | undefined,
-	atIso: string
+	atIso: string,
+	country?: string
 ): string {
-	return [languageName(language), [city, formatLocalTime(zone, atIso)].filter(Boolean).join(' ')]
+	return [
+		languageName(language),
+		[formatCountryCity(country, city), formatLocalTime(zone, atIso)].filter(Boolean).join(' ')
+	]
 		.filter(Boolean)
 		.join(' · ');
 }
@@ -392,9 +415,14 @@ export function formatPartnerMeta(
 	city: string,
 	distance: number,
 	zone: string,
-	atIso: string
+	atIso: string,
+	country?: string
 ): string {
-	return [city, distance ? `${distance.toLocaleString()}km` : '', formatLocalTime(zone, atIso)]
+	return [
+		formatCountryCity(country, city),
+		distance ? `${distance.toLocaleString()}km` : '',
+		formatLocalTime(zone, atIso)
+	]
 		.filter(Boolean)
 		.join(' · ');
 }

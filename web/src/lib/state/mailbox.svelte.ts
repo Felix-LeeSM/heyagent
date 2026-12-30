@@ -82,7 +82,7 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 			.map((person) => ({
 				person,
 				draftPreview: draftPreviewLine(drafts[person.id] ?? ''),
-				cityTime: cityTimeLine(person.language, person.city, person.zone, clockIso)
+				cityTime: cityTimeLine(person.language, person.city, person.zone, clockIso, person.country)
 			}))
 	);
 	const inboxCards = $derived<InboxCardView[]>(
@@ -92,7 +92,7 @@ export function createMailboxState(deps: Partial<MailboxDeps> = {}) {
 			hasDraft: Boolean(drafts[thread.personaId]),
 			isWaiting: thread.state === 'sending' || thread.state === 'scheduled',
 			isDelayed: thread.state === 'delayed',
-			cityTime: cityTimeLine(thread.language, thread.city, thread.zone, clockIso),
+			cityTime: cityTimeLine(thread.language, thread.city, thread.zone, clockIso, thread.country),
 			arrivalText: formatArrivalLabel(thread),
 			previewLang: thread.language === 'ja' ? 'ja' : thread.language === 'en' ? 'en' : undefined
 		}))
