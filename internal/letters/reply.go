@@ -119,6 +119,120 @@ func (s Scope) note(data json.RawMessage, body Paragraphs) *Note {
 	return &n
 }
 
+// ReplyResponseSchema returns the Gemini structured-output schema matching Scope.Parse.
+func ReplyResponseSchema() map[string]any {
+	noteProps := func(includeTarget bool) map[string]any {
+		props := map[string]any{
+			"paragraph_index": map[string]any{"type": "INTEGER"},
+			"sentence_index":  map[string]any{"type": "INTEGER"},
+			"suggestion":      map[string]any{"type": "STRING"},
+			"alt_suggestion":  map[string]any{"type": "STRING"},
+			"explanation":     map[string]any{"type": "STRING"},
+			"tone_label":      map[string]any{"type": "STRING"},
+		}
+		req := []string{"paragraph_index", "sentence_index", "suggestion", "explanation"}
+		if includeTarget {
+			props["target_letter_id"] = map[string]any{"type": "STRING"}
+			req = append(req, "target_letter_id")
+		}
+		return map[string]any{
+			"type":       "OBJECT",
+			"nullable":   true,
+			"properties": props,
+			"required":   req,
+		}
+	}
+	return map[string]any{
+		"type": "OBJECT",
+		"properties": map[string]any{
+			"reply_paragraphs": map[string]any{
+				"type":  "ARRAY",
+				"items": map[string]any{"type": "ARRAY", "items": map[string]any{"type": "STRING"}},
+			},
+			"correction_note":      noteProps(true),
+			"nuance_note":          noteProps(false),
+			"attach_photo_id":      map[string]any{"type": "STRING", "nullable": true},
+			"recommended_work_ids": map[string]any{"type": "ARRAY", "items": map[string]any{"type": "STRING"}},
+			"recommended_work_candidates": map[string]any{
+				"type": "ARRAY",
+				"items": map[string]any{
+					"type": "OBJECT",
+					"properties": map[string]any{
+						"title":    map[string]any{"type": "STRING"},
+						"category": map[string]any{"type": "STRING", "enum": []string{"film", "book", "music", "event"}},
+						"city":     map[string]any{"type": "STRING"},
+					},
+					"required": []string{"title", "category"},
+				},
+			},
+			"memory_patch": map[string]any{
+				"type": "OBJECT",
+				"properties": map[string]any{
+					"upsert_facts": map[string]any{
+						"type": "ARRAY",
+						"items": map[string]any{
+							"type": "OBJECT",
+							"properties": map[string]any{
+								"key":              map[string]any{"type": "STRING"},
+								"value":            map[string]any{"type": "STRING"},
+								"source_letter_id": map[string]any{"type": "STRING"},
+							},
+							"required": []string{"key", "value", "source_letter_id"},
+						},
+					},
+					"add_open_loops": map[string]any{
+						"type": "ARRAY",
+						"items": map[string]any{
+							"type": "OBJECT",
+							"properties": map[string]any{
+								"summary":          map[string]any{"type": "STRING"},
+								"source_letter_id": map[string]any{"type": "STRING"},
+								"due_hint":         map[string]any{"type": "STRING"},
+								"related_work_id":  map[string]any{"type": "STRING"},
+							},
+							"required": []string{"summary", "source_letter_id"},
+						},
+					},
+					"resolve_open_loop_ids": map[string]any{"type": "ARRAY", "items": map[string]any{"type": "STRING"}},
+					"add_shared_moments": map[string]any{
+						"type": "ARRAY",
+						"items": map[string]any{
+							"type": "OBJECT",
+							"properties": map[string]any{
+								"summary":          map[string]any{"type": "STRING"},
+								"source_letter_id": map[string]any{"type": "STRING"},
+							},
+							"required": []string{"summary"},
+						},
+					},
+					"used_shared_moment_ids": map[string]any{"type": "ARRAY", "items": map[string]any{"type": "STRING"}},
+					"requested_tone_stage":   map[string]any{"type": "INTEGER", "nullable": true},
+				},
+			},
+			"letter_index": map[string]any{
+				"type": "OBJECT",
+				"properties": map[string]any{
+					"reply_topic":    map[string]any{"type": "STRING"},
+					"reply_keywords": map[string]any{"type": "ARRAY", "items": map[string]any{"type": "STRING"}},
+					"user_letters": map[string]any{
+						"type": "ARRAY",
+						"items": map[string]any{
+							"type": "OBJECT",
+							"properties": map[string]any{
+								"letter_id": map[string]any{"type": "STRING"},
+								"topic":     map[string]any{"type": "STRING"},
+								"keywords":  map[string]any{"type": "ARRAY", "items": map[string]any{"type": "STRING"}},
+							},
+							"required": []string{"letter_id", "topic", "keywords"},
+						},
+					},
+				},
+			},
+		},
+		"required": []string{"reply_paragraphs", "recommended_work_ids", "memory_patch", "letter_index"},
+	}
+}
+
 func (s Scope) Parse(raw []byte) (Reply, error) {
 	fields := field[map[string]json.RawMessage](raw)
 	r := Reply{Body: field[Paragraphs](fields["reply_paragraphs"])}

@@ -81,7 +81,7 @@ func initialContents(r Request) ([]any, error) {
 }
 
 func (c Client) request(ctx context.Context, r Request, contents []any, includeTools, search bool) (*http.Request, error) {
-	limit := 12000
+	limit := 20000
 	if r.Call.World {
 		limit = 4000
 	}
@@ -115,6 +115,8 @@ func (c Client) request(ctx context.Context, r Request, contents []any, includeT
 	if search {
 		payload["tools"] = []any{map[string]any{"googleSearch": struct{}{}}}
 		payload["generationConfig"].(map[string]any)["responseMimeType"] = "text/plain"
+	} else if r.ResponseSchema != nil {
+		payload["generationConfig"].(map[string]any)["responseSchema"] = r.ResponseSchema
 	}
 	if includeTools && len(r.Tools) > 0 {
 		payload["tools"] = []any{map[string]any{"functionDeclarations": r.Tools}}

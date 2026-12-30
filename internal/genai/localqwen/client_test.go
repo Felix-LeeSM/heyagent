@@ -150,7 +150,7 @@ func TestLocalQwenPreSendRejections(t *testing.T) {
 		{"photos-count", genai.Request{Text: "ok", Call: store.Call{Model: "qwen35-9b", Photos: 1}}},
 		{"empty-text", genai.Request{Text: "", Call: base}},
 		{"invalid-utf8", genai.Request{Text: string([]byte{0xff, 0xfe}), Call: base}},
-		{"reply-overflow", genai.Request{Text: strings.Repeat("x", 12001), Call: store.Call{Model: "qwen35-9b"}}},
+		{"reply-overflow", genai.Request{Text: strings.Repeat("x", 20001), Call: store.Call{Model: "qwen35-9b"}}},
 		{"world-overflow", genai.Request{Text: strings.Repeat("x", 4001), Call: base}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

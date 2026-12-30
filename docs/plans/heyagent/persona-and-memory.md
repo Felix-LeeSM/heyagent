@@ -112,23 +112,23 @@ status: draft
 
 ## 10K 단일 상한 컨텍스트와 출력 스키마 <a id="context-and-prompt"></a>
 
-### 컨텍스트 조립 (`~10,000토큰` 기본, 최대 `12,000토큰`)
+### 컨텍스트 조립 (`~10,000토큰` 기본, 최대 `20,000바이트`)
 
 `internal/letters/input.go#Split`은 빈 줄로 문단을 나누고 문장 끝 기호와 줄바꿈으로 문장을 구분한다. 원문은 별도로 보존한다. `internal/letters/input.go#Fit`은 각 후보의 전체 렌더링 비용을 다시 계산하며 선택 입력은 최신 항목부터, 미처리 편지는 가장 이른 순번부터 남긴다.
 
 5칸 고정 칸막이와 문체 절삭기를 두지 않고 매 호출마다 빈 상태에서 아래 순서로 한 번에 조립한다(월 150통 기준 Gemini Flash Flex 입력 총량은 월 ~150만 토큰으로 월 \$1 내외다).
 
-1. **시스템 규칙·AI 티 차단·한국어 혼용 지침·출력 JSON 스키마**: 과잉 공감·상담사 조언 금지, 서론-본론-결론 에세이 구조 금지, 매 편지 끝 질문 강박 금지, 일본어 교과서 경어(`〜ですね！` 남발)·영어 상투구(`Hope this finds you well`, `That sounds amazing!`) 금지, 새 생활 장면은 답장 1통당 최대 1개로 제한(무거운 고민·중요한 소식에 답할 때는 자기 자랑 생략). 사용자가 한국어를 섞어 쓰거나 한국어로 편지를 보내도 캐릭터는 내용을 이해하되 **항상 자기 언어(`ja`/`en`)로만 자연스럽게 답장**하고 한국어 섞인 문장은 `correction_note`로 다듬어 준다.
+1. **시스템 규칙·편지 형식·기억 지침**: `internal/letters/store/prompt.go#build` 정적 프리픽스는 긍정 원칙 중심으로 실제 편지 형식(인사·본문 1~3문단·이름 서명), 일반 문장부호(대시 금지), 담백한 대화체(자기 설정 나열 대신 상대 발화에 직접 반응), 배경(`World`/`Episodes`/`Milestones`/`People`)을 맥락에 맞거나 소소한 화제가 반복될 때만 최대 1개 활용, `People` 첫 언급 소개, `History<2` 질문 1개/`History>=2` 자연스러운 여운, `memory_patch` 축적, 지정 언어(`ja`/`en`) 답장·`correction_note` 지침을 포함한다.
 2. **캐릭터 시트 + 대표 예시 편지 3통 전문**: `base` 설정 전체, 현재 `tone_stage`로 해금된 `trusted` 설정, `boundaries`, 예시 편지 3통 전문(절삭 금지; 지원 모델에서는 공통 prefix 캐싱 활용).
 3. **공용 세계선 현재 스냅샷**: **실제 작성 착수 시각(`actual_written_at`)** 기준 캐릭터 현지 시각·요일·계절, `actual_written_at`까지 만기 정산된 최신 `persona_world_state`(`current_status`, `active_goal_note`, `daily_anchors`, `version`), 최근 공용 `persona_episodes` 3~5건, 완료·예정 `persona_events`, 동봉 가능한 미발송 `photo_catalog` 항목, 활성 공개 카탈로그(`work_catalog`) 요약 목록.
 4. **사용자 내 프로필 요약**: 표시 이름, 거주 도시, 관심사, 해당 캐릭터 언어의 숙련도(`기초 / 일상 / 모국어`), 자기소개.
 5. **해당 관계의 `relationship_memory`**: 활성 `facts`(최대 30개·각 120자, 권위 원천으로 명시 — 아래 과거 편지 원문과 내용이 다르면 이후 정정된 현재 `facts`를 따르도록 지시), 열린 `open_loops`(최대 10개), 휴지기가 아닌 `shared_moments`(최대 10개), 현재 `tone_stage`.
 6. **대화 이력·이번 미처리 사용자 편지·첨부 사진**: 최근 **5~8회 왕복 편지 전문** + 편지별 문단·문장 번호(`[P1-S1]`, `[P1-S2]`, 1-based)를 매긴 **이번 미처리 사용자 편지 전문**(합산 최대 6,000자·사진 4장)과 **사용자 첨부 사진(`1000px` JPEG, 멀티모달 비전 입력)**(오래된 과거 편지 FTS 검색은 POC 제외, 후속 확장).
-7. **호출 직전 12,000토큰 상한 강제 보장**: 모델 호출 직전 실제 모델 토크나이저(또는 보수적 토큰 상한 계산기)로 텍스트 입력 총량을 최종 검사한다. `12,000토큰`을 넘으면 ① 오래된 왕복 이력(`8회 → 0회`) → ② 오래된 공용 에피소드 → ③ 오래된 `shared_moments` 순으로 줄인다. 그래도 넘치면 최초 읽음 전 묶음만 뒤에서부터 한 통씩 제외한다. [입력 확정·읽음](architecture.md#delivery-pipeline)에 따라 남긴 입력과 사진 수로 한 번에 예약한다. 단일 편지 또는 재시도 고정 묶음 자체가 필수 입력과 함께 상한을 넘으면 새 예약·호출·읽음 변경 없이 `failed_hold`와 `E_CONTEXT_OVERFLOW`를 기록한다.
+7. **호출 직전 `20,000바이트` 상한 강제 보장**: `internal/letters/input.go#Fit`이 전체 UTF-8 바이트 길이를 검사해 상한을 넘으면 ① 오래된 왕복 이력(`8회 → 0회`) → ② 오래된 공용 에피소드 → ③ 오래된 `shared_moments` 순으로 줄이고, 그래도 넘치면 최초 읽음 전 묶음만 뒤에서부터 제외한다. 단일 편지·재시도 고정 묶음이 필수 입력과 함께 넘으면 새 예약·읽음 변경 없이 `failed_hold`와 `E_CONTEXT_OVERFLOW`를 기록한다.
 
 ### 단일 호출 JSON 출력 계약과 부분 격리 <a id="output-schema"></a>
 
-답장 워커는 모델 호출 1회로 아래 구조화 JSON을 받는다(모든 문자열은 일반 UTF-8 `string`, `correction_note`와 `nuance_note`는 해당 사항이 없으면 `null`). 문단 경계(`\n\n`)를 잃지 않도록 답장 본문은 **2차원 문단·문장 배열 `reply_paragraphs: string[][]`**로 반환한다.
+답장 워커는 모델 호출 1회로 `internal/letters/reply.go#ReplyResponseSchema`를 `generationConfig.responseSchema`로 전달해 구조화 JSON을 강제한다(모든 문자열은 일반 UTF-8 `string`, `correction_note`·`nuance_note`·`attach_photo_id`·`requested_tone_stage`는 해당 없을 시 `null`). 문단 경계(`\n\n`)를 잃지 않도록 본문은 **2차원 배열 `reply_paragraphs: string[][]`**로 반환한다.
 
 ```json
 {

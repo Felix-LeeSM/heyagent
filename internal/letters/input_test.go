@@ -37,7 +37,7 @@ func TestInput(t *testing.T) {
 func TestBudget(t *testing.T) {
 	t.Parallel()
 	initial := Window{History: 8, Episodes: 1, Moments: 1, Letters: 2}
-	count := func(w Window) int { return w.History*1000 + w.Episodes*500 + w.Moments*250 + w.Letters*6000 }
+	count := func(w Window) int { return w.History*1000 + w.Episodes*500 + w.Moments*250 + w.Letters*10000 }
 	result, err := Fit(initial, false, count)
 	if err != nil || result != (Window{Letters: 2}) {
 		t.Fatal(result, err)
@@ -49,7 +49,7 @@ func TestBudget(t *testing.T) {
 	if _, err := Fit(initial, true, overflow); err == nil {
 		t.Fatal("read batch split")
 	}
-	if _, err := Fit(initial, false, func(Window) int { return 12001 }); err == nil {
+	if _, err := Fit(initial, false, func(Window) int { return 20001 }); err == nil {
 		t.Fatal("overflow")
 	}
 	if _, err := Fit(initial, false, func(Window) int { return -1 }); err == nil {
@@ -68,7 +68,7 @@ func TestQuotes(t *testing.T) {
 			t.Error(p)
 		}
 	}
-	w, err := Fit(Window{History: 1, Episodes: 1, Moments: 1, Letters: 1}, false, func(w Window) int { return 11998 + w.History + w.Moments + w.Episodes })
+	w, err := Fit(Window{History: 1, Episodes: 1, Moments: 1, Letters: 1}, false, func(w Window) int { return 19998 + w.History + w.Moments + w.Episodes })
 	if err != nil || w != (Window{Episodes: 1, Moments: 1, Letters: 1}) {
 		t.Fatal(w, err)
 	}

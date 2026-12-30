@@ -111,7 +111,7 @@ func Fit(w Window, read bool, count func(Window) int) (Window, error) {
 		if cost < 0 {
 			return Window{}, ErrOverflow
 		}
-		if cost <= 12000 {
+		if cost <= 20000 {
 			return w, nil
 		}
 		switch {
