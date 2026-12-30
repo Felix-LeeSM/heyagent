@@ -1,5 +1,6 @@
 import type {
 	Account,
+	CreateVocabInput,
 	InboxThread,
 	NoteEntry,
 	NoticeItem,
@@ -76,6 +77,9 @@ export function createApiClient(request: HttpTransport = httpRequest) {
 		notes: {
 			listSaved: () => request<NoteEntry[]>('notes'),
 			getById: (noteId: string) => request<NoteEntry>(`notes/${encodeURIComponent(noteId)}`),
+			create: (input: CreateVocabInput) => request<NoteEntry>('notes', 'POST', input),
+			explain: (noteId: string) =>
+				request<NoteEntry>(`notes/${encodeURIComponent(noteId)}/explain`, 'POST'),
 			setSaved: (noteId: string, saved: boolean) =>
 				request<void>(`notes/${encodeURIComponent(noteId)}`, saved ? 'PUT' : 'DELETE')
 		},

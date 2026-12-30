@@ -7,7 +7,9 @@ import {
 	formatLocalTime,
 	formatTimeDiffFromSeoul,
 	joinSentenceSpace,
+	normalizeManualWord,
 	normalizeProfile,
+	normalizeSelectedWord,
 	noteKindBadge,
 	type Penpal,
 	splitParagraphs,
@@ -78,6 +80,12 @@ describe('domain/mail', () => {
 		expect(validateProfileInterests(Array(20).fill('a'), 'b').error).not.toBe('');
 		expect(noteKindBadge('correction')).toEqual({ label: '표현 다듬기', tone: 'accent' });
 		expect(noteKindBadge('nuance')).toEqual({ label: '어감 노트', tone: 'info' });
+		expect(noteKindBadge('vocab')).toEqual({ label: '내 단어', tone: 'ok' });
+		expect(normalizeManualWord('  木漏れ日  ')).toBe('木漏れ日');
+		expect(normalizeManualWord('a\nb')).toBe('');
+		expect(normalizeManualWord('あ'.repeat(121))).toBe('');
+		expect(normalizeSelectedWord(' ran into ', 'I ran into a friend.')).toBe('ran into');
+		expect(normalizeSelectedWord('missing', 'I ran into a friend.')).toBe('');
 		expect(joinSentenceSpace('おはよう。', 'ja')).toBe('');
 		expect(joinSentenceSpace('おはよう…', 'ja')).toBe(' ');
 		expect(joinSentenceSpace('Hello.', 'en')).toBe(' ');
