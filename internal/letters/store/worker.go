@@ -63,7 +63,7 @@ func (w Worker) SelectInput(ctx context.Context, tx pgx.Tx, id int64) (string, i
 		return "", 0, err
 	}
 	b, err := j.build(ctx, tx, w.World.Roster[i], effCatalog)
-	return billing.ActiveModelTx(ctx, tx, w.World.Model), len(b.Keys), err
+	return billing.ModelForTx(ctx, tx, "reply", w.World.Model), len(b.Keys), err
 }
 
 func (w Worker) Once(ctx context.Context) error {
@@ -119,7 +119,7 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 		if _, err := tx.Exec(ctx, "UPDATE reply_jobs SET actual_written_at=$3 WHERE id=$1 AND lease_generation=$2 AND status='generating'", j.ID, j.Generation, j.Written); err != nil {
 			return err
 		}
-		activeModel = billing.ActiveModelTx(ctx, tx, w.World.Model)
+		activeModel = billing.ModelForTx(ctx, tx, "reply", w.World.Model)
 		var e error
 		effCatalog, e = w.effectiveCatalogTx(ctx, tx)
 		if e != nil {
@@ -189,7 +189,8 @@ func (w Worker) generate(ctx context.Context, j Job, i int) error {
 						missing = append(missing, catalog.Work{Title: cand.Title, Category: cand.Category})
 					}
 				}
-				client := catalog.Client{Model: w.Commentary, Call: billing.Call{Reason: "work_commentary", Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: activeModel, Attempt: 1}, Claim: func(tx pgx.Tx) error { return j.lock(lookupCtx, tx) }}
+				commentaryModel := billing.ModelForTx(lookupCtx, p, "search", activeModel)
+				client := catalog.Client{Model: w.Commentary, Call: billing.Call{Reason: "work_commentary", Persona: j.Persona, Thread: j.Thread, User: j.User, Ref: j.ID, Model: commentaryModel, Attempt: 1}, Claim: func(tx pgx.Tx) error { return j.lock(lookupCtx, tx) }}
 				resolver.Lookup = client.Describe(lookupCtx, missing)
 			}
 			for _, cand := range reply.Candidates {

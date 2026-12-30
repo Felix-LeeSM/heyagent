@@ -13,6 +13,7 @@ import type {
 	AdminPersonaDetail,
 	AdminReport,
 	DryRunResult,
+	ModelRoutes,
 	PersonaOverridePatch,
 	SeasonDigest,
 	WorldAnchors
@@ -24,6 +25,7 @@ export { ApiError };
 export type AdminSettingsInput = {
 	limit: number;
 	models: string[];
+	modelRoutes?: ModelRoutes;
 	paused: boolean;
 };
 

@@ -140,3 +140,44 @@ func TestValidateSettings(t *testing.T) {
 		t.Fatalf("expected multi-model selection allowed, got %+v err=%v", got, err)
 	}
 }
+
+func TestValidateSettingsWithRoutes(t *testing.T) {
+	t.Parallel()
+	limit := int64(500)
+	paused := true
+	active := false
+	allowed := []string{"gemini-helium", "gemini-3.1-flash-lite", "gemini-4-neon"}
+
+	got, err := ValidateSettingsWithRoutes(&limit, nil, &ModelRoutes{
+		Reply:  "gemini-helium",
+		World:  "gemini-4-neon",
+		Note:   "gemini-3.1-flash-lite",
+		Search: "gemini-helium",
+	}, &active, allowed...)
+	if err != nil {
+		t.Fatalf("valid routes failed: %v", err)
+	}
+	if len(got.Models) != 3 || got.Models[0] != "gemini-helium" || got.Models[1] != "gemini-4-neon" || got.Models[2] != "gemini-3.1-flash-lite" {
+		t.Fatalf("unexpected derived models: %+v", got.Models)
+	}
+
+	got, err = ValidateSettingsWithRoutes(&limit, nil, &ModelRoutes{Reply: " gemini-helium "}, &active, allowed...)
+	if err != nil || got.Routes.Reply != "gemini-helium" || len(got.Models) != 1 {
+		t.Fatalf("trim/optional routes failed: %+v err=%v", got, err)
+	}
+
+	got, err = ValidateSettingsWithRoutes(&limit, nil, &ModelRoutes{}, &paused, allowed...)
+	if err != nil || len(got.Models) != 0 {
+		t.Fatalf("paused empty routes failed: %+v err=%v", got, err)
+	}
+
+	for _, bad := range []ModelRoutes{
+		{},
+		{Reply: "gemini-helium", Note: "unknown"},
+		{World: "gemini-4-neon"},
+	} {
+		if _, err := ValidateSettingsWithRoutes(&limit, nil, &bad, &active, allowed...); err == nil {
+			t.Errorf("expected error for %+v", bad)
+		}
+	}
+}

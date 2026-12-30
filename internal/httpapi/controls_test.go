@@ -176,6 +176,32 @@ func TestMultiModelSwitchAndDryRun(t *testing.T) {
 	if dryRes.Code != http.StatusOK || !strings.Contains(dryRes.Body.String(), `"model":"gemini-4-neon"`) || !strings.Contains(gotModel, "gemini-4-neon") {
 		t.Fatalf("dry-run did not use switched model: code=%d path=%q body=%s", dryRes.Code, gotModel, dryRes.Body.String())
 	}
+
+	// Verify per-purpose modelRoutes save, load, and independent resolution.
+	routeReq := httptest.NewRequestWithContext(ctx, "PATCH", "/api/admin/settings", strings.NewReader(`{"paused":false,"modelRoutes":{"reply":"gemini-helium","world":"gemini-4-neon","note":"gemini-helium","search":"gemini-4-neon"},"limit":1000000}`))
+	routeReq.Header.Set("Origin", auth.Origin)
+	routeReq.Header.Set("Cookie", sessionCookie+"="+tok)
+	routeRes := httptest.NewRecorder()
+	Protect(mux).ServeHTTP(routeRes, routeReq)
+	if routeRes.Code != http.StatusNoContent {
+		t.Fatalf("settings modelRoutes failed: %d %s", routeRes.Code, routeRes.Body.String())
+	}
+	if got := ledger.ModelFor(ctx, "reply", ""); got != "gemini-helium" {
+		t.Fatalf("reply model=%q, want gemini-helium", got)
+	}
+	if got := ledger.ModelFor(ctx, "world", ""); got != "gemini-4-neon" {
+		t.Fatalf("world model=%q, want gemini-4-neon", got)
+	}
+	if got := ledger.ExplicitModelFor(ctx, "note"); got != "gemini-helium" {
+		t.Fatalf("note explicit model=%q, want gemini-helium", got)
+	}
+	if got := ledger.ModelFor(ctx, "search", ""); got != "gemini-4-neon" {
+		t.Fatalf("search model=%q, want gemini-4-neon", got)
+	}
+	saved, err := ledger.GetSettings(ctx)
+	if err != nil || saved.ModelRoutes.World != "gemini-4-neon" || saved.ModelRoutes.Search != "gemini-4-neon" || len(saved.Models) != 2 || saved.Models[0] != "gemini-helium" {
+		t.Fatalf("unexpected saved settings: %+v err=%v", saved, err)
+	}
 }
 
 type localTransport struct {

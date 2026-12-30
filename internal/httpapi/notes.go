@@ -48,8 +48,10 @@ func (a API) RegisterNoteExplain(mux *http.ServeMux, languages map[string]string
 		ctx, cancel := context.WithTimeout(r.Context(), 60*time.Second)
 		defer cancel()
 		selected := model
-		if !fixedModel {
-			selected = a.Budget.ActiveModel(ctx, model)
+		if explicit := a.Budget.ExplicitModelFor(ctx, "note"); explicit != "" {
+			selected = explicit
+		} else if !fixedModel {
+			selected = a.Budget.ModelFor(ctx, "note", model)
 		}
 		note, err := a.Mail.ExplainVocabNote(ctx, client, selected, user.ID, parsed, languages)
 		if errors.Is(err, mail.ErrNotFound) {

@@ -121,8 +121,8 @@ VALUES('world_tick','world_tick_manual','{"private":"SECRET","tool_round":1,"too
 			req.Header.Set("Cookie", sessionCookie+"="+token)
 			res := httptest.NewRecorder()
 			muxEnabled.ServeHTTP(res, req)
-			if res.Code != 200 || !strings.Contains(res.Body.String(), `"workerEnabled":true`) || !strings.Contains(res.Body.String(), `"availableModels":["gemini-helium"]`) || !strings.Contains(res.Body.String(), `"modelRates":{"gemini-helium":{"input":750000,"cachedInput":75000,"output":3750000}}`) {
-				t.Fatalf("workerEnabled=true, availableModels, or modelRates missing: %d %s", res.Code, res.Body.String())
+			if res.Code != 200 || !strings.Contains(res.Body.String(), `"workerEnabled":true`) || !strings.Contains(res.Body.String(), `"availableModels":["gemini-helium"]`) || !strings.Contains(res.Body.String(), `"modelRoutes":{}`) || !strings.Contains(res.Body.String(), `"modelRates":{"gemini-helium":{"input":750000,"cachedInput":75000,"output":3750000}}`) {
+				t.Fatalf("workerEnabled=true, availableModels, modelRoutes, or modelRates missing: %d %s", res.Code, res.Body.String())
 			}
 		}
 	}

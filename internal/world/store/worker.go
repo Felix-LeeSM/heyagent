@@ -114,7 +114,7 @@ func (w Worker) prepare(ctx context.Context, i int, mode string, now time.Time) 
 		var scheduler world.Scheduler
 		var last *time.Time
 		var activeModel *string
-		if err := tx.QueryRow(ctx, "SELECT world_scheduler_state,last_user_active_at,allowed_models[1] FROM app_settings").Scan(&scheduler.State, &last, &activeModel); err != nil {
+		if err := tx.QueryRow(ctx, "SELECT world_scheduler_state,last_user_active_at,COALESCE(NULLIF(model_routes->>'world',''),NULLIF(model_routes->>'reply',''),allowed_models[1]) FROM app_settings").Scan(&scheduler.State, &last, &activeModel); err != nil {
 			return err
 		}
 		r.model = w.Model
