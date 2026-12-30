@@ -130,14 +130,16 @@ func ReplyResponseSchema() map[string]any {
 			"explanation":     map[string]any{"type": "STRING"},
 			"tone_label":      map[string]any{"type": "STRING"},
 		}
+		req := []string{"paragraph_index", "sentence_index", "suggestion", "explanation"}
 		if includeTarget {
 			props["target_letter_id"] = map[string]any{"type": "STRING"}
+			req = append(req, "target_letter_id")
 		}
 		return map[string]any{
 			"type":       "OBJECT",
 			"nullable":   true,
 			"properties": props,
-			"required":   []string{"paragraph_index", "sentence_index", "suggestion", "explanation"},
+			"required":   req,
 		}
 	}
 	return map[string]any{

@@ -118,7 +118,7 @@ status: draft
 
 5칸 고정 칸막이와 문체 절삭기를 두지 않고 매 호출마다 빈 상태에서 아래 순서로 한 번에 조립한다(월 150통 기준 Gemini Flash Flex 입력 총량은 월 ~150만 토큰으로 월 \$1 내외다).
 
-1. **시스템 규칙·편지 형식·기억 지침**: `internal/letters/store/prompt.go#build` 정적 프리픽스는 긍정 원칙 중심으로 실제 편지 형식(인사·본문 1~3문단·이름 서명), 일반 문장부호(대시 금지), 담백한 대화체(자기 설정 나열 대신 상대 발화에 직접 반응), 배경(`World`/`Episodes`/`Milestones`/`People`)을 맥락에 맞거나 소소한 화제가 반복될 때만 최대 1개 활용, `People` 첫 언급 소개, `History<2` 질문 1개/`History>=2` 자연스러운 여운, `memory_patch` 축적, 학습용 원어민 표현 유지(한국어 입력에도 `ja`/`en` 답장+`correction_note`)를 지시한다.
+1. **시스템 규칙·편지 형식·기억 지침**: `internal/letters/store/prompt.go#build` 정적 프리픽스는 긍정 원칙 중심으로 실제 편지 형식(인사·본문 1~3문단·이름 서명), 일반 문장부호(대시 금지), 담백한 대화체(자기 설정 나열 대신 상대 발화에 직접 반응), 배경(`World`/`Episodes`/`Milestones`/`People`)을 맥락에 맞거나 소소한 화제가 반복될 때만 최대 1개 활용, `People` 첫 언급 소개, `History<2` 질문 1개/`History>=2` 자연스러운 여운, `memory_patch` 축적, 지정 언어(`ja`/`en`) 답장·`correction_note` 지침을 포함한다.
 2. **캐릭터 시트 + 대표 예시 편지 3통 전문**: `base` 설정 전체, 현재 `tone_stage`로 해금된 `trusted` 설정, `boundaries`, 예시 편지 3통 전문(절삭 금지; 지원 모델에서는 공통 prefix 캐싱 활용).
 3. **공용 세계선 현재 스냅샷**: **실제 작성 착수 시각(`actual_written_at`)** 기준 캐릭터 현지 시각·요일·계절, `actual_written_at`까지 만기 정산된 최신 `persona_world_state`(`current_status`, `active_goal_note`, `daily_anchors`, `version`), 최근 공용 `persona_episodes` 3~5건, 완료·예정 `persona_events`, 동봉 가능한 미발송 `photo_catalog` 항목, 활성 공개 카탈로그(`work_catalog`) 요약 목록.
 4. **사용자 내 프로필 요약**: 표시 이름, 거주 도시, 관심사, 해당 캐릭터 언어의 숙련도(`기초 / 일상 / 모국어`), 자기소개.
@@ -128,7 +128,7 @@ status: draft
 
 ### 단일 호출 JSON 출력 계약과 부분 격리 <a id="output-schema"></a>
 
-답장 워커는 모델 호출 1회로 `internal/letters/reply.go#ReplyResponseSchema`를 `generationConfig.responseSchema`로 전달해 구조화 JSON을 강제한다(모든 문자열은 일반 UTF-8 `string`, `correction_note`·`nuance_note`·`attach_photo_id`는 해당 없을 시 `null`). 문단 경계(`\n\n`)를 잃지 않도록 본문은 **2차원 배열 `reply_paragraphs: string[][]`**로 반환한다.
+답장 워커는 모델 호출 1회로 `internal/letters/reply.go#ReplyResponseSchema`를 `generationConfig.responseSchema`로 전달해 구조화 JSON을 강제한다(모든 문자열은 일반 UTF-8 `string`, `correction_note`·`nuance_note`·`attach_photo_id`·`requested_tone_stage`는 해당 없을 시 `null`). 문단 경계(`\n\n`)를 잃지 않도록 본문은 **2차원 배열 `reply_paragraphs: string[][]`**로 반환한다.
 
 ```json
 {
