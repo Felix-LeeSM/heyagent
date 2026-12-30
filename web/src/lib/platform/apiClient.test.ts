@@ -12,6 +12,8 @@ describe('platform/apiClient', () => {
 		await client.mail.setFavourite('haruka/1', true);
 		await client.mail.setFavourite('haruka/1', false);
 		await client.notes.setSaved('n/2', true);
+		await client.notes.create({ language: 'ja', text: '木漏れ日', example: '木漏れ日だ。' });
+		await client.notes.explain('n/2');
 		await client.admin.updateSettings({ limit: 500, models: ['gemini-helium'], paused: false });
 		await client.admin.setPersonaPaused('sam', true);
 		await client.admin.retryReplyJob('42');
@@ -20,6 +22,12 @@ describe('platform/apiClient', () => {
 			{ path: 'people/haruka%2F1/favourite', method: 'PUT', body: undefined },
 			{ path: 'people/haruka%2F1/favourite', method: 'DELETE', body: undefined },
 			{ path: 'notes/n%2F2', method: 'PUT', body: undefined },
+			{
+				path: 'notes',
+				method: 'POST',
+				body: { language: 'ja', text: '木漏れ日', example: '木漏れ日だ。' }
+			},
+			{ path: 'notes/n%2F2/explain', method: 'POST', body: undefined },
 			{
 				path: 'admin/settings',
 				method: 'PATCH',

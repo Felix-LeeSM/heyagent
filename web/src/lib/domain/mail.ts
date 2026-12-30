@@ -71,11 +71,26 @@ export type NoteEntry = {
 	kind: string;
 	original: string;
 	context?: string;
+	example?: string;
+	letterId?: string;
+	paragraph?: number;
+	sentence?: number;
 	suggestion: string;
 	alternative: string;
 	tone: string;
 	explanation: string;
 	saved: boolean;
+};
+
+export type CreateVocabInput = {
+	letterId?: string;
+	paragraph?: number;
+	sentence?: number;
+	language?: 'ja' | 'en';
+	text: string;
+	suggestion?: string;
+	example?: string;
+	explanation?: string;
 };
 
 export type ProfileData = Record<'display_name' | 'handle' | 'city' | 'bio', string> &
@@ -392,9 +407,26 @@ export function formatPaceText(pace: string): string {
 }
 
 export function noteKindBadge(kind: string): { label: string; tone: BadgeTone } {
-	return kind === 'correction'
-		? { label: '표현 다듬기', tone: 'accent' }
-		: { label: '어감 노트', tone: 'info' };
+	if (kind === 'correction') {
+		return { label: '표현 다듬기', tone: 'accent' };
+	}
+	if (kind === 'vocab') {
+		return { label: '내 단어', tone: 'ok' };
+	}
+	return { label: '어감 노트', tone: 'info' };
+}
+
+export function normalizeManualWord(raw: string): string {
+	const trimmed = raw.trim();
+	if (!trimmed || /[\r\n\t\0]/.test(trimmed) || Array.from(trimmed).length > 120) {
+		return '';
+	}
+	return trimmed;
+}
+
+export function normalizeSelectedWord(raw: string, sentence: string): string {
+	const trimmed = normalizeManualWord(raw);
+	return trimmed && sentence.includes(trimmed) ? trimmed : '';
 }
 
 export function validateProfileInterests(

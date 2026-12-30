@@ -51,4 +51,45 @@ describe('state/notes', () => {
 		expect(state.saved[0]?.saved).toBe(true);
 		expect(notices).toEqual(['표현 노트에 저장했어요']);
 	});
+
+	it('creates vocab notes and populates AI explanations', async () => {
+		const notices: string[] = [];
+		const created = makeNote({
+			id: 'v1',
+			persona: '',
+			kind: 'vocab',
+			original: '木漏れ日',
+			suggestion: '',
+			explanation: '',
+			saved: true
+		});
+		const explained = {
+			...created,
+			suggestion: '햇살',
+			example: '木漏れ日がきれいです。',
+			explanation: '설명'
+		};
+		let fail = false;
+		const client = createApiClient(
+			<T>(path: string, method = 'GET'): Promise<T> =>
+				path === 'notes' && method === 'POST'
+					? Promise.resolve(created as T)
+					: path === 'notes/v1/explain' && method === 'POST'
+						? fail
+							? Promise.reject(new Error('unavailable'))
+							: Promise.resolve(explained as T)
+						: Promise.reject(new Error(`unexpected ${method} ${path}`))
+		);
+		const state = createNotesState({ client, notify: (msg) => notices.push(msg) });
+		expect(await state.createVocab({ language: 'ja', text: '木漏れ日' })).toEqual(created);
+		expect(state.saved).toHaveLength(1);
+		fail = true;
+		await state.explain(created);
+		expect(state.error).toContain('풀이');
+		fail = false;
+		await state.explain(created);
+		expect(state.entry?.suggestion).toBe('햇살');
+		expect(state.saved[0]?.example).toContain('木漏れ日');
+		expect(notices).toEqual(['표현 노트에 저장했어요', 'AI 풀이를 채웠어요']);
+	});
 });

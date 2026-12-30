@@ -14,7 +14,10 @@ import {
 	formatShortDateTime,
 	joinSentenceSpace,
 	langAttr,
-	letterThumbPhoto
+	letterThumbPhoto,
+	type NoteEntry,
+	type NoteMark,
+	normalizeSelectedWord
 } from '#lib/domain/mail.ts';
 import ComposeLetterSheet from '#lib/screens/ComposeLetterSheet.svelte';
 import DesktopLetterComposer from '#lib/screens/DesktopLetterComposer.svelte';
@@ -90,6 +93,17 @@ let hoveredTimeId = $state<string | null>(null);
 let focusedTimeId = $state<string | null>(null);
 let timeHideTimer: ReturnType<typeof setTimeout> | null = null;
 let scrollEl = $state<HTMLDivElement>();
+let extraMarks = $state<Record<string, NoteMark[]>>({});
+let removedMarkIds = $state<Set<string>>(new Set());
+let selectionDraft = $state<{
+	letterId: string;
+	paragraph: number;
+	sentence: number;
+	text: string;
+	x: number;
+	y: number;
+} | null>(null);
+let selectionPopover = $state<HTMLDivElement>();
 
 $effect(() => {
 	compose.syncTarget(accountId, id);
@@ -107,6 +121,9 @@ $effect(() => {
 		tappedTimeId = null;
 		hoveredTimeId = null;
 		focusedTimeId = null;
+		extraMarks = {};
+		removedMarkIds = new Set();
+		selectionDraft = null;
 		if (timeHideTimer) {
 			clearTimeout(timeHideTimer);
 			timeHideTimer = null;
@@ -134,6 +151,76 @@ function presentPopover(el: HTMLDivElement): () => void {
 	const stopFollowing = followFrame(el);
 	el.showPopover();
 	return stopFollowing;
+}
+
+function letterMarks(letterId: string, base: NoteMark[], p: number, s: number) {
+	return [...base, ...(extraMarks[letterId] ?? [])].filter(
+		(n, i, a) =>
+			n.paragraph === p &&
+			n.sentence === s &&
+			!removedMarkIds.has(n.id) &&
+			a.findIndex((m) => m.id === n.id) === i
+	);
+}
+
+function updateSelection(): void {
+	const sel = typeof window === 'undefined' ? null : window.getSelection();
+	const blocked = !scrollEl || noteSheetOpen || writing || viewing || !sel || sel.isCollapsed;
+	if (blocked || !sel.rangeCount) {
+		selectionDraft = null;
+		return;
+	}
+	const spanOf = (n: Node | null) =>
+		(n instanceof Element ? n : n?.parentElement)?.closest<HTMLElement>('[data-sentence]');
+	const span = spanOf(sel.anchorNode);
+	const text =
+		span && span === spanOf(sel.focusNode) && scrollEl?.contains(span)
+			? normalizeSelectedWord(sel.toString(), span.textContent ?? '')
+			: '';
+	const r = text ? sel.getRangeAt(0).getBoundingClientRect() : null;
+	if (!span || !r || (!r.width && !r.height)) {
+		selectionDraft = null;
+		return;
+	}
+	const x = Math.round(Math.min(window.innerWidth - 92, Math.max(92, r.left + r.width / 2)));
+	const y = Math.round(r.top < 72 ? Math.min(window.innerHeight - 56, r.bottom + 8) : r.top - 52);
+	const { letterId = '', paragraph = '0', sentence = '0' } = span.dataset;
+	selectionDraft = { letterId, paragraph: +paragraph, sentence: +sentence, text, x, y };
+}
+
+async function saveSelectedWord(): Promise<void> {
+	const draft = selectionDraft;
+	if (!draft) {
+		return;
+	}
+	const created = await noteState.createVocab({
+		letterId: draft.letterId,
+		paragraph: draft.paragraph,
+		sentence: draft.sentence,
+		text: draft.text
+	});
+	window.getSelection()?.removeAllRanges();
+	selectionDraft = null;
+	if (created) {
+		const m = {
+			id: created.id,
+			kind: 'vocab',
+			paragraph: draft.paragraph,
+			sentence: draft.sentence
+		};
+		extraMarks = { ...extraMarks, [draft.letterId]: [...(extraMarks[draft.letterId] ?? []), m] };
+		removedMarkIds = new Set([...removedMarkIds].filter((id) => id !== created.id));
+	}
+}
+
+async function handleNoteToggle(note: NoteEntry): Promise<void> {
+	const wasSaved = note.saved;
+	const ok = await noteState.toggle(note, false);
+	if (ok && wasSaved && note.kind === 'vocab') {
+		removedMarkIds = new Set([...removedMarkIds, note.id]);
+		selectedNoteId = undefined;
+		noteSheetOpen = false;
+	}
 }
 
 const metaLine = $derived(ctrl.metaLine(city, distance, zone));
@@ -185,14 +272,24 @@ onDestroy(() => {
 });
 </script>
 
+<svelte:document onselectionchange={updateSelection} />
 <svelte:window
 	onkeydown={(e) => {
+		if (selectionDraft && e.key === 'Escape') {
+			selectionDraft = null;
+		}
 		if (infoOpen && e.key === 'Escape') {
 			e.stopPropagation();
 			infoOpen = false;
 		}
 	}}
 	onpointerdown={(e) => {
+		if (
+			selectionDraft &&
+			!(e.target instanceof Node && selectionPopover?.contains(e.target))
+		) {
+			selectionDraft = null;
+		}
 		if (
 			infoOpen &&
 			!(
@@ -271,6 +368,9 @@ onDestroy(() => {
 
 	<div
 		bind:this={scrollEl}
+		onscroll={() => {
+			selectionDraft = null;
+		}}
 		class="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 pt-3 pb-4 lg:px-6 lg:py-5"
 	>
 		<div class="mx-auto grid w-full max-w-2xl grid-cols-[minmax(0,1fr)] content-start gap-3">
@@ -332,20 +432,22 @@ onDestroy(() => {
 					<div class="grid min-w-0 gap-2.5">
 						{#each letter.body as paragraph, i}
 							<p lang={lang} class="pp-letter-font text-sm leading-7 text-ink-1 [overflow-wrap:anywhere]">
-								{#each paragraph as sentence, j}{@const marks = letter.notes.filter((n) => n.paragraph === i + 1 && n.sentence === j + 1)}{@const space = j < paragraph.length - 1 ? joinSentenceSpace(sentence, language) : ''}{#if marks.length > 0}{#each marks as mark (mark.id)}<Button
+								{#each paragraph as sentence, j}{@const marks = letterMarks(letter.id, letter.notes, i + 1, j + 1)}{@const space = j < paragraph.length - 1 ? joinSentenceSpace(sentence, language) : ''}{#if marks.length > 0}{#each marks as mark (mark.id)}<Button
 											variant="unstyled"
 											size="none"
 											class="relative {j > 0 ? 'ml-0.5 ' : ''}mr-1 inline-flex items-center justify-center rounded-full align-middle after:absolute after:-inset-2 hover:bg-tile/80"
-											aria-label={mark.kind === 'nuance' ? '어감 노트' : '표현 노트'}
+											aria-label={mark.kind === 'nuance' ? '어감 노트' : mark.kind === 'vocab' ? '저장한 단어 노트' : '표현 노트'}
 											onclick={() => {
 												selectedNoteId = mark.id;
 											}}
 										><span
 											class="inline-block size-1.5 -translate-y-0.5 rounded-full {mark.kind === 'nuance'
 												? 'bg-info-ink'
-												: 'bg-accent'}"
+												: mark.kind === 'vocab'
+													? 'bg-ok-ink'
+													: 'bg-accent'}"
 											aria-hidden="true"
-										></span></Button>{/each}{sentence}{space}{:else}{sentence}{space}{/if}{/each}
+										></span></Button>{/each}{/if}<span data-letter-id={letter.id} data-paragraph={i + 1} data-sentence={j + 1}>{sentence}</span>{space}{/each}
 							</p>
 						{/each}
 					</div>
@@ -524,15 +626,41 @@ onDestroy(() => {
 	</div>
 </ModalDialog>
 
+{#if selectionDraft}
+	<div popover="manual" class="popover-layer" {@attach presentPopover}>
+		<div class="popover-layer-area">
+			<div
+				bind:this={selectionPopover}
+				style="--sel-x: {selectionDraft.x}px; --sel-y: {selectionDraft.y}px"
+				in:fly={{ y: 6, duration: motionDuration(140), opacity: 0 }}
+				out:fly={{ y: 6, duration: motionDuration(110), opacity: 0 }}
+				class="pointer-events-auto fixed top-(--sel-y) left-(--sel-x) -translate-x-1/2"
+			>
+				<Button
+					size="mini"
+					class="min-h-11 rounded-full px-4 text-xs font-bold shadow-toast"
+					disabled={noteState.busy}
+					onpointerdown={(e) => e.preventDefault()}
+					onclick={() => void saveSelectedWord()}
+				>
+					표현 노트에 추가
+				</Button>
+			</div>
+		</div>
+	</div>
+{/if}
+
 <NoteDetailSheet
 	open={noteSheetOpen}
 	entry={noteState.entry}
 	personaNames={{ [id]: name }}
 	busy={noteState.busy}
+	explaining={noteState.explaining}
 	error={noteState.error}
-	onToggle={(note) => void noteState.toggle(note, false)}
+	onToggle={(note) => void handleNoteToggle(note)}
+	onExplain={(note) => void noteState.explain(note)}
 	onClose={() => {
-		if (!noteState.busy) {
+		if (!noteState.busy && !noteState.explaining) {
 			selectedNoteId = undefined;
 			noteSheetOpen = false;
 		}
