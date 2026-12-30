@@ -94,7 +94,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	}
 	var availableModels []string
 	var flexRates budget.Rates
-	var flexModel, flexKey string
+	var flexModel, flexKey, noteModel string
 	if os.Getenv("HEYAGENT_PAID_FLEX") == "1" {
 		if os.Getenv("HEYAGENT_LOCAL_QWEN_MODEL") != "" || os.Getenv("HEYAGENT_LOCAL_QWEN_URL") != "" {
 			return errSettings
@@ -105,6 +105,12 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 		}
 		if _, ok := flexRates[flexModel]; !ok {
 			return errSettings
+		}
+		noteModel = os.Getenv("HEYAGENT_NOTE_MODEL")
+		if noteModel != "" {
+			if _, ok := flexRates[noteModel]; !ok {
+				return errSettings
+			}
 		}
 		extra := make([]string, 0, len(flexRates))
 		for name, p := range flexRates {
@@ -152,6 +158,7 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 			return nil
 		}
 		httpapi.Controls{API: api, Ledger: billing.Ledger{Pool: accounts.Pool}, Worker: worker}.Register(mux)
+		api.RegisterNoteExplain(mux, languages, nil, "", false)
 		return nil
 	}
 	worker.World.Model = flexModel
@@ -160,6 +167,11 @@ func penpals(ctx context.Context, mux *http.ServeMux, accounts store.Store) erro
 	worker.World.Client = provider
 	worker.Commentary = provider
 	api.RegisterSearch(mux, provider, flexModel)
+	if noteModel != "" {
+		api.RegisterNoteExplain(mux, languages, provider, noteModel, true)
+	} else {
+		api.RegisterNoteExplain(mux, languages, provider, flexModel, false)
+	}
 	httpapi.Controls{API: api, Ledger: ledger, Worker: worker}.Register(mux)
 	go ledger.Maintain(ctx)
 	go worker.World.Run(ctx)
