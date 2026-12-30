@@ -165,6 +165,39 @@ export type ModelRate = {
 	output: number;
 };
 
+export type ModelRoutes = {
+	reply?: string;
+	world?: string;
+	note?: string;
+	search?: string;
+};
+
+export const MODEL_ROUTE_FIELDS = [
+	{ key: 'reply', label: '편지 답장', optional: false },
+	{ key: 'world', label: '일상 갱신 (월드 틱)', optional: true },
+	{ key: 'note', label: '단어 · 표현 풀이', optional: true },
+	{ key: 'search', label: '작품 검색 · 해설', optional: true }
+] as const;
+
+export function buildModelRoutesPayload(routes: ModelRoutes): {
+	models: string[];
+	modelRoutes: ModelRoutes;
+} {
+	const cleaned: ModelRoutes = {};
+	const models: string[] = [];
+	for (const { key } of MODEL_ROUTE_FIELDS) {
+		const value = (routes[key] ?? '').trim();
+		if (!value) {
+			continue;
+		}
+		cleaned[key] = value;
+		if (!models.includes(value)) {
+			models.push(value);
+		}
+	}
+	return { models, modelRoutes: cleaned };
+}
+
 export type AdminReport = {
 	searchQueries?: number;
 	searchLimit?: number;
@@ -175,6 +208,7 @@ export type AdminReport = {
 	limit: number;
 	paused: boolean;
 	models: string[];
+	modelRoutes?: ModelRoutes;
 	availableModels?: string[];
 	modelRates?: Record<string, ModelRate>;
 	scheduler: string;

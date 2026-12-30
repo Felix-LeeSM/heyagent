@@ -266,6 +266,7 @@ func (a API) status(w http.ResponseWriter, r *http.Request, _ auth.Account, rost
 		"limit":           settings.Limit,
 		"paused":          settings.Paused,
 		"models":          settings.Models,
+		"modelRoutes":     settings.ModelRoutes,
 		"availableModels": availableModels,
 		"modelRates":      modelRates,
 		"scheduler":       settings.Scheduler,

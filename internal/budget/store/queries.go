@@ -2,8 +2,10 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"time"
 
+	"github.com/Felix-LeeSM/heyagent/internal/budget"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -51,18 +53,25 @@ FROM ai_budget_ledger WHERE trigger_reason='work_search' AND started_at>=date_tr
 
 type AdminSettings struct {
 	SearchQueries, SearchPending int
-	Limit                        int64      `json:"limit"`
-	Paused                       bool       `json:"paused"`
-	Models                       []string   `json:"models"`
-	Scheduler                    string     `json:"scheduler"`
-	LastActive                   *time.Time `json:"lastActive"`
-	Time                         time.Time  `json:"time"`
+	Limit                        int64              `json:"limit"`
+	Paused                       bool               `json:"paused"`
+	Models                       []string           `json:"models"`
+	ModelRoutes                  budget.ModelRoutes `json:"modelRoutes"`
+	Scheduler                    string             `json:"scheduler"`
+	LastActive                   *time.Time         `json:"lastActive"`
+	Time                         time.Time          `json:"time"`
 }
 
 func (l Ledger) GetSettings(ctx context.Context) (AdminSettings, error) {
 	var s AdminSettings
-	err := l.Pool.QueryRow(ctx, `SELECT monthly_limit_micros,ai_calls_paused,allowed_models,world_scheduler_state,last_user_active_at,now()
-FROM app_settings WHERE singleton`).Scan(&s.Limit, &s.Paused, &s.Models, &s.Scheduler, &s.LastActive, &s.Time)
+	var rawRoutes []byte
+	err := l.Pool.QueryRow(ctx, `SELECT monthly_limit_micros,ai_calls_paused,allowed_models,model_routes,world_scheduler_state,last_user_active_at,now()
+FROM app_settings WHERE singleton`).Scan(&s.Limit, &s.Paused, &s.Models, &rawRoutes, &s.Scheduler, &s.LastActive, &s.Time)
+	if err == nil && len(rawRoutes) > 0 {
+		if e := json.Unmarshal(rawRoutes, &s.ModelRoutes); e != nil {
+			return s, e
+		}
+	}
 	if err == nil {
 		err = l.Pool.QueryRow(ctx, searchTotals).Scan(&s.SearchQueries, &s.SearchPending)
 	}

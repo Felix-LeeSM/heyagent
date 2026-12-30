@@ -144,19 +144,20 @@ func (c Controls) allowedModels() []string {
 
 func (c Controls) settings(w http.ResponseWriter, r *http.Request, _ auth.Account) {
 	var body struct {
-		Limit  *int64
-		Models []string
-		Paused *bool
+		Limit       *int64
+		Models      []string
+		ModelRoutes *budget.ModelRoutes
+		Paused      *bool
 	}
 	if !decodeAdmin(w, r, &body) {
 		return
 	}
-	valid, err := budget.ValidateSettings(body.Limit, body.Models, body.Paused, c.allowedModels()...)
+	valid, err := budget.ValidateSettingsWithRoutes(body.Limit, body.Models, body.ModelRoutes, body.Paused, c.allowedModels()...)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	if err := c.Ledger.Configure(r.Context(), valid.Limit, valid.Models, valid.Paused); err != nil {
+	if err := c.Ledger.ConfigureWithRoutes(r.Context(), valid.Limit, valid.Models, valid.Routes, valid.Paused); err != nil {
 		if errors.Is(err, budget.ErrLimit) {
 			w.WriteHeader(http.StatusConflict)
 			return
@@ -451,7 +452,7 @@ func (c Controls) dryRun(w http.ResponseWriter, r *http.Request, _ auth.Account)
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
-	activeModel := c.Ledger.ActiveModel(r.Context(), c.Worker.World.Model)
+	activeModel := c.Ledger.ModelFor(r.Context(), "reply", c.Worker.World.Model)
 	bounded, cancel := context.WithTimeout(r.Context(), 130*time.Second)
 	defer cancel()
 	data, err := c.Worker.World.Client.GenerateWith(bounded, genai.Request{

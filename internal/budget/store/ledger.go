@@ -35,10 +35,25 @@ type SettleMeta struct {
 }
 
 func (l Ledger) ActiveModel(ctx context.Context, fallback string) string {
+	return l.ModelFor(ctx, "reply", fallback)
+}
+
+func (l Ledger) ModelFor(ctx context.Context, purpose, fallback string) string {
 	if l.Pool == nil {
 		return fallback
 	}
-	return ActiveModelTx(ctx, l.Pool, fallback)
+	return ModelForTx(ctx, l.Pool, purpose, fallback)
+}
+
+func (l Ledger) ExplicitModelFor(ctx context.Context, purpose string) string {
+	if l.Pool == nil {
+		return ""
+	}
+	var m *string
+	if err := l.Pool.QueryRow(ctx, "SELECT NULLIF(model_routes->>$1,'') FROM app_settings WHERE singleton", purpose).Scan(&m); err != nil || m == nil {
+		return ""
+	}
+	return *m
 }
 
 type modelRowQuerier interface {
@@ -46,11 +61,15 @@ type modelRowQuerier interface {
 }
 
 func ActiveModelTx(ctx context.Context, q modelRowQuerier, fallback string) string {
+	return ModelForTx(ctx, q, "reply", fallback)
+}
+
+func ModelForTx(ctx context.Context, q modelRowQuerier, purpose, fallback string) string {
 	if q == nil {
 		return fallback
 	}
 	var m *string
-	if err := q.QueryRow(ctx, "SELECT allowed_models[1] FROM app_settings WHERE singleton").Scan(&m); err != nil || m == nil || *m == "" {
+	if err := q.QueryRow(ctx, "SELECT COALESCE(NULLIF(model_routes->>$1,''), NULLIF(model_routes->>'reply',''), allowed_models[1]) FROM app_settings WHERE singleton", purpose).Scan(&m); err != nil || m == nil || *m == "" {
 		return fallback
 	}
 	return *m
@@ -397,13 +416,25 @@ func (l Ledger) resume(ctx context.Context, tx pgx.Tx, reevaluate Reevaluate) er
 }
 
 func (l Ledger) Configure(ctx context.Context, limit int64, models []string, paused bool) error {
+	var routes budget.ModelRoutes
+	if len(models) > 0 {
+		routes.Reply = models[0]
+	}
+	return l.ConfigureWithRoutes(ctx, limit, models, routes, paused)
+}
+
+func (l Ledger) ConfigureWithRoutes(ctx context.Context, limit int64, models []string, routes budget.ModelRoutes, paused bool) error {
 	for _, name := range models {
 		if _, err := l.Rates[name].Maximum(false, 4); err != nil {
 			return err
 		}
 	}
+	rawRoutes, err := json.Marshal(routes)
+	if err != nil {
+		return err
+	}
 	return pgx.BeginFunc(ctx, l.Pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, "UPDATE app_settings SET monthly_limit_micros=$1,allowed_models=$2,ai_calls_paused=$3", limit, models, paused)
+		_, err := tx.Exec(ctx, "UPDATE app_settings SET monthly_limit_micros=$1,allowed_models=$2,model_routes=$3,ai_calls_paused=$4", limit, models, rawRoutes, paused)
 		if err == nil && !paused && l.Reevaluate != nil {
 			return l.resume(ctx, tx, l.Reevaluate)
 		}

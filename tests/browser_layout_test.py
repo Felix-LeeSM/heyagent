@@ -1574,7 +1574,8 @@ def check_router_navigation(browser, base: str) -> None:
     page.wait_for_url(f"{base.rstrip('/')}/admin")
     page.get_by_role("heading", name="운영 대시보드").wait_for()
     assert page.evaluate("() => window.__spaMarker") == "alive", "expected SPA navigation to /admin"
-    assert page.get_by_role("combobox", name="사용할 AI 모델", exact=True).count() == 1
+    assert page.get_by_role("combobox", name="편지 답장", exact=True).count() == 1
+    assert page.get_by_role("combobox", name="단어 · 표현 풀이", exact=True).count() == 1
     page.get_by_role("link", name="펜팔 관리", exact=True).click()
     page.wait_for_url(f"{base.rstrip('/')}/admin/world")
     page.get_by_role("link", name=re.compile(r"haruka|はるか")).first.click()

@@ -7,7 +7,14 @@ import { Input } from '#lib/components/ui/input/index.ts';
 import { Label } from '#lib/components/ui/label/index.ts';
 import { NativeSelect } from '#lib/components/ui/native-select/index.ts';
 import { Textarea } from '#lib/components/ui/textarea/index.ts';
-import { type AdminReport, formatModelOption, formatRateUsd } from '#lib/domain/operator.ts';
+import {
+	type AdminReport,
+	buildModelRoutesPayload,
+	formatModelOption,
+	formatRateUsd,
+	MODEL_ROUTE_FIELDS,
+	type ModelRoutes
+} from '#lib/domain/operator.ts';
 
 interface Props {
 	data: AdminReport;
@@ -17,6 +24,7 @@ interface Props {
 	onSaveSettings: (settings: {
 		limit: number;
 		models: string[];
+		modelRoutes?: ModelRoutes;
 		paused: boolean;
 	}) => Promise<{ error?: string }>;
 	onRetryJob: (jobId: string) => Promise<{ error?: string }>;
@@ -39,7 +47,14 @@ const modelId = `${uid}-model`;
 const pauseId = `${uid}-pause`;
 
 let limit = $state(untrack(() => data.limit / 1_000_000));
-let model = $state(untrack(() => data.models[0] ?? ''));
+let routes = $state<Record<'reply' | 'world' | 'note' | 'search', string>>(
+	untrack(() => ({
+		reply: data.modelRoutes?.reply || data.models[0] || '',
+		world: data.modelRoutes?.world || '',
+		note: data.modelRoutes?.note || '',
+		search: data.modelRoutes?.search || ''
+	}))
+);
 let paused = $state(untrack(() => data.paused));
 let user = $state('');
 let link = $state('');
@@ -47,9 +62,20 @@ let copied = $state(false);
 let error = $state('');
 
 const modelOptions = $derived(
-	Array.from(new Set([...(data.availableModels ?? []), ...data.models].filter(Boolean)))
+	Array.from(
+		new Set(
+			[
+				...(data.availableModels ?? []),
+				...data.models,
+				routes.reply,
+				routes.world,
+				routes.note,
+				routes.search
+			].filter(Boolean)
+		)
+	)
 );
-const selectedModelRate = $derived(model ? data.modelRates?.[model] : undefined);
+const selectedModelRate = $derived(routes.reply ? data.modelRates?.[routes.reply] : undefined);
 const heldJobs = $derived(
 	data.queue.filter((j) => j.status === 'failed_hold' || j.status === 'budget_hold')
 );
@@ -141,10 +167,12 @@ async function runMutation(fn: () => Promise<{ error?: string }>): Promise<void>
 			class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 border-t border-hairline pt-4"
 			onsubmit={(e) => {
 				e.preventDefault();
+				const payload = buildModelRoutesPayload(routes);
 				void runMutation(() =>
 					onSaveSettings({
 						limit: Math.round(limit * 1_000_000),
-						models: model.trim() ? [model.trim()] : [],
+						models: payload.models,
+						modelRoutes: payload.modelRoutes,
 						paused
 					})
 				);
@@ -164,20 +192,31 @@ async function runMutation(fn: () => Promise<{ error?: string }>): Promise<void>
 					bind:value={limit}
 				/>
 			</div>
-			<div class="grid gap-1">
-				<Label for={modelId} class="font-semibold">사용할 AI 모델</Label>
-				<NativeSelect id={modelId} class="min-h-10 cursor-pointer bg-tile text-sm" required={!paused} bind:value={model}>
-					<option value="">모델 선택</option>
-					{#each modelOptions as option (option)}
-						<option value={option}>{formatModelOption(option, data.modelRates?.[option])}</option>
-					{/each}
-				</NativeSelect>
-				{#if selectedModelRate}
-					<p class="text-micro leading-snug text-ink-3 tnum">
-						1M 토큰(Flex) · 입력 {formatRateUsd(selectedModelRate.input)} · 캐시 {formatRateUsd(selectedModelRate.cachedInput > 0 ? selectedModelRate.cachedInput : selectedModelRate.input)} · 출력·추론 {formatRateUsd(selectedModelRate.output)}
-					</p>
-				{/if}
-			</div>
+			<fieldset class="grid min-w-0 gap-2.5">
+				<legend class="mb-1 text-caption font-bold text-ink-2">용도별 AI 모델</legend>
+				{#each MODEL_ROUTE_FIELDS as field (field.key)}
+					{@const fieldId = `${modelId}-${field.key}`}
+					<div class="grid gap-1">
+						<Label for={fieldId} class="font-semibold">{field.label}</Label>
+						<NativeSelect
+							id={fieldId}
+							class="min-h-10 cursor-pointer bg-tile text-sm"
+							required={!field.optional && !paused}
+							bind:value={routes[field.key]}
+						>
+							<option value="">{field.optional ? '편지 답장 모델과 동일' : '모델 선택'}</option>
+							{#each modelOptions as option (option)}
+								<option value={option}>{formatModelOption(option, data.modelRates?.[option])}</option>
+							{/each}
+						</NativeSelect>
+						{#if field.key === 'reply' && selectedModelRate}
+							<p class="text-micro leading-snug text-ink-3 tnum">
+								1M 토큰(Flex) · 입력 {formatRateUsd(selectedModelRate.input)} · 캐시 {formatRateUsd(selectedModelRate.cachedInput > 0 ? selectedModelRate.cachedInput : selectedModelRate.input)} · 출력·추론 {formatRateUsd(selectedModelRate.output)}
+							</p>
+						{/if}
+					</div>
+				{/each}
+			</fieldset>
 			<Label for={pauseId} class="min-h-10 cursor-pointer gap-2 text-sm font-semibold">
 				<Checkbox id={pauseId} bind:checked={paused} />
 				<span>AI 실행 일시중지</span>

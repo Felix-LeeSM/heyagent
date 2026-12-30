@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
 	type AdminCall,
 	type AdminPersonaDetail,
+	buildModelRoutesPayload,
 	buildPersonaYamlSnippet,
 	buildPromptPreview,
 	cacheHitLabel,
@@ -366,4 +367,29 @@ it('counts stopped generations as failures and excludes unfinalized reservations
 	]);
 	expect(report.recent.map((row) => row.call.id)).toEqual(['stopped', 'http']);
 	expect(summarizeOperations([], call.time).today.success).toBe('—');
+});
+
+describe('buildModelRoutesPayload', () => {
+	it('deduplicates models starting with reply and trims empty optional routes', () => {
+		expect(
+			buildModelRoutesPayload({
+				reply: ' gemini-helium ',
+				world: 'gemini-4-neon',
+				note: 'gemini-3.1-flash-lite',
+				search: 'gemini-helium'
+			})
+		).toEqual({
+			models: ['gemini-helium', 'gemini-4-neon', 'gemini-3.1-flash-lite'],
+			modelRoutes: {
+				reply: 'gemini-helium',
+				world: 'gemini-4-neon',
+				note: 'gemini-3.1-flash-lite',
+				search: 'gemini-helium'
+			}
+		});
+		expect(buildModelRoutesPayload({ reply: 'gemini-helium', world: '  ', note: '' })).toEqual({
+			models: ['gemini-helium'],
+			modelRoutes: { reply: 'gemini-helium' }
+		});
+	});
 });

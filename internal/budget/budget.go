@@ -1,6 +1,10 @@
 package budget
 
-import "errors"
+import (
+	"errors"
+	"slices"
+	"strings"
+)
 
 type ErrorCode string
 
@@ -14,34 +18,79 @@ var (
 	ErrInvalidSettings = errors.New("invalid budget settings")
 )
 
+type ModelRoutes struct {
+	Reply  string `json:"reply,omitempty"`
+	World  string `json:"world,omitempty"`
+	Note   string `json:"note,omitempty"`
+	Search string `json:"search,omitempty"`
+}
+
 type Settings struct {
 	Limit  int64
 	Models []string
+	Routes ModelRoutes
 	Paused bool
 }
 
 func ValidateSettings(limit *int64, models []string, paused *bool, allowedModels ...string) (Settings, error) {
-	if limit == nil || paused == nil || models == nil || *limit < 0 || len(models) > 1 {
+	return ValidateSettingsWithRoutes(limit, models, nil, paused, allowedModels...)
+}
+
+func ValidateSettingsWithRoutes(limit *int64, models []string, routes *ModelRoutes, paused *bool, allowedModels ...string) (Settings, error) {
+	if limit == nil || paused == nil || *limit < 0 {
 		return Settings{}, ErrInvalidSettings
 	}
-	if len(models) == 1 {
-		matched := false
+	isAllowed := func(name string) bool {
 		for _, allowed := range allowedModels {
-			if allowed != "" && models[0] == allowed {
-				matched = true
-				break
+			if allowed != "" && name == allowed {
+				return true
 			}
 		}
-		if !matched {
+		return false
+	}
+	if routes == nil {
+		if models == nil || len(models) > 1 {
 			return Settings{}, ErrInvalidSettings
 		}
+		if len(models) == 1 && !isAllowed(models[0]) {
+			return Settings{}, ErrInvalidSettings
+		}
+		if !*paused && len(models) == 0 {
+			return Settings{}, ErrInvalidSettings
+		}
+		copied := make([]string, len(models))
+		copy(copied, models)
+		var outRoutes ModelRoutes
+		if len(copied) == 1 {
+			outRoutes.Reply = copied[0]
+		}
+		return Settings{Limit: *limit, Models: copied, Routes: outRoutes, Paused: *paused}, nil
 	}
-	if !*paused && len(models) == 0 {
+	cleaned := ModelRoutes{
+		Reply:  strings.TrimSpace(routes.Reply),
+		World:  strings.TrimSpace(routes.World),
+		Note:   strings.TrimSpace(routes.Note),
+		Search: strings.TrimSpace(routes.Search),
+	}
+	if !*paused && cleaned.Reply == "" {
 		return Settings{}, ErrInvalidSettings
 	}
-	copied := make([]string, len(models))
-	copy(copied, models)
-	return Settings{Limit: *limit, Models: copied, Paused: *paused}, nil
+	var derived []string
+	for _, name := range []string{cleaned.Reply, cleaned.World, cleaned.Note, cleaned.Search} {
+		if name == "" {
+			continue
+		}
+		if !isAllowed(name) {
+			return Settings{}, ErrInvalidSettings
+		}
+		if !slices.Contains(derived, name) {
+			derived = append(derived, name)
+		}
+	}
+	if derived == nil {
+		derived = []string{}
+	}
+	return Settings{Limit: *limit, Models: derived, Routes: cleaned, Paused: *paused}, nil
 }
 
 // Rates are microdollars per million tokens; Level selects Gemini 4 thinkingLevel with combined maxOutputTokens.

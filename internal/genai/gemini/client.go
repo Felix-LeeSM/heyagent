@@ -222,7 +222,7 @@ type SearchResult struct {
 
 func (c Client) Search(ctx context.Context, call store.Call, prompt string, claim func(pgx.Tx) error) (SearchResult, error) {
 	var empty SearchResult
-	call.Model = c.ledger.ActiveModel(ctx, call.Model)
+	call.Model = c.ledger.ModelFor(ctx, "search", call.Model)
 	if call.Reason != "work_search" || call.World || call.DryRun || !searchModel.MatchString(call.Model) {
 		return empty, ErrConfig
 	}
